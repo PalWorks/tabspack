@@ -53,6 +53,25 @@ const PER_IP_PER_DAY = 50;
 /** Everyone, everywhere, in a UTC day. Past this the extension uses the mail client. */
 const GLOBAL_PER_DAY = 500;
 
+/** Names this Worker's submissions in the shared palworks-feedback-log namespace. */
+const FEEDBACK_PRODUCT = "tabspack";
+
+// Feedback counter for the PalWorks ops dashboard (added 2026-11-30). After a submission has
+// been delivered, it writes one KV key naming the product, the kind and the time, never the
+// message, a name or an address. Best-effort by design: with no binding it does nothing, a
+// failed write is swallowed, and the write finishes after the response through waitUntil, so it
+// can never change what the person submitting sees. Keys expire after 400 days.
+function countFeedback(env, ctx, kind) {
+  try {
+    if (!env || !env.FEEDBACK_LOG) return;
+    const key = `${FEEDBACK_PRODUCT}/${kind}/${new Date().toISOString()}/${crypto.randomUUID().slice(0, 8)}`;
+    const write = env.FEEDBACK_LOG.put(key, "1", { expirationTtl: 400 * 86400 }).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
+  } catch {
+    // never let the counter affect the reply
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return preflight();
@@ -134,6 +153,7 @@ export default {
     // somebody's daily allowance. Outside the response path: the user waits for
     // the mail, not for the bookkeeping.
     ctx.waitUntil(countSent(env, ip));
+    countFeedback(env, ctx, "support");
     return accepted();
   },
 };

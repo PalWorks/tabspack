@@ -303,7 +303,7 @@ async function ruleNoDeployIds() {
       `an account scoped id is committed here: move it to .env and use a __PLACEHOLDER__`,
     );
   }
-  for (const key of ["__CLOUDFLARE_ACCOUNT_ID__", "__COUNTERS_KV_ID__"]) {
+  for (const key of ["__CLOUDFLARE_ACCOUNT_ID__", "__COUNTERS_KV_ID__", "__FEEDBACK_LOG_KV_ID__"]) {
     if (!toml.includes(key)) fail(file, 1, "no-deploy-ids", `${key} is missing, so nothing will be filled in`);
   }
 }

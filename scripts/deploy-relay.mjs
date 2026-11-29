@@ -38,7 +38,7 @@ async function values() {
 }
 
 const env = await values();
-const missing = ["CLOUDFLARE_ACCOUNT_ID", "COUNTERS_KV_ID"].filter((key) => !env[key]);
+const missing = ["CLOUDFLARE_ACCOUNT_ID", "COUNTERS_KV_ID", "FEEDBACK_LOG_KV_ID"].filter((key) => !env[key]);
 if (missing.length > 0) {
   console.error(
     `deploy-relay: ${missing.join(" and ")} not set.\n` +
@@ -48,7 +48,7 @@ if (missing.length > 0) {
 }
 
 let config = await readFile(template, "utf8");
-for (const key of ["CLOUDFLARE_ACCOUNT_ID", "COUNTERS_KV_ID"]) {
+for (const key of ["CLOUDFLARE_ACCOUNT_ID", "COUNTERS_KV_ID", "FEEDBACK_LOG_KV_ID"]) {
   config = config.replaceAll(`__${key}__`, env[key]);
 }
 const left = config.match(/__([A-Z0-9_]+)__/);

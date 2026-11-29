@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC.md), which moves independently of the extension version. Format changes are listed here under a Format heading.
 
+## [Unreleased]
+
+### Changed
+
+- **The support relay counts delivered messages for the maintainer's ops dashboard** (2026-11-29T20:12:27+00:00). After a message is sent, the Worker writes one key to a shared KV namespace (`palworks-feedback-log`) naming the product, the kind and the time; never the message, the subject or an address. Best-effort, written after the reply through `waitUntil`, so it cannot change what the user sees. Keys expire after 400 days. Deploying now needs `FEEDBACK_LOG_KV_ID` in `.env` beside the other two ids. The extension is unchanged.
+
 ## [1.1.0] - 2026-09-28
 
 Submitted to the Chrome Web Store on 2026-09-28 and pending review, confirmed through the API; 1.0.0 stays live until it is approved. By the maintainer's decision this is one combined release: the first update Chrome receives, and the first version Edge and AMO receive. The store title and summary below already shipped in 1.0.0.

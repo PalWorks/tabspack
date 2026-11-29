@@ -44,5 +44,12 @@ simple = { limit = 5, period = 60 }
 binding = "COUNTERS"
 id = "__COUNTERS_KV_ID__"
 
+# Feedback counter for the PalWorks ops dashboard (2026-11-30): one key per delivered message
+# (product, kind, time; never the message or an address), in a namespace shared by every
+# PalWorks form Worker and read by the dashboard with a read-only token. See countFeedback().
+[[kv_namespaces]]
+binding = "FEEDBACK_LOG"
+id = "__FEEDBACK_LOG_KV_ID__"
+
 [observability]
 enabled = true
