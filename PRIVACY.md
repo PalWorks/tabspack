@@ -1,16 +1,16 @@
 # Privacy Policy
 
-**Version 1.4, dated 2026-09-28. Applies to the TabsPack browser extension for Chrome, Edge and Firefox.**
+**Version 1.5, dated 2026-11-30. Applies to the TabsPack browser extension for Chrome, Edge and Firefox.**
 
 This document is both the plain answer and the policy the browser stores require.
 
 ## The short version
 
-TabsPack makes **one** network request, and only if you ask it to: pressing Send in the Support pane sends the message you wrote and read, to us. Your browser asks your permission the first time, and saying no is fine.
+TabsPack makes **one** kind of network request, and only if you ask it to: pressing Send in the Support pane or the Devices pane sends the message you wrote and read, to us. Your browser asks your permission the first time, and saying no is fine.
 
 Everything else stays on your computer. Your tabs are never sent anywhere. Nothing you do in TabsPack leaves the machine unless you export a file and send that file somewhere yourself.
 
-There is no account, no sign in, no sync, no analytics, no telemetry, no crash reporting, no advertising, no tracking of any kind. Nothing is collected in the background, sold, shared or disclosed.
+There is no account, no sign in, no sync, no telemetry, no crash reporting, no advertising, no tracking of any kind. Nothing is collected in the background, sold, shared or disclosed. The one thing we count is described under [Counted links](#counted-links): when you follow the link to our founding plan, or press its button, our server counts that one click by which link, where it came from and when, with no name, address or identifier.
 
 ## What the extension reads
 
@@ -54,7 +54,7 @@ Private windows are excluded from exports by default. TabsPack cannot see them a
 | `downloads` | To write the export file you asked for |
 | `tabGroups`, optional | Requested the first time you use a feature involving tab groups, and only then |
 | `sessions`, optional | Requested only when you press Show recently closed, to read and reopen the browser's own list of what you closed |
-| `https://tabspack-support.palworks.ai/*`, optional | Requested the first time you press Send in the Support pane, and only then. It is the address that receives the message |
+| `https://tabspack-support.palworks.ai/*`, optional | Requested the first time you press Send in the Support pane or the Devices pane, and only then. It is the address that receives the message |
 
 TabsPack asks for **no** host permission when you install it, so out of the box it cannot reach any address at all. The one it can ever be granted is `tabspack-support.palworks.ai`, it is granted by you at the moment you press Send, and you can take it back at any time in your browser's extension settings. TabsPack still cannot read or modify the content of any web page, ever.
 
@@ -92,6 +92,35 @@ it and they are not included.
 **No address, title or count of your tabs is ever in a support message.** That is
 enforced by a test, not by a promise.
 
+## The Devices pane
+
+TabsPack does not sync tabs between devices. The Devices pane says so, describes
+what such a feature might look like, and asks whether you would want it: what
+happened the last time you needed tabs from another machine, which devices and
+browsers you use, how often, and whether a planned price of $29 a year would be
+worth it.
+
+Your answer leaves by exactly the same two routes as a support message, with the
+same permission, the same fallback to your own mail app and the same rule: what
+is sent is the preview on screen, shown to you in full before you send, and none
+of it is about your tabs. It arrives in the same inbox.
+
+## Counted links
+
+After your answer has gone, the pane offers one link, to the founding plan on
+our site. The link goes through `tabspack-support.palworks.ai`, which counts the
+visit and forwards your browser to the page. The founding plan page has one
+button, "Pay now", which charges nothing and is counted the same way.
+
+Each count is one record of three things: which link (the founding plan, or Pay
+now), where it was placed (in the extension, on our site, or in a post), and
+when. It holds no name, no email address, no IP address, no browser details and
+no identifier, so it cannot be tied to you or to another count. Records are kept
+for 400 days. As with any website, Cloudflare sees the address your request
+comes from in order to answer it; the counter does not store it.
+
+Following the link is a click you make; TabsPack itself makes no request for it.
+
 ## Third parties
 
 No analytics vendor, no advertising network, no tracker, no sub processor of
@@ -99,11 +128,11 @@ anything to do with your tabs. The extension contains no third party script,
 font or remote resource: every byte a TabsPack page loads comes from the
 package itself.
 
-Two services carry a support message you choose to send, and only that:
+Two services carry a message you choose to send, and only that:
 
 | | What it handles | What it never sees |
 |---|---|---|
-| Cloudflare Workers | Receives the message at `tabspack-support.palworks.ai` and passes it on. Stores nothing. Keeps no log of the message | Anything about your tabs, your settings or your browsing |
+| Cloudflare Workers | Receives the message at `tabspack-support.palworks.ai` and passes it on. Keeps no copy and no log of the message. Counts each delivered message, and each followed founding plan link, by kind and time only, for 400 days | Anything about your tabs, your settings or your browsing |
 | Resend | Delivers that message to our inbox as email | The same |
 
 If you use the mail client route instead, neither is involved and TabsPack makes
@@ -117,7 +146,7 @@ any TabsPack page.
 
 ## Changes to this policy
 
-If a future version ever changes what data is handled, this document changes in the same release, the version and date at the top change, and the change is listed in [CHANGELOG.md](CHANGELOG.md). A change that introduces or widens any network transmission requires a new decision record in [docs/DECISIONS.md](docs/DECISIONS.md) and is stated plainly in the store listing rather than buried here. Version 1.1 of this policy was such a change: see ADR-039, which explains why the support form gained a direct Send and what was given up for it. Version 1.2 adds a row to the table above, for the last-used time of a tab. It is not a new transmission and not a new collection: the value was always in an export, and 1.2 names it because the product now shows it to you. Version 1.3 adds automatic snapshots, the recovery copy and the recently closed list, with the `alarms` permission and the optional `sessions` permission. All of it stays on your machine: no new transmission. Version 1.4 turns the recovery copy on from install, and adds recent sessions, your last five browser sessions kept from it. Both stay on your machine, and one checkbox on the Snapshots pane turns both off: still no new transmission.
+If a future version ever changes what data is handled, this document changes in the same release, the version and date at the top change, and the change is listed in [CHANGELOG.md](CHANGELOG.md). A change that introduces or widens any network transmission requires a new decision record in [docs/DECISIONS.md](docs/DECISIONS.md) and is stated plainly in the store listing rather than buried here. Version 1.1 of this policy was such a change: see ADR-039, which explains why the support form gained a direct Send and what was given up for it. Version 1.2 adds a row to the table above, for the last-used time of a tab. It is not a new transmission and not a new collection: the value was always in an export, and 1.2 names it because the product now shows it to you. Version 1.3 adds automatic snapshots, the recovery copy and the recently closed list, with the `alarms` permission and the optional `sessions` permission. All of it stays on your machine: no new transmission. Version 1.4 turns the recovery copy on from install, and adds recent sessions, your last five browser sessions kept from it. Both stay on your machine, and one checkbox on the Snapshots pane turns both off: still no new transmission. Version 1.5 adds the Devices pane, which sends an answer you wrote by the same route as a support message, and counted links: following the founding plan link, or pressing Pay now on that page, is counted by link, source and time. No address, no identifier, no tab data. See ADR-050.
 
 ## Contact
 

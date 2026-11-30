@@ -149,3 +149,5 @@ state of a check nobody has done.
 | 3 | `Alt+Shift+E` and `Alt+Shift+S` fire | Firefox | not yet |
 | 4 | Five panes, two themes, one narrow window, the export preview and the snapshot tools | Any | not yet |
 | 4 | A killed browser that did not restore its tabs is offered them, and the `sessions` prompt is answered | Chrome or Edge | not yet |
+| 5 | Devices pane, T-718: the popup line opens it; the first Send shows the relay host prompt; declining opens the mail app and shows the founding link; granting sends and shows it | Chrome and Firefox | not yet |
+| 6 | After `npm run relay:deploy`: Pay now on the founding page lands on the thanks page, and `npm run relay:tally` shows one more `tabspack-demand/pay-click-site`. Click once from Firefox and once from Safari and note whether each lands in `pay-click-site` or `pay-click-site-u` | Chrome, Firefox, Safari | not yet |
