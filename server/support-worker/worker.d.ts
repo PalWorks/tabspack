@@ -19,6 +19,11 @@ export interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+export const GO_EVENTS: Record<string, { kind: string; page: string }>;
+export const GO_SOURCES: string[];
+export function goTarget(event: string, src: string, verified: boolean): { kind: string; location: string } | null;
+export function kindForSubject(subject: string): "sync-interest" | "support";
+
 declare const worker: {
   fetch(request: Request, env: WorkerEnv, ctx: WorkerContext): Promise<Response>;
 };

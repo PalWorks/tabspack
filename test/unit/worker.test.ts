@@ -11,7 +11,7 @@
  */
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { type KvLike, type WorkerEnv } from "../../server/support-worker/worker.js";
+import worker, { kindForSubject, type KvLike, type WorkerEnv } from "../../server/support-worker/worker.js";
 
 const ORIGIN = "https://tabspack-support.palworks.ai";
 
@@ -176,4 +176,88 @@ test("an upstream refusal is reported and nothing is counted", async () => {
   const response = await call(post(good));
   assert.equal(response.status, 502);
   assert.deepEqual(harness.feedback.puts, []);
+});
+
+/* T-718: counted links and the devices kind ------------------------------- */
+
+function click(path: string, init: { user?: boolean; ip?: string } = {}): Request {
+  const headers: Record<string, string> = { "cf-connecting-ip": init.ip ?? "203.0.113.9" };
+  if (init.user !== false) headers["sec-fetch-user"] = "?1";
+  return new Request(`${ORIGIN}${path}`, { method: "GET", headers });
+}
+
+const SITE = "https://palworks.github.io/tabspack/";
+const KEY = /^tabspack-demand\/[a-z0-9-]+\/\d{4}-\d{2}-\d{2}T[^/]+\/[0-9a-f]{8}$/;
+
+test("a user's click on Pay now is counted once and sent to the thanks page", async () => {
+  const response = await call(click("/v1/go/pay?src=site"));
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), `${SITE}founding-thanks/`);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(harness.feedback.puts.length, 1);
+  assert.match(harness.feedback.puts[0] ?? "", KEY);
+  assert.deepEqual(feedbackKinds(), ["tabspack-demand/pay-click-site"]);
+});
+
+test("the founding link from the extension lands on the founding page", async () => {
+  const response = await call(click("/v1/go/founding?src=ext"));
+  assert.equal(response.headers.get("location"), `${SITE}founding/`);
+  assert.deepEqual(feedbackKinds(), ["tabspack-demand/founding-view-ext"]);
+});
+
+test("a click without Sec-Fetch-User is kept in its own bucket, never dropped", async () => {
+  const response = await call(click("/v1/go/pay?src=site", { user: false }));
+  assert.equal(response.status, 302);
+  assert.deepEqual(feedbackKinds(), ["tabspack-demand/pay-click-site-u"]);
+});
+
+test("an unknown source is counted as other, never as written", async () => {
+  await call(click("/v1/go/pay?src=evil%2Fpath"));
+  await call(click("/v1/go/pay"));
+  assert.deepEqual(feedbackKinds(), ["tabspack-demand/pay-click-other", "tabspack-demand/pay-click-other"]);
+});
+
+test("an unknown event is a 404 and counts nothing", async () => {
+  for (const path of ["/v1/go/nope", "/v1/go/", "/v1/go/toString", "/v1/go/__proto__"]) {
+    const response = await call(click(path));
+    assert.equal(response.status, 404, path);
+  }
+  assert.deepEqual(harness.feedback.puts, []);
+});
+
+test("a KV failure still redirects", async () => {
+  harness.feedback.failPut = true;
+  const response = await call(click("/v1/go/pay?src=site"));
+  assert.equal(response.status, 302);
+});
+
+test("past the click burst the person is still redirected, just not counted", async () => {
+  for (let i = 0; i < 7; i += 1) assert.equal((await call(click("/v1/go/pay?src=site"))).status, 302);
+  assert.equal(harness.feedback.puts.length, 5);
+});
+
+test("clicks never use up the burst allowance of a support message", async () => {
+  for (let i = 0; i < 7; i += 1) await call(click("/v1/go/pay?src=site", { ip: "203.0.113.7" }));
+  const response = await call(post(good, { ip: "203.0.113.7" }));
+  assert.equal(response.status, 200);
+  assert.ok(harness.burst.keys.includes("go:203.0.113.7"));
+  assert.ok(harness.burst.keys.includes("203.0.113.7"));
+});
+
+test("a GET anywhere else is still refused with 405", async () => {
+  const response = await call(click("/v1/support"));
+  assert.equal(response.status, 405);
+});
+
+test("kindForSubject recognises only the devices subject", () => {
+  assert.equal(kindForSubject("TabsPack 1.2.0: Tabs on all my devices"), "sync-interest");
+  assert.equal(kindForSubject("TabsPack 1.1.0: A suggestion"), "support");
+  assert.equal(kindForSubject(""), "support");
+  assert.equal(kindForSubject("TabsPack 1.2.0: Tabs on all my devices, please"), "support");
+});
+
+test("a delivered devices message is counted as sync-interest", async () => {
+  const response = await call(post({ ...good, subject: "TabsPack 1.2.0: Tabs on all my devices" }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(feedbackKinds(), ["tabspack/sync-interest"]);
 });
