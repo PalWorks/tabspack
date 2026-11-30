@@ -54,6 +54,14 @@ export const RELAY_PERMISSION = `${RELAY_ORIGIN}/*`;
 export const RELAY_ENDPOINT = `${RELAY_ORIGIN}/v1/support`;
 
 /**
+ * The founding plan on the TabsPack site, reached through the relay host so the
+ * visit is counted by event, source and time: T-718, ADR-050. A link the user
+ * follows in a new tab, not a request the extension makes, and it needs no
+ * permission. `scripts/lint.mjs` allows this one counted link and no other.
+ */
+export const FOUNDING_LINK = `${RELAY_ORIGIN}/v1/go/founding?src=ext`;
+
+/**
  * Long enough for a slow connection, short enough that a hung request does not
  * sit on a disabled Send button. A relay that has not answered in this time is
  * treated as unreachable and the mail client takes over, which is the right

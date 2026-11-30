@@ -313,6 +313,41 @@ try {
   check("the import task arrives with the file button focused", landedOn === "choose-file", landedOn);
   await handoff.close();
 
+  /* T-718: the popup's one question opens the Devices pane ---------------- */
+  const devicesArriving = context.waitForEvent("page", { timeout: 15_000 });
+  await popup.click("#devices");
+  const devicesPage = await devicesArriving;
+  await devicesPage.waitForLoadState("domcontentloaded");
+  await devicesPage
+    .waitForFunction(() => document.querySelector("#tab-devices")?.getAttribute("aria-selected") === "true", {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  const onDevices = await devicesPage.getAttribute("#tab-devices", "aria-selected");
+  check(
+    "the popup's devices line opens the manager on the Devices pane",
+    devicesPage.url().endsWith("/manager.html#devices") && onDevices === "true",
+    `${devicesPage.url()} aria-selected=${onDevices}`,
+  );
+  check("Send waits for ten characters of what happened", await devicesPage.isDisabled("#devices-send"));
+  await devicesPage.fill("#devices-scenario", "My tabs were on the work laptop and I was at home.");
+  await devicesPage.waitForTimeout(150);
+  check("a real answer enables Send", !(await devicesPage.isDisabled("#devices-send")));
+  const preview = (await devicesPage.textContent("#devices-preview")) ?? "";
+  check(
+    "the preview is the message, labelled line by line, with nothing about the tabs",
+    preview.startsWith("What happened: My tabs were on the work laptop") && /\nPrice: Yes at \$29 a year\n/.test(preview),
+    JSON.stringify(preview.slice(0, 160)),
+  );
+  const founding = await devicesPage.getAttribute("#devices-founding", "href");
+  check(
+    "the one counted link points at the relay's founding route",
+    founding === "https://tabspack-support.palworks.ai/v1/go/founding?src=ext",
+    String(founding),
+  );
+  check("the founding link waits until a message has gone", await devicesPage.isHidden("#devices-thanks"));
+  await devicesPage.close();
+
   const settingsArriving = context.waitForEvent("page", { timeout: 15_000 });
   await popup.click("#open-settings");
   const settingsPage = await settingsArriving;

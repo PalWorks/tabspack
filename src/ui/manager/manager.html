@@ -44,6 +44,12 @@
             </svg>
             <span data-i18n="taskSnapshots">Snapshots</span>
           </button>
+          <button id="tab-devices" class="tab" type="button" role="tab" data-tab="devices" aria-selected="false" aria-controls="panel-devices">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M4 6h18V4H4a2 2 0 0 0-2 2v11H0v3h14v-3H4V6zm19 2h-6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1zm-1 9h-4v-7h4v7z" />
+            </svg>
+            <span data-i18n="taskDevices">Devices</span>
+          </button>
           <button id="tab-settings" class="tab" type="button" role="tab" data-tab="settings" aria-selected="false" aria-controls="panel-settings" data-group="second">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path
@@ -481,11 +487,87 @@
             </section>
           </div>
 
+          <div id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" class="panel" hidden>
+            <section class="card" aria-labelledby="devices-legend">
+              <h2 class="legend" id="devices-legend" data-i18n="devicesLegend">Your tabs on all your devices</h2>
+              <p class="hint" data-i18n="devicesLead">Not built yet. We are asking whether to build it.</p>
+              <p class="hint" data-i18n="devicesPitch">See the open tabs of your other computers and browsers, and open them here. End to end encrypted, so we could never read them. Planned price: $29 a year. Everything TabsPack does today stays free.</p>
+
+              <div class="control-grid">
+                <label class="control-label" for="devices-scenario" data-i18n="devicesScenarioLabel">What happened</label>
+                <div>
+                  <textarea
+                    id="devices-scenario"
+                    class="exclude support-message"
+                    rows="4"
+                    spellcheck="true"
+                    data-i18n-attr="placeholder:devicesScenarioPlaceholder"
+                  ></textarea>
+                  <span class="hint" data-i18n="devicesScenarioHint">The last time you needed tabs that were on another machine.</span>
+                </div>
+
+                <label class="control-label" for="devices-devices" data-i18n="devicesDevicesLabel">Devices and browsers</label>
+                <div>
+                  <input id="devices-devices" class="search support-reply" type="text" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:devicesDevicesPlaceholder" />
+                  <span class="hint" data-i18n="devicesDevicesHint">Optional.</span>
+                </div>
+
+                <span class="control-label" id="devices-frequency-label" data-i18n="devicesFrequencyLabel">How often</span>
+                <div id="devices-frequency" class="segmented scope" role="radiogroup" aria-labelledby="devices-frequency-label">
+                  <button type="button" role="radio" data-value="daily" aria-checked="false" data-i18n="devicesDaily">Daily</button>
+                  <button type="button" role="radio" data-value="weekly" aria-checked="true" data-i18n="devicesWeekly">Weekly</button>
+                  <button type="button" role="radio" data-value="monthly" aria-checked="false" data-i18n="devicesMonthly">Monthly</button>
+                  <button type="button" role="radio" data-value="rarely" aria-checked="false" data-i18n="devicesRarely">Rarely</button>
+                </div>
+
+                <span class="control-label" id="devices-price-label" data-i18n="devicesPriceLabel">Would you pay $29 a year?</span>
+                <div id="devices-price" class="segmented scope" role="radiogroup" aria-labelledby="devices-price-label">
+                  <button type="button" role="radio" data-value="yes" aria-checked="true" data-i18n="devicesPriceYes">Yes</button>
+                  <button type="button" role="radio" data-value="cheaper" aria-checked="false" data-i18n="devicesPriceCheaper">Only if cheaper</button>
+                  <button type="button" role="radio" data-value="free" aria-checked="false" data-i18n="devicesPriceFree">Only if free</button>
+                </div>
+
+                <label class="control-label" for="devices-reply" data-i18n="supportReplyLabel">Your email</label>
+                <div>
+                  <input id="devices-reply" class="search support-reply" type="email" autocomplete="email" spellcheck="false" />
+                  <span id="devices-reply-hint" class="hint" data-i18n="supportReplyHint">Optional. Without it we cannot reply.</span>
+                </div>
+              </div>
+
+              <details class="support-context" open>
+                <summary class="support-context-summary">
+                  <label class="check">
+                    <input type="checkbox" id="devices-include" />
+                    <span data-i18n="supportIncludeContext">Include which browser I am using</span>
+                  </label>
+                </summary>
+              </details>
+
+              <p class="control-label" data-i18n="devicesPreviewLabel">What will be sent</p>
+              <pre id="devices-preview" class="support-diagnostics"></pre>
+
+              <div class="actions">
+                <button id="devices-send" class="btn btn-primary action" type="button" disabled data-i18n="devicesSend">Send my answer</button>
+                <button id="devices-mail" class="btn btn-secondary" type="button" disabled data-i18n="supportMailApp">Use my email app</button>
+              </div>
+              <p class="hint support-send-hint" data-i18n="supportSendHint">
+                Send delivers it to us directly. It is the only part of TabsPack that uses the internet, so your browser
+                asks your permission the first time. Say no and the message goes to your email app instead.
+              </p>
+
+              <div id="devices-report" class="report" role="status" aria-live="polite"></div>
+              <div id="devices-thanks" class="devices-thanks" hidden>
+                <p class="hint" data-i18n="devicesThanks">Thank you. The plan, and what it would cost, is on our site.</p>
+                <a id="devices-founding" class="btn btn-secondary" target="_blank" rel="noopener noreferrer" data-i18n="devicesFoundingLink">See the founding plan</a>
+              </div>
+            </section>
+          </div>
+
           <div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="panel" hidden>
             <section class="card" aria-labelledby="about-legend">
               <h2 class="legend" id="about-legend" data-i18n="taskAbout">About</h2>
               <p class="summary"><span id="version"></span></p>
-              <p class="hint" data-i18n="optionsPrivacy">No account, no sync, no tracking. Your tabs never leave this browser unless you export a file yourself. The one thing TabsPack ever sends is a support message you have written and pressed Send on.</p>
+              <p class="hint" data-i18n="optionsPrivacy">No account, no sync, no tracking. Your tabs never leave this browser unless you export a file yourself. The one thing TabsPack ever sends is a message you have written and pressed Send on.</p>
             </section>
 
             <section class="card" aria-labelledby="shortcuts-legend">
