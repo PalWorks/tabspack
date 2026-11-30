@@ -134,6 +134,24 @@ Every cap is optional at runtime. A worker deployed without the rate limit
 binding or without KV still sends; it is simply less defended. Failing open is
 deliberate: a KV hiccup must not swallow a bug report.
 
+## Counted links (T-718, ADR-050)
+
+Besides `POST /v1/support`, the worker answers one more kind of request:
+`GET /v1/go/<event>?src=<source>`. It counts the click, then sends the person on
+to the TabsPack site with a `302`. The redirect never depends on the count.
+
+| Event | Counted as | Lands on |
+|---|---|---|
+| `founding` | `tabspack-demand/founding-view-<src>` | `https://palworks.github.io/tabspack/founding/` |
+| `pay` | `tabspack-demand/pay-click-<src>` | `https://palworks.github.io/tabspack/founding-thanks/` |
+
+- `src` is one of `ext`, `site` or `post`. Anything else is counted as `other`.
+- A click whose request carries `Sec-Fetch-User: ?1` (a navigation the browser marks as the user's own) is counted as written. Anything else goes to the same kind with `-u` appended, so a browser that omits the header loses no clicks, and link-preview bots stay out of the verified bucket.
+- What is stored is one key, `<product>/<kind>/<time>/<random>`, in the shared `palworks-feedback-log` namespace. There is no address, no user agent and no referrer. The product id is `tabspack-demand`, not `tabspack`, so the ops dashboard never shows a click as a form submission.
+- The burst limit is keyed `go:<ip>`, apart from the support form's `<ip>`, so clicks can never use up the allowance a support message needs.
+- Messages from the extension's Devices pane arrive on `POST /v1/support` as usual. They are counted as `tabspack/sync-interest` when the subject is exactly `TabsPack <version>: Tabs on all my devices` (`kindForSubject`), and as `support` otherwise.
+- Totals over any period, beyond the dashboard's 30 days: `npm run relay:tally -- --since <YYYY-MM-DD>`.
+
 ## What it does not do
 
 It does not log the message, store it, or forward it anywhere but the one

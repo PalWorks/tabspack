@@ -1052,7 +1052,7 @@
     }
   },
   "optionsPrivacy": {
-    "message": "No account, no sync, no tracking. Your tabs never leave this browser unless you export a file yourself. The one thing TabsPack ever sends is a support message you have written and pressed Send on."
+    "message": "No account, no sync, no tracking. Your tabs never leave this browser unless you export a file yourself. The one thing TabsPack ever sends is a message you have written and pressed Send on."
   },
   "optionsReset": {
     "message": "Reset every setting"
@@ -1714,5 +1714,80 @@
   },
   "recoveryLabel": {
     "message": "Recovery"
+  },
+  "taskDevices": {
+    "message": "Devices"
+  },
+  "devicesLegend": {
+    "message": "Your tabs on all your devices"
+  },
+  "devicesLead": {
+    "message": "Not built yet. We are asking whether to build it."
+  },
+  "devicesPitch": {
+    "message": "See the open tabs of your other computers and browsers, and open them here. End to end encrypted, so we could never read them. Planned price: $29 a year. Everything TabsPack does today stays free."
+  },
+  "devicesScenarioLabel": {
+    "message": "What happened"
+  },
+  "devicesScenarioPlaceholder": {
+    "message": "My research tabs were on the work laptop and I was at home."
+  },
+  "devicesScenarioHint": {
+    "message": "The last time you needed tabs that were on another machine."
+  },
+  "devicesDevicesLabel": {
+    "message": "Devices and browsers"
+  },
+  "devicesDevicesPlaceholder": {
+    "message": "Chrome at work, Firefox at home"
+  },
+  "devicesDevicesHint": {
+    "message": "Optional."
+  },
+  "devicesFrequencyLabel": {
+    "message": "How often"
+  },
+  "devicesDaily": {
+    "message": "Daily"
+  },
+  "devicesWeekly": {
+    "message": "Weekly"
+  },
+  "devicesMonthly": {
+    "message": "Monthly"
+  },
+  "devicesRarely": {
+    "message": "Rarely"
+  },
+  "devicesPriceLabel": {
+    "message": "Would you pay $29 a year?"
+  },
+  "devicesPriceYes": {
+    "message": "Yes"
+  },
+  "devicesPriceCheaper": {
+    "message": "Only if cheaper"
+  },
+  "devicesPriceFree": {
+    "message": "Only if free"
+  },
+  "devicesPreviewLabel": {
+    "message": "What will be sent"
+  },
+  "devicesSend": {
+    "message": "Send my answer"
+  },
+  "devicesSentNoReply": {
+    "message": "Sent. Thank you for telling us."
+  },
+  "devicesThanks": {
+    "message": "Thank you. The plan, and what it would cost, is on our site."
+  },
+  "devicesFoundingLink": {
+    "message": "See the founding plan"
+  },
+  "devicesPopupLine": {
+    "message": "Tabs on all your devices?"
   }
 }

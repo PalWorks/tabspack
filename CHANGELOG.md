@@ -6,6 +6,16 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ## [Unreleased]
 
+### Added
+
+- **The Devices pane, and a question in the popup** (2026-11-30T06:27:07+00:00). TabsPack does not sync tabs between devices. A new pane says so, describes what such a feature might be, and asks whether it is worth building: what happened, which devices, how often, and whether $29 a year would be worth it. The answer is shown in full and sent exactly like a support message, by the relay or by your mail app. Once it has gone, one link leads to the founding plan on the site. T-718, ADR-050.
+- **Counted links on the support relay.** `GET /v1/go/<event>` counts one click by event, source and time under the product `tabspack-demand`, then redirects to the site. A click the browser does not mark as the user's own is kept in a `-u` bucket. Devices answers are counted as `tabspack/sync-interest`. `npm run relay:tally` totals any period. The relay's existing behaviour is pinned by a new worker test suite, written before the change.
+- **The founding plan and its thanks page** on the site. Pay now charges nothing and says so.
+
+### Changed
+
+- **Privacy policy version 1.5** describes the Devices pane and counted links. AGENTS.md hard rule 3 names the counted links as its one exception to "no analytics".
+
 ### Changed
 
 - **The support relay counts delivered messages for the maintainer's ops dashboard** (2026-11-29T20:12:27+00:00). After a message is sent, the Worker writes one key to a shared KV namespace (`palworks-feedback-log`) naming the product, the kind and the time; never the message, the subject or an address. Best-effort, written after the reply through `waitUntil`, so it cannot change what the user sees. Keys expire after 400 days. Deploying now needs `FEEDBACK_LOG_KV_ID` in `.env` beside the other two ids. The extension is unchanged.

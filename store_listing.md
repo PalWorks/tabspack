@@ -244,7 +244,7 @@ This is not a policy. It is a property of the build.
 • No content script, so it cannot read a page even if it wanted to
 • An export holds addresses, titles and structure. Never cookies, passwords or form data
 
-There is exactly one network request TabsPack can make, and you make it: pressing Send in the Support pane. Your browser asks your permission first, and if you decline, the message goes to your own email app instead.
+There is exactly one kind of network request TabsPack can make, and you make it: pressing Send in the Support pane, or in the Devices pane, which asks whether you would want your tabs on all your devices (TabsPack does not sync them today). Your browser asks your permission first, and if you decline, the message goes to your own email app instead.
 
 📄 AN OPEN FORMAT, SO IT DOES NOT MATTER IF WE DISAPPEAR
 
@@ -282,7 +282,7 @@ a rejection or a slow review. Each row says **what** the permission does and
 | `downloads` | Required | Writes the export file the user asked for, with a meaningful filename, without a save dialog on every export. Only files the user explicitly requested are ever written. |
 | `tabGroups` | Optional, requested in-product | Reads and restores a tab group's title, colour and collapsed state. Without it the browser does not expose the tab groups API at all, so a group's name cannot be read and an export would silently contain unnamed groups. It is requested from a button before an export, which is the point at which the information would otherwise be lost. Declining is fully supported: the tabs still restore grouped, just unnamed. |
 | `sessions` | Optional, requested in-product | Reads the browser's own list of recently closed windows and tabs, and reopens one the user picks, with its back button history. Requested only when the user presses "Show recently closed" on the Snapshots pane, never at install. Nothing from the list is stored or sent. |
-| `https://tabspack-support.palworks.ai/*` | **Optional host**, requested in-product | Delivers a support message the user has written and read, and pressed Send on. It is the only address the extension can ever reach. It is requested at the moment Send is pressed, never at install, and the browser's own permission prompt gates it. If the user declines, the same message is handed to their email client instead. No tab address, title or count is ever in the payload, which two automated tests assert. |
+| `https://tabspack-support.palworks.ai/*` | **Optional host**, requested in-product | Delivers a support message, or an answer in the Devices pane, that the user has written and read, and pressed Send on. It is the only address the extension can ever reach. It is requested at the moment Send is pressed, never at install, and the browser's own permission prompt gates it. If the user declines, the same message is handed to their email client instead. No tab address, title or count is ever in the payload, which two automated tests assert. |
 
 ### Table S7: The answer to "why no host permissions at install"
 
@@ -307,11 +307,11 @@ noticed and is expensive.
 | Question | Answer |
 |---|---|
 | Single purpose | TabsPack saves the browser tabs a user has open and restores them later. It exports the open windows and tabs, with their order, pinned state and tab groups, to a file on the user's device or to a snapshot kept inside the browser, and reopens them from that file or snapshot, in the same browser or a different one. Every feature serves that one purpose: choosing which tabs go into an export, previewing a file before anything opens, reading session files from other tab managers, and, if the user turns them on, automatic snapshots and a recovery copy so the tabs can be brought back after a crash. |
-| Personally identifiable information | Yes, only if the user types a reply email address into the optional field in the Support pane and presses Send. It is used to answer that message and for nothing else. Nothing is collected otherwise |
+| Personally identifiable information | Yes, only if the user types a reply email address into the optional field in the Support or Devices pane and presses Send. It is used to answer that message and for nothing else. Nothing is collected otherwise |
 | Health information | No |
 | Financial or payment information | No |
 | Authentication information | No. An export never contains cookies, tokens, headers or form values, by design and by specification |
-| Personal communications | Only a message the user writes in the Support pane and chooses to send, which is addressed to us. Used to answer them, and for nothing else |
+| Personal communications | Only a message the user writes in the Support or Devices pane and chooses to send, which is addressed to us. Used to answer them, and for nothing else |
 | Location | No |
 | Web history | The extension reads the tabs currently open when the user asks for an export or a snapshot, for the recovery copy, which the user can turn off, and, only if the user turns them on, for automatic snapshots. All of it stays on the user's own machine, in a file they chose or in local extension storage. No tab address, title or count is ever transmitted |
 | User activity | No |
@@ -401,7 +401,7 @@ These are easy to forget and each one is a silent failure if it is missed.
 | Store | Note |
 |---|---|
 | **Chrome Web Store** | Upload `dist/artifacts/tabspack-1.0.0-chrome.zip`, written by `npm run pack` and audited: the manifest is at the archive root, which is the mistake that gets a hand-made zip rejected. The first review of a new extension is often a few days, and slower when a permission justification is thin, which is what Table S6 is for. |
-| **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install and makes no network request unless the user presses Send in the Support pane. |
+| **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install and makes no network request unless the user presses Send in the Support or Devices pane. |
 | **Firefox AMO** | `npm run pack` writes every archive to `dist/artifacts/`, including the `.xpi` and the source zip. Upload those rather than zipping a folder by hand. AMO requires the source because the submitted code is produced by a build step: submit the repository archive and state the build command, which is `npm ci && npm run build`. `npm run lint:amo` must be clean of errors first; the `tabGroups` and `permissions.request` warnings about Firefox 115 are expected and are guarded by capability checks at runtime. |
 
 ---
@@ -507,7 +507,7 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 | | Screenshots | The five, in the Table S10 order | Table S10 |
 | | YouTube video | The same link as the Chrome listing, once uploaded | Table S15 |
 | | Search terms | [Unverified] up to seven: tab manager, export tabs, restore tabs, session manager, tab backup, save tabs, move tabs to Firefox | Table S2 |
-| Submission | Notes for certification | "TabsPack requests no host permission at install and makes no network request unless the user presses Send in the Support pane, which the browser's own permission prompt gates. `alarms` wakes the worker about half a minute after the tabs change, to update a local recovery copy of the open tabs, and on the schedule the user picked for automatic snapshots. Nothing it keeps leaves the device. `sessions` is optional and requested from a button." | |
+| Submission | Notes for certification | "TabsPack requests no host permission at install and makes no network request unless the user presses Send in the Support or Devices pane, which the browser's own permission prompt gates. `alarms` wakes the worker about half a minute after the tabs change, to update a local recovery copy of the open tabs, and on the schedule the user picked for automatic snapshots. Nothing it keeps leaves the device. `sessions` is optional and requested from a button." | |
 
 ## Table S17: Firefox AMO, field by field
 

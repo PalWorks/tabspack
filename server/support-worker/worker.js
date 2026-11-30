@@ -56,15 +56,60 @@ const GLOBAL_PER_DAY = 500;
 /** Names this Worker's submissions in the shared palworks-feedback-log namespace. */
 const FEEDBACK_PRODUCT = "tabspack";
 
+/*
+ * Counted links, T-718 and ADR-050. A person who follows one of these links is
+ * counted by event, source and time, and sent on to the TabsPack site with a
+ * 302. Nothing else is stored: no address, no agent, no referrer. The counts go
+ * under their own product id so the ops dashboard never shows a click as a
+ * form submission.
+ */
+const DEMAND_PRODUCT = "tabspack-demand";
+const GO_PREFIX = "/v1/go/";
+const SITE = "https://palworks.github.io/tabspack/";
+/**
+ * The only events a link can name, and the page each one lands on. The pages
+ * are directories because `scripts/gen-site.mjs` publishes `<slug>/index.html`;
+ * `scripts/check-site.mjs` fails the build when a page here does not exist.
+ */
+export const GO_EVENTS = {
+  founding: { kind: "founding-view", page: "founding/" },
+  pay: { kind: "pay-click", page: "founding-thanks/" },
+};
+/** Where a link was placed. Anything else is counted as `other`, never as written. */
+export const GO_SOURCES = ["ext", "site", "post"];
+
+/**
+ * Which counted link a path and query name, or null for an unknown event.
+ * `verified` is whether the browser marked the navigation as a user's own,
+ * through `Sec-Fetch-User: ?1`. Not every browser is known to send it, so an
+ * unmarked click is kept in a bucket of its own (`-u`) rather than dropped.
+ */
+export function goTarget(event, src, verified) {
+  const target = Object.hasOwn(GO_EVENTS, event) ? GO_EVENTS[event] : null;
+  if (target === null) return null;
+  const source = GO_SOURCES.includes(src) ? src : "other";
+  return { kind: `${target.kind}-${source}${verified ? "" : "-u"}`, location: `${SITE}${target.page}` };
+}
+
+/**
+ * The kind a delivered message is counted under. The Devices pane's subject is
+ * composed in `src/core/support.ts`; a unit test builds that real subject and
+ * checks it lands here, so a reworded label fails the build instead of quietly
+ * counting every message as support.
+ */
+export function kindForSubject(subject) {
+  return /^TabsPack \d+\.\d+\.\d+: Tabs on all my devices$/.test(subject) ? "sync-interest" : "support";
+}
+
 // Feedback counter for the PalWorks ops dashboard (added 2026-11-30). After a submission has
 // been delivered, it writes one KV key naming the product, the kind and the time, never the
 // message, a name or an address. Best-effort by design: with no binding it does nothing, a
 // failed write is swallowed, and the write finishes after the response through waitUntil, so it
 // can never change what the person submitting sees. Keys expire after 400 days.
-function countFeedback(env, ctx, kind) {
+function countFeedback(env, ctx, kind, product = FEEDBACK_PRODUCT) {
   try {
     if (!env || !env.FEEDBACK_LOG) return;
-    const key = `${FEEDBACK_PRODUCT}/${kind}/${new Date().toISOString()}/${crypto.randomUUID().slice(0, 8)}`;
+    const key = `${product}/${kind}/${new Date().toISOString()}/${crypto.randomUUID().slice(0, 8)}`;
     const write = env.FEEDBACK_LOG.put(key, "1", { expirationTtl: 400 * 86400 }).catch(() => {});
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
   } catch {
@@ -75,6 +120,9 @@ function countFeedback(env, ctx, kind) {
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return preflight();
+    if (request.method === "GET" && new URL(request.url).pathname.startsWith(GO_PREFIX)) {
+      return go(request, env, ctx);
+    }
     if (request.method !== "POST") return refuse(405, "method");
     // One path, so the root stays free for something a person can read and a
     // scanner walking the host finds nothing else to talk to.
@@ -153,10 +201,31 @@ export default {
     // somebody's daily allowance. Outside the response path: the user waits for
     // the mail, not for the bookkeeping.
     ctx.waitUntil(countSent(env, ip));
-    countFeedback(env, ctx, "support");
+    countFeedback(env, ctx, kindForSubject(subject));
     return accepted();
   },
 };
+
+/* Counted links ---------------------------------------------------------- */
+
+/**
+ * A followed link. The redirect never depends on the count: an unknown event is
+ * the only refusal, and a rate limit or a KV failure still sends the person on.
+ * The burst key is `go:<ip>`, so clicks can never use up the allowance a
+ * support message needs.
+ */
+async function go(request, env, ctx) {
+  const url = new URL(request.url);
+  const verified = request.headers.get("sec-fetch-user") === "?1";
+  const target = goTarget(url.pathname.slice(GO_PREFIX.length), url.searchParams.get("src") ?? "", verified);
+  if (target === null) return refuse(404, "no such link");
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!(await burstExceeded(env, `go:${ip}`))) countFeedback(env, ctx, target.kind, DEMAND_PRODUCT);
+  return new Response(null, {
+    status: 302,
+    headers: { location: target.location, "cache-control": "no-store", "referrer-policy": "no-referrer" },
+  });
+}
 
 /* Caps ------------------------------------------------------------------- */
 

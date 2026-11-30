@@ -1,6 +1,6 @@
 {
   "name": "tabspack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Export, move, share and restore browser tabs across browsers using an open, offline first format",
   "license": "MIT",
@@ -26,6 +26,7 @@
     "og": "node scripts/gen-og.mjs",
     "relay:deploy": "node scripts/deploy-relay.mjs",
     "relay:check": "node scripts/deploy-relay.mjs --dry-run",
+    "relay:tally": "node scripts/tally-demand.mjs",
     "icons:compare": "node scripts/gen-icon-sheet.mjs",
     "perf": "node scripts/perf.mjs",
     "verify": "npm run typecheck && npm run lint && npm run schema:check && npm run site:check && npm test && npm run a11y && npm run perf && npm run build && npm run lint:amo && npm run package:test",

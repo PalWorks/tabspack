@@ -39,6 +39,7 @@ import { initTabs } from "../shared/tabs.js";
 import { initImportPanel } from "./import-panel.js";
 import { initSnapshotPanel } from "./snapshot-panel.js";
 import { initSettingsPanel } from "./settings-panel.js";
+import { initDevicesPanel } from "./devices-panel.js";
 import { initSupportPanel } from "./support-panel.js";
 import { initRatingAsk } from "./rating-panel.js";
 import { initRecoveryPanel } from "./recovery-panel.js";
@@ -129,6 +130,7 @@ async function start(): Promise<void> {
       import: must<HTMLDivElement>("#panel-import"),
       snapshots: must<HTMLDivElement>("#panel-snapshots"),
       settings: must<HTMLDivElement>("#panel-settings"),
+      devices: must<HTMLDivElement>("#panel-devices"),
       support: must<HTMLDivElement>("#panel-support"),
       about: must<HTMLDivElement>("#panel-about"),
     },
@@ -147,6 +149,7 @@ async function start(): Promise<void> {
   importPanelRef = importPanel;
   settingsPanel = initSettingsPanel(adapter, settings);
   initSupportPanel(adapter, settings);
+  initDevicesPanel(adapter, settings);
 
   /*
    * Asked for here, before the export, because this is where it is lost.
@@ -364,8 +367,8 @@ function paintTree(session: Session): void {
   paintSelection();
 }
 
-/** The five panes, and the only names the address is allowed to carry. */
-const PANES = ["export", "import", "snapshots", "settings", "support", "about"] as const;
+/** The seven panes, and the only names the address is allowed to carry. */
+const PANES = ["export", "import", "snapshots", "devices", "settings", "support", "about"] as const;
 
 /** Which pane an address asks for. Anything unknown means the first one. */
 function paneFromHash(): string {

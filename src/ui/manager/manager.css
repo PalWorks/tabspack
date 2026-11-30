@@ -983,3 +983,16 @@
   font-size: var(--text-caption);
   color: var(--text-muted);
 }
+
+/* T-718. The founding link appears under the report once a message has gone. */
+.devices-thanks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  margin-top: var(--space-3, 12px);
+}
+
+.devices-thanks .btn {
+  min-height: 40px;
+}

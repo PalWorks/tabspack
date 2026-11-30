@@ -938,3 +938,20 @@ Date 2026-09-28. Status accepted. Revises decision D2 of [proposals/next-six.md]
 **What was given up.** Consent before the first write. The privacy policy, version 1.4, says the copy is on from install, what it holds and how to turn it off. Nothing about transmission changes: the copy and the sessions stay in local extension storage.
 
 **Consequence.** `recoveryCopy` defaults to true. Five recent sessions cost about five copies of the tab list without favicons, typically tens of kilobytes each, counted in the storage usage the Snapshots pane shows. The unit tests cover the roll, the no-change rule, keep and delete, and the smoke run checks the default, the list and keep.
+
+## ADR-050: A painted door for cross-device tabs, counted by links rather than by the extension
+
+Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry), ADR-039 (one request, to one address) and ADR-040 (the site loads nothing from anyone else). B-604 stays declined while the test runs.
+
+**Context.** Cross-device sync was declined by design in B-604: the file is the sync mechanism. The maintainer wants to know whether anyone would pay for a way to see and open tabs left on another machine before anything is built, because building it means accounts, a backend and encryption, and sync on its own has a poor record as a product people pay for. The cheapest honest evidence is a priced offer that people can say yes to, plus their own words about when they needed it. TabsPack has no analytics and must not grow any in the extension.
+
+**Decisions.**
+
+- **A Devices pane asks, by the support route.** It says plainly that the feature is not built, describes it, and asks what happened, which devices, how often, and whether a planned $29 a year is worth it. The answer is composed in `core/support.ts`, shown in full, and sent exactly like a support message: same relay, same permission, same mailto fallback. The relay counts these as `tabspack/sync-interest` by matching the visible subject (`kindForSubject`), so no field is added to what leaves.
+- **Counted links, on the relay host.** `GET /v1/go/<event>?src=<source>` counts one click and redirects (302) to the site. Events are `founding` and `pay`, sources `ext`, `site` and `post`, anything else counted as `other`. A click without `Sec-Fetch-User: ?1` is counted under a `-u` kind rather than dropped, because not every browser is known to send it. The burst key is `go:<ip>`, apart from support sends. Counts go under the product id `tabspack-demand`, so the ops dashboard never shows a click as a form submission.
+- **The extension shows one counted link and no Pay button.** The link to the founding plan, after a message has gone. The Pay now button lives on the site, charges nothing, and lands on a page that says nothing was charged and what one click recorded. `scripts/lint.mjs` allows exactly one `/v1/go/` link in `src/`.
+
+**What was given up.** "No analytics" in its absolute form. What is counted is a click a person chose to make, by link, source and time, kept 400 days, with no address, identifier or tab data. The extension itself still makes no request beyond the relay, and the site still loads nothing from another server. The privacy policy, version 1.5, says this in its own section.
+
+**Consequence.** `server/support-worker/worker.js` gains the route and `kindForSubject`, pinned by `test/unit/worker.test.ts`, which was written against the unchanged worker first. `scripts/check-site.mjs` fails when a redirect target page is missing. `npm run relay:tally` counts any period, since the dashboard reads 30 days. A count is a click, not a person, and anyone can replay one, which is why it is read alongside the people who wrote in.
+

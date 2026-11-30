@@ -119,6 +119,28 @@ async function ruleNoNetwork() {
   }
 }
 
+/**
+ * Counted links, T-718 and ADR-050. The relay counts a followed link by event,
+ * source and time, so every counted link the extension can show is a claim the
+ * privacy policy makes. There is exactly one: the founding plan, from
+ * `src/core/relay.ts`. A second `/v1/go/` anywhere in `src/` fails the build,
+ * because adding one is an ADR, not an edit.
+ */
+const COUNTED_LINK = "/v1/go/founding?src=ext";
+
+async function ruleCountedLinks() {
+  let seen = 0;
+  for (const file of await files("src/**/*.{ts,html,css}")) {
+    const source = await readFile(path.join(root, file), "utf8");
+    for (const match of source.matchAll(/\/v1\/go\/[^\s"'`)]*/g)) {
+      const allowed = file.replaceAll("\\", "/") === NETWORK_FILE && match[0] === COUNTED_LINK;
+      if (allowed) seen += 1;
+      else fail(file, lineOf(source, match.index), "counted-link", `${match[0]} is not the one counted link: ADR-050`);
+    }
+  }
+  if (seen !== 1) fail(NETWORK_FILE, 1, "counted-link", `expected the founding link once, found it ${seen} times`);
+}
+
 async function ruleNoUnexplainedAny() {
   for (const file of await files("src/**/*.ts")) {
     const raw = await readFile(path.join(root, file), "utf8");
@@ -396,6 +418,7 @@ await rulePackageBoundary();
 await ruleAdapterBoundary();
 await ruleNoHtmlInjection();
 await ruleNoNetwork();
+await ruleCountedLinks();
 await ruleNoUnexplainedAny();
 await ruleI18n();
 await ruleManifests();

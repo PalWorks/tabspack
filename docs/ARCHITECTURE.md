@@ -14,6 +14,7 @@ TabsPack is a browser extension with no runtime dependencies beyond one polyfill
 | Popup | `src/ui/popup/` | While open, closes on focus loss | One click export, tab count, an import button that hands off to the manager page and a gear that opens settings. Never a file dialog, never a long task |
 | Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Import, preview, selection, restore, snapshot list. All file input and output. This is where the product actually lives |
 | Settings and About | `src/ui/manager/settings-panel.ts` | While open | Two panes of the manager page, not a page of their own: a setting that belongs to a task lives with that task, and these hold what belongs to none. Written the moment it changes, no Save button, because a settings page with one invents a state where what you see is not what is in force. ADR-028 |
+| Devices | `src/ui/manager/devices-panel.ts` | While open | A pane of the manager page, T-718. Asks whether cross-device tabs are worth building. Composes the answer in `core/support.ts`, shows it in full, and sends it exactly as Support does. After it has gone, shows the one counted link, to the founding plan: ADR-050 |
 | Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that can make a request, and only after the browser has granted the relay's host: ADR-035, ADR-039 |
 | Placeholder page | `src/ui/placeholder/` | Until the user closes the tab | Lists the addresses a restore could not open, as inert text. Opened by a restore, never by the user |
 
@@ -103,6 +104,7 @@ src/
                           card with recent sessions: B-101, B-102, B-104
       settings-panel.ts   the Settings and About panes: ADR-028
       support-panel.ts    compose, send through the relay, fall back: ADR-039
+      devices-panel.ts    the same route for the cross-device question: ADR-050
       rating-panel.ts     the ask, built once per pane, never a modal: ADR-036
       manager.css         the manager's own styles, on top of shared/base.css
     placeholder/

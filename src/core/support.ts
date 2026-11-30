@@ -112,3 +112,81 @@ export function mailtoUrl(to: string, message: ComposedMessage): string | null {
   const url = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(message.subject)}&body=${encodeURIComponent(message.body)}`;
   return url.length > MAILTO_LIMIT ? null : url;
 }
+
+/*
+ * The Devices pane, T-718. A short form asking whether cross-device tabs are
+ * worth building, sent by exactly the same route as a support message. It is
+ * held to the same rule: the body is the text on screen, composed here, and
+ * nothing is added on the way out. The labels are English constants, like
+ * `TOPIC_LABELS`, because the message is read by the maintainer in English
+ * whatever language the interface shows (ADR-022). The pane shows this exact
+ * string as its preview, so preview and body cannot drift apart.
+ */
+
+/** The planned price the form asks about. The site's founding page says the same. */
+export const DEVICES_PLANNED_PRICE = "$29 a year";
+
+/**
+ * The subject's topic. `kindForSubject` in `server/support-worker/worker.js`
+ * matches it exactly to count these messages apart, and a unit test ties the
+ * two together: change one and the build fails.
+ */
+export const DEVICES_SUBJECT_LABEL = "Tabs on all my devices";
+
+export type DevicesFrequency = "daily" | "weekly" | "monthly" | "rarely";
+export type DevicesPrice = "yes" | "cheaper" | "free";
+
+export interface DevicesDraft {
+  /** What happened, in the user's words. Required. */
+  scenario: string;
+  /** Free text, optional: "Chrome at work, Firefox at home". */
+  devices: string;
+  frequency: DevicesFrequency;
+  price: DevicesPrice;
+  replyTo: string;
+  includeContext: boolean;
+}
+
+export const DEVICE_FIELD_LABELS = {
+  scenario: "What happened",
+  devices: "Devices and browsers",
+  frequency: "How often",
+  price: "Price",
+  replyTo: "Reply to",
+} as const;
+
+export const DEVICE_FREQUENCY_LABELS: Record<DevicesFrequency, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+  rarely: "Rarely",
+};
+
+export const DEVICE_PRICE_LABELS: Record<DevicesPrice, string> = {
+  yes: `Yes at ${DEVICES_PLANNED_PRICE}`,
+  cheaper: "Only if cheaper",
+  free: "Only if free",
+};
+
+/** The same bar as a support message: ten characters of what happened. */
+export function isDevicesSendable(draft: DevicesDraft): boolean {
+  return draft.scenario.trim().length >= 10;
+}
+
+export function composeDevicesMessage(draft: DevicesDraft, context: SupportContext): ComposedMessage {
+  const diagnostics = diagnosticLines(context);
+  const lines = [`${DEVICE_FIELD_LABELS.scenario}: ${draft.scenario.trim()}`];
+  if (draft.devices.trim() !== "") lines.push(`${DEVICE_FIELD_LABELS.devices}: ${draft.devices.trim()}`);
+  lines.push(`${DEVICE_FIELD_LABELS.frequency}: ${DEVICE_FREQUENCY_LABELS[draft.frequency]}`);
+  lines.push(`${DEVICE_FIELD_LABELS.price}: ${DEVICE_PRICE_LABELS[draft.price]}`);
+  if (draft.replyTo.trim() !== "") lines.push(`${DEVICE_FIELD_LABELS.replyTo}: ${draft.replyTo.trim()}`);
+
+  const parts = [lines.join("\n")];
+  if (draft.includeContext) parts.push(diagnostics.join("\n"));
+
+  return {
+    subject: `TabsPack ${context.extensionVersion}: ${DEVICES_SUBJECT_LABEL}`,
+    body: `${parts.join("\n\n")}\n`,
+    diagnostics,
+  };
+}
