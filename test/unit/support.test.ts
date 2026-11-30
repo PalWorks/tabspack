@@ -6,7 +6,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  composeDevicesMessage,
   composeSupportMessage,
+  isDevicesSendable,
+  type DevicesDraft,
   diagnosticLines,
   isSendable,
   mailtoUrl,
@@ -104,4 +107,45 @@ test("a mailto carries the whole message, and refuses rather than truncate", () 
     "a truncated bug report is worse than none, so the interface offers Copy instead",
   );
   assert.ok(MAILTO_LIMIT > 1000, "the limit is a real one, not a token");
+});
+
+/* T-718: the Devices pane's message ----------------------------------------- */
+
+const devices: DevicesDraft = {
+  scenario: "  My research tabs were on the work laptop and I was at home.  ",
+  devices: " Chrome at work, Firefox at home ",
+  frequency: "weekly",
+  price: "yes",
+  replyTo: "",
+  includeContext: false,
+};
+
+test("the devices message is one labelled line per field, in a fixed order", () => {
+  const composed = composeDevicesMessage(devices, context);
+  assert.equal(composed.subject, "TabsPack 0.0.3: Tabs on all my devices");
+  assert.equal(
+    composed.body,
+    "What happened: My research tabs were on the work laptop and I was at home.\n" +
+      "Devices and browsers: Chrome at work, Firefox at home\n" +
+      "How often: Weekly\n" +
+      "Price: Yes at $29 a year\n",
+  );
+});
+
+test("empty optional fields leave no line behind, and a reply address adds one", () => {
+  const bare = composeDevicesMessage({ ...devices, devices: "   " }, context).body;
+  assert.equal(bare.includes("Devices and browsers"), false);
+  assert.equal(bare.includes("Reply to"), false);
+  const withReply = composeDevicesMessage({ ...devices, replyTo: " a@example.com ", price: "free" }, context).body;
+  assert.match(withReply, /\nPrice: Only if free\nReply to: a@example.com\n$/);
+});
+
+test("diagnostics follow a blank line only when the user leaves them on", () => {
+  const composed = composeDevicesMessage({ ...devices, includeContext: true }, context);
+  assert.ok(composed.body.endsWith(`\n\n${diagnosticLines(context).join("\n")}\n`));
+});
+
+test("a devices message needs ten characters of what happened", () => {
+  assert.equal(isDevicesSendable({ ...devices, scenario: "   short  " }), false);
+  assert.equal(isDevicesSendable(devices), true);
 });

@@ -11,6 +11,7 @@
  */
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { composeDevicesMessage } from "../../src/core/support.js";
 import worker, { kindForSubject, type KvLike, type WorkerEnv } from "../../server/support-worker/worker.js";
 
 const ORIGIN = "https://tabspack-support.palworks.ai";
@@ -260,4 +261,12 @@ test("a delivered devices message is counted as sync-interest", async () => {
   const response = await call(post({ ...good, subject: "TabsPack 1.2.0: Tabs on all my devices" }));
   assert.equal(response.status, 200);
   assert.deepEqual(feedbackKinds(), ["tabspack/sync-interest"]);
+});
+
+test("the subject the Devices pane really composes is the one the relay counts", () => {
+  const composed = composeDevicesMessage(
+    { scenario: "Tabs left on the other machine.", devices: "", frequency: "daily", price: "yes", replyTo: "", includeContext: false },
+    { extensionVersion: "1.2.0", browser: "Chrome", browserVersion: "142", os: "linux", tabGroups: false, recoverSuspended: true, unloadRestored: true },
+  );
+  assert.equal(kindForSubject(composed.subject), "sync-interest");
 });
