@@ -18,6 +18,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { files as walkFiles } from "./lib/walk.mjs";
+import { GO_EVENTS } from "../server/support-worker/worker.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const site = path.join(root, "website");
@@ -145,6 +146,15 @@ if (!/Sitemap: /.test(await readFile(path.join(site, "robots.txt"), "utf8").catc
 }
 for (const required of ["llms.txt", "llms-full.txt", ".nojekyll", "assets/img/og.png"]) {
   if (!(await exists(path.join(site, required)))) fail(`website/${required}`, "is missing");
+}
+
+// T-718, ADR-050: the relay's counted links redirect to pages of this site.
+// A page renamed or removed here would send every click to a 404, silently,
+// so the build fails instead.
+for (const [event, { page }] of Object.entries(GO_EVENTS)) {
+  if (!(await exists(path.join(site, page, "index.html")))) {
+    fail("server/support-worker/worker.js", `GO_EVENTS.${event} redirects to ${page}, which the site does not have`);
+  }
 }
 
 if (problems.length > 0) {
