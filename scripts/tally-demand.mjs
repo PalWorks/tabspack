@@ -42,7 +42,10 @@ for (const prefix of TALLY_PREFIXES) {
   const run = spawnSync(
     "npx",
     ["--yes", "wrangler@latest", "kv", "key", "list", "--namespace-id", env.FEEDBACK_LOG_KV_ID, "--prefix", prefix, "--remote"],
-    { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    // From the repository root, not the worker's folder: there, wrangler would
+    // read the committed `wrangler.toml` template and its placeholder account
+    // id. Here it takes CLOUDFLARE_ACCOUNT_ID from the environment instead.
+    { cwd: root, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   if (run.status !== 0) {
     console.error(run.stderr || `relay:tally: wrangler exited ${run.status}`);
