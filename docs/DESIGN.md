@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.2 |
-| Date | 2026-09-25 |
+| Version | 1.3 |
+| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout) |
 | Owns | Visual tokens, component behaviour, layout, interaction states, accessibility rules for every TabsPack surface |
-| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility |
+| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign |
 
 Read this before writing a line of CSS or markup. A surface that does not follow it is a defect.
 
@@ -65,8 +65,11 @@ Defined once in `src/ui/shared/theme.css` as custom properties on `:root`, redef
 | `--radius-pill` | 999 px | Segmented control, badges |
 | `--font` | `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", sans-serif` | System stack. No web font, ever |
 | `--font-mono` | `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace` | Output preview only |
-| `--text-micro` to `--text-title` | 11, 12, 13, 14, 16, 20 px | Six sizes. Adding a seventh needs a reason |
-| `--control-h` | 32 px | Dense control height. Primary action is 40 px |
+| `--text-micro` to `--text-title` | 11, 12, 13, 14, 16, 20 px | Six sizes for everything inside a pane |
+| `--text-display` | 22 px | The seventh, added by T-721: a pane's own heading, such as Settings, and nothing else |
+| `--control-h` | 40 px | Every button, field and select. Raised from 32 px by T-721: every target is at least 40 px, desktop included |
+| `--control-h-primary` | 40 px | The primary action |
+| `--control-h-bar` | 48 px | Export, Copy and Restore in the sticky bar on a phone |
 | `--dur-fast` | 120 ms | Hover, press, colour change |
 | `--dur-slow` | 200 ms | Panel reveal only |
 | `--ease` | `cubic-bezier(0.2, 0, 0.2, 1)` | Single easing curve |
@@ -79,7 +82,7 @@ All motion sits inside `@media (prefers-reduced-motion: no-preference)`. With re
 
 ```
 ┌────────────────────────────────────────────┐
-│ ▣  TabsPack                        [⚙]     │  40px  wordmark, settings
+│ ▣  TabsPack                   [◐]  [⚙]     │  48px  wordmark, theme, settings
 ├────────────────────────────────────────────┤
 │                                            │
 │  2 windows · 37 tabs · 3 groups            │  12px muted, live
@@ -109,6 +112,7 @@ every pane uses for something to act on before acting.
 Decisions behind that layout:
 
 - **Export and import sit in the same row.** They are the two reasons the popup is opened, so both are one click from the browser toolbar. Export takes the width, because it is the action that happens here; import is sized to its word, because it is a handoff. A popup cannot host a file picker at all, ADR-009, so import opens the manager page already on the import task with the file button focused. What the popup must never do is hide import behind an icon and let a first time user conclude the product only exports.
+- **The theme button steps System, Light, Dark.** A 40 px icon button beside the gear, its icon showing the theme in force and its name saying it: "Theme: Light. Change theme". The popup has no room for three labelled choices, and the theme is one press away on every surface rather than two pages deep: ADR-054.
 - **The gear is settings, and only settings.** An icon in that corner is read as settings before it is read as anything else, so it opens the manager on its Settings pane rather than on Export. The rest of the page is one click away on the rail from there.
 - **Segmented scope control rather than a split button.** The scope changes the primary button's label, so the user reads what will happen before clicking. A split button hides the second half of its own behaviour behind a caret.
 - **The primary button carries the count.** "Export 37 tabs" is the confirmation and the action in one place, and it makes a filtered count visible before the click rather than after.
@@ -135,9 +139,19 @@ Decisions behind that layout:
 
 The whole of TabsPack outside the popup. A 200 px rail on the left, content capped at 1120 px on the right, 24 px gutters, cards on `--bg`.
 
-Five destinations: Export, Import and Snapshots, then a hairline, then Settings and About. The hairline is the whole of the grouping, because the first three are things you are doing and the last two are not, and a two item group does not need a name. The rail is the ARIA tab pattern turned vertical: up and down move, Home and End jump, selection follows focus, and the selected item carries a 3 px accent bar on its inside edge rather than a pill, because a pill in a vertical rail reads as a button nobody has pressed yet.
+Seven destinations in three groups, each under a small uppercase label: **Your tabs** (Export, Import, Snapshots), **Sync** (Devices) and **TabsPack** (Settings, Support, About). The labels sit inside the tab list but are `aria-hidden`, because a tab list owns tabs and each tab names itself. The rail is the ARIA tab pattern turned vertical: up and down move, Home and End jump, selection follows focus. Rows are 40 px; the current one has an `--accent-soft` background and `--accent` text, which `npm run a11y` checks at 4.5 to 1. T-721.
 
-The address follows the pane, so a reload comes back where you were and a pane can be linked to. Below 900 px, and at the 200 percent zoom section 6 commits to, the rail becomes a horizontal strip: same markup, same keys, no script.
+**The header** carries the wordmark, the trust line and the theme switch, top right, always in reach: a pill radio group System, Light, Dark, each a 16 px stroke icon (monitor, sun, moon) and a word, 40 px tall. It writes `settings.theme` the moment it changes and applies through `applyTheme`; every open page repaints its own switch from `storage.onChanged`. Below 600 px the group gives way to one 40 px button with the current icon and word, which steps through the three. Both are in the markup and CSS picks one, so a resize needs no script. ADR-054.
+
+The address follows the pane, so a reload comes back where you were and a pane can be linked to. Below 900 px, and at the 200 percent zoom section 6 commits to, the rail becomes a row of 40 px pill chips that scrolls sideways: same markup, same keys. The group labels drop out, a shadow at either end shows while there is more to scroll to, and the current chip is scrolled into view on a phone.
+
+**On a phone** (600 px and down, checked at 360 and 320 by `npm run smoke`, which fails on any sideways scroll in any pane):
+
+- The export scope becomes a two by two grid of 40 px buttons with full labels, never "All wi...".
+- The export settings open folded to their one line summary with an **Options** button, the same fold ADR-031 uses after an export.
+- A tab in the preview tree is two lines, title over address, in a 52 px row. The tree reads its row height from `--tree-row-h`, so the stylesheet is the one place the number lives.
+- Export and Copy (2fr and 1fr) and Restore sit in a bar stuck to the bottom of the screen, 48 px tall.
+- A pane's primary action is full width; secondary actions share a row evenly.
 
 **Each setting lives once, where it does its work.** The export options are on Export, the restore options are on Import, and both are saved the moment they change. There is no second copy of them anywhere: ADR-028.
 
@@ -225,7 +239,7 @@ Decisions behind that layout:
 |---|---|
 | Structure | `role="tree"`, rows are `role="treeitem"` with `aria-level` and `aria-expanded`. Selection is `aria-checked` on the row, `true`, `false` or `mixed`, not a nested checkbox input, so a row is announced as one thing |
 | Keyboard | One tab stop. Up and down move, right expands or descends, left collapses or goes to the parent, Home and End jump, space or enter toggles the row and everything under it |
-| Rendering | Fixed 28 px rows, absolutely positioned inside a spacer of the full height, only the visible rows plus six either side in the document. A 5000 tab pack keeps about 30 rows in the document |
+| Rendering | Fixed rows, 40 px, or 52 px on a phone where a tab is title over address. The height comes from `--tree-row-h` on the tree and is read again when the window crosses the breakpoint. Rows are absolutely positioned inside a spacer of the full height, only the visible rows plus six either side in the document, so a 5000 tab pack keeps about 25 rows in the document |
 | Height | Grows with the content between 120 and 480 px, so a small pack is not a tall empty box and a large one does not push the restore controls off the screen |
 | Group rows | Carry the group's colour as an 8 px dot in the browser's own palette, its title, and its tab count |
 | Flags | A tab that cannot be opened carries a right aligned pill in `--warn`. The flag is text, never colour alone |
@@ -237,11 +251,14 @@ Decisions behind that layout:
 
 | Component | Rules |
 |---|---|
-| Button, primary | Accent fill, `--accent-text`, 40 px in the popup, 36 px on the manager page, weight 500. Hover `--accent-hover`, active shifts 1 px down, disabled at 45 percent opacity with `cursor: not-allowed` |
-| Button, secondary | Transparent fill, 1 px `--border`, `--text`. Hover borrows `--surface` |
-| Segmented control | Pill container on `--surface`, selected segment gets `--surface-raised` plus `--accent` text and a subtle shadow. `role="radiogroup"`, arrow keys move selection, `aria-checked` on each option |
-| Select | Native, 32 px, `--surface` background, `--border` border. Never restyled to hide the platform caret |
-| Checkbox | Native input with a 13 px label, 8 px gap, whole label clickable |
+| Button, primary | Accent fill, `--accent-text`, 40 px everywhere, 48 px in a phone's sticky bar, weight 500. Hover `--accent-hover`, active shifts 1 px down, disabled at 45 percent opacity with `cursor: not-allowed` |
+| Button, secondary | Transparent fill, 1 px `--border-strong`, `--text`, 40 px. Hover borrows `--surface` |
+| Button, danger | `.btn-danger`: transparent fill, `--danger` border and label. Outlined, never filled, because every destructive action here can be undone or asks twice |
+| Switch | `button role="switch"` with `aria-checked`, a 44 by 26 track inside a 40 px hit area. Off: `--surface` track, `--border-strong` thumb. On: `--accent` track, `--accent-text` thumb. For a setting that is on or off and takes effect at once |
+| Setting row | One card of rows: label (14 px, weight 500) and one line of description (13 px, `--text-muted`) on the left, the control on the right, 18 px vertical padding, a hairline between rows. Anything longer, a list or a disclosure, runs full width under the row. On a phone a choice of three and a button go full width under the words |
+| Segmented control | Pill container on `--surface`, 40 px tall (34 px segments inside 2 px of padding), selected segment gets `--surface-raised` plus `--accent` text and a subtle shadow. `role="radiogroup"`, arrow keys move selection and skip a hidden option, `aria-checked` on each option |
+| Select | Native, 40 px, `--surface` background, `--border` border. Never restyled to hide the platform caret |
+| Checkbox | Native input with a 13 px label, 8 px gap, whole label clickable and at least 40 px tall. A box with no visible label sits in a 40 px square label |
 | Card | `--surface-raised`, 1 px `--border`, `--radius-card`, 16 px padding, a 13 px weight 600 legend |
 | Report line | Leading 14 px status glyph as inline SVG, text at 13 px, filename on its own line at 12 px in `--text-muted`, container is `aria-live="polite"` |
 | Output preview | Monospace 12 px, `--surface`, 1.5 line height, fixed height with vertical scroll, `readonly`, `spellcheck="false"` |
@@ -278,8 +295,30 @@ change too. ADR-033.
 ## 7. Settings and About
 
 Settings holds what belongs to no task: suspended tab recovery, restore speed,
-theme, and reset. Everything else is on the page that uses it. About holds the
-version, the privacy line and the shortcuts.
+the keyboard shortcuts, a read only sync line, and reset. Everything else is on
+the page that uses it, and the theme is in the header. About holds the version
+and the privacy line. T-721 laid Settings out as rows, section 5.
+
+- **Title and one line.** "Settings" at 22 px, then: changes save as you make
+  them, and export and import options stay with those pages.
+- **Recover suspended tabs** is a switch.
+- **Restore speed is three presets**, Gentle, Balanced and Fast, over the two
+  numbers it has always been (batch size, pause): Gentle 4 tabs and 150 ms,
+  Balanced the defaults (8 and 40), Fast 16 and 0. A stored pair that matches
+  none shows a fourth state, Custom, and a **Custom** disclosure under the row
+  keeps the two number fields for anyone who wants them. ADR-054.
+- **Keyboard shortcuts** lists what the browser reports, with a **Change in
+  browser** button. Chromium has no API for its shortcut page but lets an
+  extension open it as a tab; Gecko has `commands.openShortcutSettings`. The
+  adapter probes for both, and where neither works the row says in one line
+  where the page is.
+- **Sync** says Off, or who is signed in and how many devices, read from the
+  sync state in storage, and **Manage devices** goes to the Devices pane. It
+  changes nothing.
+- **Reset settings** is a card of its own with an outlined danger button. After
+  a reset, a success line carries **Undo** for 10 seconds, which puts back the
+  whole settings object the reset replaced. Undo rather than a confirmation,
+  because the action is reversible.
 
 - **Say where the rest are.** Settings opens with one line: export and restore
   options live on those pages, and what you pick there is saved. Someone who
@@ -293,9 +332,9 @@ version, the privacy line and the shortcuts.
 - **The keyboard shortcuts are read from the browser**, not restated here, because
   the browser owns them and the user may have changed them. A command the browser
   refused a key for says "not set" rather than lying about a key that does nothing.
-- **The theme is three choices, System first.** It writes one attribute on the
-  root element, which the tokens already answer to: no new colour is defined for
-  a theme switch, ever.
+- **The theme is three choices, System first, in the header.** It writes one
+  attribute on the root element, which the tokens already answer to: no new
+  colour is defined for a theme switch, ever.
 - **Support is a pane, not a mailto link in the footer.** Pick the topic, say
   what happened, optionally leave an address, and read the five diagnostic lines
   before they go anywhere. They are shown whether or not they are switched on,

@@ -1,21 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Settings and About panes, task T-511.
+ * The Settings and About panes, task T-511, laid out as rows by T-721.
  *
  * These used to be a page of their own, `options.html`, which held a second copy
  * of fifteen controls that already existed on Export and Import and wrote the
  * same stored values. Two widgets for one setting is one truth too many, so the
  * settings that belong to a task now live only with that task, and what is left
- * here is what belongs to no task at all: ADR-028.
+ * here is what belongs to no task at all: ADR-028. The theme moved out to the
+ * page header, where it is always in reach, and is not repeated here: ADR-054.
  *
  * Every control writes the moment it changes. There is no Save button, because a
  * settings page with one invents a state where what you see is not what is in
  * force, and then has to defend it with a dialog on the way out.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
-import { DEFAULT_SETTINGS, saveSettings, type Settings, type Theme } from "../../core/settings.js";
+import {
+  DEFAULT_SETTINGS,
+  RESTORE_SPEEDS,
+  restoreSpeedOf,
+  saveSettings,
+  type RestoreSpeed,
+  type Settings,
+} from "../../core/settings.js";
+import { loadCache, loadState, CACHE_KEY, STATE_KEY } from "../../core/sync/state.js";
 import { el, must } from "../shared/dom.js";
-import { t } from "../shared/i18n.js";
+import { plural, t } from "../shared/i18n.js";
 import { renderSuccess } from "../shared/report-view.js";
 import { initSegmented } from "../shared/segmented.js";
 import { applyTheme } from "../shared/theme.js";
@@ -23,52 +32,121 @@ import { applyTheme } from "../shared/theme.js";
 /** Who made it. A link, never a request: nothing on any page loads from here. */
 const MAKER_URL = "https://palworks.ai";
 
+/** How long Undo stays offered after a reset. */
+const UNDO_MS = 10_000;
+
 export interface SettingsPanel {
   /** Repaints when a setting changes somewhere else, through `storage.onChanged`. */
   paint(latest: Settings): void;
 }
 
-export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings): SettingsPanel {
+export interface SettingsPanelHooks {
+  /** The sync row's button: the Devices pane owns everything about sync. */
+  openDevices(): void;
+}
+
+export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, hooks: SettingsPanelHooks): SettingsPanel {
   const ui = {
-    recover: must<HTMLInputElement>("#opt-recover"),
+    recover: must<HTMLButtonElement>("#opt-recover"),
+    speed: must<HTMLDivElement>("#restore-speed"),
+    speedCustom: must<HTMLButtonElement>("#restore-speed button[data-value='custom']"),
+    customBox: must<HTMLDetailsElement>("#speed-custom"),
     batch: must<HTMLInputElement>("#opt-batch"),
     delay: must<HTMLInputElement>("#opt-delay"),
-    theme: must<HTMLDivElement>("#theme"),
     reset: must<HTMLButtonElement>("#reset"),
-    report: must<HTMLSpanElement>("#settings-report"),
+    report: must<HTMLDivElement>("#settings-report"),
     shortcuts: must<HTMLUListElement>("#shortcuts"),
+    shortcutsChange: must<HTMLButtonElement>("#shortcuts-change"),
+    shortcutsFallback: must<HTMLParagraphElement>("#shortcuts-fallback"),
+    syncStatus: must<HTMLSpanElement>("#settings-sync-status"),
+    manageDevices: must<HTMLButtonElement>("#settings-manage-devices"),
     version: must<HTMLSpanElement>("#version"),
     maker: must<HTMLAnchorElement>("#maker-link"),
   };
 
   let current = settings;
-  const selectTheme = initSegmented(ui.theme, current.theme, (value) => {
-    applyTheme(value as Theme);
-    void persist({ theme: value as Theme });
+  let undoTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const selectSpeed = initSegmented(ui.speed, restoreSpeedOf(current), (value) => {
+    if (value === "custom") {
+      // Custom is a state, not a preset: choosing it opens the two numbers.
+      ui.customBox.open = true;
+      ui.batch.focus();
+      return;
+    }
+    void persist({ ...RESTORE_SPEEDS[value as RestoreSpeed] }).then(() => paint(current));
   });
 
   paint(current);
   void fillAbout();
+  void paintSync();
 
-  ui.recover.addEventListener("change", () => void persist({ recoverSuspended: ui.recover.checked }));
+  ui.recover.addEventListener("click", () => {
+    const next = ui.recover.getAttribute("aria-checked") !== "true";
+    ui.recover.setAttribute("aria-checked", next ? "true" : "false");
+    void persist({ recoverSuspended: next });
+  });
   bindNumber(ui.batch, "restoreBatchSize");
   bindNumber(ui.delay, "restoreDelayMs");
 
+  ui.manageDevices.addEventListener("click", () => hooks.openDevices());
+  ui.shortcutsChange.addEventListener("click", () => {
+    void adapter.openShortcutSettings().then((opened) => {
+      ui.shortcutsFallback.hidden = opened;
+    });
+  });
+
+  // The sync line follows sign in and sign out on the Devices pane, or in
+  // another window, without this pane knowing anything about how sync works.
+  adapter.onStorageChanged((keys) => {
+    if (keys.includes(STATE_KEY) || keys.includes(CACHE_KEY)) void paintSync();
+  });
+
   ui.reset.addEventListener("click", () => {
     void (async () => {
+      const previous = current;
       current = await saveSettings(adapter, { ...DEFAULT_SETTINGS });
       applyTheme(current.theme);
       paint(current);
-      renderSuccess(ui.report, t("optionsResetDone"));
+      offerUndo(previous);
     })();
   });
 
+  /**
+   * Reset is the one control here that changes more than one thing, so it is
+   * the one that can be taken back: Undo rather than a confirmation dialog,
+   * because the action is reversible and a dialog would be one more click on
+   * every reset to protect against the rare mistaken one.
+   */
+  function offerUndo(previous: Settings): void {
+    if (undoTimer) clearTimeout(undoTimer);
+    renderSuccess(ui.report, t("optionsResetDone"));
+    const undo = el("button", { class: "btn btn-secondary undo", text: t("undoButton") });
+    undo.type = "button";
+    undo.addEventListener("click", () => {
+      if (undoTimer) clearTimeout(undoTimer);
+      void (async () => {
+        current = await saveSettings(adapter, previous);
+        applyTheme(current.theme);
+        paint(current);
+        renderSuccess(ui.report, t("optionsResetUndone"));
+      })();
+    });
+    ui.report.querySelector(".headline")?.appendChild(undo);
+    undoTimer = setTimeout(() => {
+      undo.remove();
+      undoTimer = null;
+    }, UNDO_MS);
+  }
+
   function paint(latest: Settings): void {
     current = latest;
-    ui.recover.checked = latest.recoverSuspended;
+    ui.recover.setAttribute("aria-checked", latest.recoverSuspended ? "true" : "false");
     ui.batch.value = String(latest.restoreBatchSize);
     ui.delay.value = String(latest.restoreDelayMs);
-    selectTheme(latest.theme);
+    const speed = restoreSpeedOf(latest);
+    ui.speedCustom.hidden = speed !== "custom";
+    selectSpeed(speed);
   }
 
   /**
@@ -90,8 +168,20 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings): 
   }
 
   async function persist(patch: Partial<Settings>): Promise<void> {
+    if (undoTimer) clearTimeout(undoTimer);
     current = await saveSettings(adapter, patch);
     renderSuccess(ui.report, t("optionsSaved"));
+  }
+
+  /** Read only: "Off", or who is signed in and how many devices they have. */
+  async function paintSync(): Promise<void> {
+    const [state, cache] = await Promise.all([
+      loadState(adapter).catch(() => null),
+      loadCache(adapter).catch(() => null),
+    ]);
+    ui.syncStatus.textContent = state
+      ? t("settingsSyncOn", state.email, plural(cache?.devices.length ?? 1, "devices"))
+      : t("settingsSyncOff");
   }
 
   /** The version, and the keys the browser says it accepted. */
@@ -115,7 +205,7 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings): 
     }
     for (const command of commands) {
       const item = el("li");
-      item.appendChild(el("span", { text: `${command.description} ` }));
+      item.appendChild(el("span", { text: command.description }));
       item.appendChild(el("kbd", { text: command.shortcut === "" ? t("shortcutUnset") : command.shortcut }));
       ui.shortcuts.appendChild(item);
     }

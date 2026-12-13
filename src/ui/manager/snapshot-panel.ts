@@ -330,9 +330,18 @@ export function initSnapshotPanel(
     }
   }
 
+  /**
+   * One snapshot: the name and its counts on top, the tags across the full
+   * width with a label of their own, and the actions underneath. Preview and
+   * Export are the everyday ones and stay in sight; comparing and deleting are
+   * behind More, so a row is not a wall of five equal buttons. T-721.
+   */
   function row(meta: SnapshotMeta): HTMLLIElement {
     const item = el("li", { class: "snapshot" });
 
+    const top = el("div", { class: "snapshot-top" });
+    // The label is the tap target, 40px square, around a 16px box.
+    const pickHit = el("label", { class: "snapshot-pick" });
     const pick = el("input", { class: "snapshot-select" }) as HTMLInputElement;
     pick.type = "checkbox";
     pick.checked = selected.has(meta.id);
@@ -342,8 +351,10 @@ export function initSnapshotPanel(
       else selected.delete(meta.id);
       paintTools();
     });
-    item.appendChild(pick);
+    pickHit.appendChild(pick);
+    top.appendChild(pickHit);
 
+    const head = el("div", { class: "snapshot-head" });
     const name = el("input", { class: "snapshot-name" }) as HTMLInputElement;
     name.value = meta.name;
     name.setAttribute("aria-label", t("snapshotNameAria", readableDate(meta.createdAt)));
@@ -352,9 +363,9 @@ export function initSnapshotPanel(
         .then(() => refresh())
         .catch(report);
     });
-    item.appendChild(name);
+    head.appendChild(name);
 
-    const line = item.appendChild(
+    const line = head.appendChild(
       el("p", {
         class: "snapshot-meta",
         text: [
@@ -368,7 +379,11 @@ export function initSnapshotPanel(
     );
     // An automatic snapshot says so, in the line that describes it: ADR-047.
     if (isAuto(meta)) line.prepend(el("span", { class: "auto-chip", text: t("autoChip") }));
+    top.appendChild(head);
+    item.appendChild(top);
 
+    const tagsField = el("label", { class: "snapshot-tags-field" });
+    tagsField.appendChild(el("span", { class: "snapshot-tags-label", text: t("snapshotTagsLabel") }));
     const tags = el("input", { class: "snapshot-tags" }) as HTMLInputElement;
     tags.value = meta.tags.join(", ");
     tags.placeholder = t("snapshotTagsPlaceholder");
@@ -378,7 +393,8 @@ export function initSnapshotPanel(
         .then(() => refresh())
         .catch(report);
     });
-    item.appendChild(tags);
+    tagsField.appendChild(tags);
+    item.appendChild(tagsField);
 
     const actions = el("div", { class: "snapshot-actions" });
     actions.appendChild(
@@ -396,12 +412,30 @@ export function initSnapshotPanel(
         await hooks.save(text, `${fileNameOf(meta)}.tabspack.json`);
       }),
     );
-    actions.appendChild(
+
+    const moreItems = el("div", { class: "snapshot-more-items", attrs: { id: `more-${meta.id}` } });
+    moreItems.hidden = true;
+    moreItems.appendChild(
       button(t("compareButton"), async () => {
         await compareWithPrevious(meta);
       }),
     );
-    actions.appendChild(deleteButton(meta));
+    moreItems.appendChild(deleteButton(meta));
+
+    const more = el("button", {
+      class: "btn btn-secondary snapshot-more",
+      attrs: { "aria-expanded": "false", "aria-controls": `more-${meta.id}` },
+    }) as HTMLButtonElement;
+    more.type = "button";
+    more.appendChild(el("span", { text: t("snapshotMore") }));
+    more.appendChild(chevron());
+    more.addEventListener("click", () => {
+      const open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+      moreItems.hidden = !open;
+    });
+    actions.appendChild(more);
+    actions.appendChild(moreItems);
     item.appendChild(actions);
     return item;
   }
@@ -453,6 +487,29 @@ export function initSnapshotPanel(
 
   void refresh();
   return { refresh };
+}
+
+/** The stroke chevron on More, turned by CSS while the actions are shown. */
+function chevron(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  for (const [name, value] of Object.entries({
+    width: "14",
+    height: "14",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+  })) {
+    svg.setAttribute(name, value);
+  }
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M6 9l6 6 6-6");
+  svg.appendChild(path);
+  return svg;
 }
 
 /** A snapshot saved before this version stored its text can still be exported. */

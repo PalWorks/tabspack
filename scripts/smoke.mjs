@@ -233,6 +233,29 @@ try {
   await popup.emulateMedia({ colorScheme: "light" });
   await settle(popup);
 
+  /*
+   * T-721: the popup's theme button steps System, Light, Dark, stores each
+   * step, and says which one is in force in its name.
+   */
+  const popupThemeName = await popup.getAttribute("#theme-cycle", "aria-label");
+  check("the popup's theme button names the theme in force", popupThemeName === "Theme: System. Change theme", popupThemeName ?? "");
+  await popup.click("#theme-cycle");
+  await popup.waitForFunction(() => document.documentElement.dataset.theme === "light", null, { timeout: 5_000 });
+  const popupStored = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings?.theme);
+  check(
+    "one press steps to Light, applies it and stores it",
+    popupStored === "light" && (await popup.getAttribute("#theme-cycle", "aria-label")) === "Theme: Light. Change theme",
+    String(popupStored),
+  );
+  await popup.click("#theme-cycle");
+  await popup.click("#theme-cycle");
+  await popup.waitForFunction(() => document.documentElement.dataset.theme === undefined, null, { timeout: 5_000 });
+  check("and two more come back round to System", (await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings?.theme)) === "system");
+  const popupTargets = await popup.$$eval("#theme-cycle, #open-settings", (nodes) =>
+    nodes.map((node) => `${node.getBoundingClientRect().width}x${node.getBoundingClientRect().height}`),
+  );
+  check("both header buttons are 40px targets", popupTargets.every((size) => size === "40x40"), popupTargets.join(", "));
+
   // Keyboard path: the segmented control must behave like a radio group.
   await popup.focus("#scope button[aria-checked='true']");
   await popup.keyboard.press("ArrowRight");
@@ -957,6 +980,19 @@ try {
 
   await manager.click("#tab-snapshots");
   await manager.screenshot({ path: path.join(shots, "manager-snapshots.png"), fullPage: true });
+  /*
+   * T-721: Preview and Export stay in sight, the other two are behind More,
+   * and More says whether it is open.
+   */
+  check("compare and delete start behind More", await manager.isHidden(".snapshot-more-items"));
+  await manager.click(".snapshot-more");
+  check(
+    "More opens them and says so",
+    (await manager.isVisible(".snapshot-more-items")) &&
+      (await manager.getAttribute(".snapshot-more", "aria-expanded")) === "true",
+  );
+  const tagsLabel = await manager.textContent(".snapshot-tags-label");
+  check("the tags field carries a full label of its own", tagsLabel === "Tags", tagsLabel ?? "");
   await manager.click(".snapshot-actions button:last-child");
   const armed = await manager.textContent(".snapshot-actions button:last-child");
   check("deleting asks once before it deletes", /Delete for good/.test(armed ?? ""), armed ?? "");
@@ -996,6 +1032,7 @@ try {
   await manager.bringToFront();
   await saveNamed("M9 four");
 
+  await manager.click("#snapshot-list > li:first-child .snapshot-more");
   await manager.click("#snapshot-list > li:first-child .snapshot-actions button:has-text('Compare')");
   await manager.waitForSelector("#snapshot-analysis:not([hidden])", { timeout: 5_000 });
   const compared = (await manager.textContent("#snapshot-analysis")) ?? "";
@@ -1135,25 +1172,75 @@ try {
   const overlap = duplicated.filter((id) => id !== "" && alsoOnATask.includes(id));
   check("no setting has a second widget on another pane", overlap.length === 0, overlap.join(", "));
 
-  await options.click("#tab-about");
   await options.waitForSelector("#shortcuts li");
   const shortcuts = await options.textContent("#shortcuts");
   check(
-    "about lists the keyboard shortcuts the browser reports",
+    "settings lists the keyboard shortcuts the browser reports",
     /Alt\+Shift\+E/.test(shortcuts ?? ""),
     shortcuts ?? "",
   );
+  /*
+   * Chromium has no API for its shortcut editor, but lets an extension open
+   * the page itself; the adapter probes rather than asks which browser this is.
+   */
+  const shortcutsArriving = context.waitForEvent("page", { timeout: 10_000 }).catch(() => null);
+  await options.click("#shortcuts-change");
+  const shortcutsPage = await shortcutsArriving;
+  await shortcutsPage?.waitForLoadState("domcontentloaded").catch(() => undefined);
+  check(
+    "Change in browser opens the browser's own shortcuts page",
+    (shortcutsPage?.url() ?? "").startsWith("chrome://extensions/shortcuts") && (await options.isHidden("#shortcuts-fallback")),
+    shortcutsPage?.url() ?? "no page opened",
+  );
+  await shortcutsPage?.close();
+  await options.click("#tab-about");
   const version = await options.textContent("#version");
   check("about names the version", /\d+\.\d+\.\d+/.test(version ?? ""), version ?? "");
   await options.click("#tab-settings");
 
-  await options.click("#theme button[data-value='dark']");
+  /* T-721: the settings pane as rows, and the theme in the header. */
+  check("the Appearance card is gone from Settings", (await options.$("#panel-settings [data-value='dark']")) === null);
+  const syncLine = await options.textContent("#settings-sync-status");
+  check("the sync row says Off on a fresh install", syncLine === "Off", syncLine ?? "");
+  await options.click("#settings-manage-devices");
+  check(
+    "Manage devices goes to the Devices pane",
+    (await options.getAttribute("#tab-devices", "aria-selected")) === "true",
+  );
+  await options.click("#tab-settings");
+
+  const recoverBefore = await options.getAttribute("#opt-recover", "aria-checked");
+  await options.click("#opt-recover");
+  await options.waitForTimeout(300);
+  const recoverStored = await worker.evaluate(
+    async () => (await chrome.storage.local.get("settings")).settings?.recoverSuspended,
+  );
+  check(
+    "the suspended tabs switch flips and stores the setting",
+    recoverBefore === "true" && recoverStored === false &&
+      (await options.getAttribute("#opt-recover", "aria-checked")) === "false",
+    `${recoverBefore} then ${recoverStored}`,
+  );
+  await options.click("#opt-recover");
+
+  const speedNow = await options.getAttribute("#restore-speed button[aria-checked='true']", "data-value");
+  check("restore speed reads Balanced on a fresh install", speedNow === "balanced", speedNow ?? "");
+  await options.click("#restore-speed button[data-value='gentle']");
+  await options.waitForTimeout(300);
+  const gentle = await worker.evaluate(async () => {
+    const stored = (await chrome.storage.local.get("settings")).settings;
+    return `${stored?.restoreBatchSize}/${stored?.restoreDelayMs}`;
+  });
+  check("Gentle stores its pair of numbers", gentle === "4/150", gentle);
+  check("and Custom is not offered while a preset is in force", await options.isHidden("#restore-speed button[data-value='custom']"));
+
+  await options.click("#theme-switch button[data-value='dark']");
   // The controls transition for 120 ms, and a screenshot taken inside that reads
   // as a bug in every later review of it.
   await options.waitForTimeout(400);
   const themed = await options.getAttribute("html", "data-theme");
   const background = await options.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const selected = await options.$$eval("#theme button", (nodes) =>
+  const selected = await options.$$eval("#theme-switch button", (nodes) =>
     nodes.filter((node) => node.getAttribute("aria-checked") === "true").map((node) => node.dataset.value),
   );
   check(
@@ -1163,12 +1250,13 @@ try {
   );
   await options.screenshot({ path: path.join(shots, "settings-dark.png"), fullPage: true });
 
-  await options.click("#theme button[data-value='light']");
+  await options.click("#theme-switch button[data-value='light']");
   const storedTheme = await worker.evaluate(
     async () => (await chrome.storage.local.get("settings")).settings?.theme,
   );
   check("the choice is stored", storedTheme === "light", String(storedTheme));
 
+  await options.click("#speed-custom > summary");
   await options.fill("#opt-batch", "7");
   await options.dispatchEvent("#opt-batch", "change");
   await options.waitForTimeout(300);
@@ -1176,6 +1264,11 @@ try {
     async () => (await chrome.storage.local.get("settings")).settings?.restoreBatchSize,
   );
   check("a number setting is stored as a number", batch === 7, String(batch));
+  check(
+    "a pair that matches no preset shows as Custom",
+    (await options.getAttribute("#restore-speed button[aria-checked='true']", "data-value")) === "custom" &&
+      (await options.isVisible("#restore-speed button[data-value='custom']")),
+  );
 
   await options.fill("#opt-batch", "99999");
   await options.dispatchEvent("#opt-batch", "change");
@@ -1209,6 +1302,40 @@ try {
     JSON.stringify(afterReset),
   );
   await options.screenshot({ path: path.join(shots, "settings-light.png"), fullPage: true });
+  check(
+    "the header switch follows the reset back to System",
+    (await options.getAttribute("#theme-switch button[aria-checked='true']", "data-value")) === "system",
+  );
+  await options.click("#settings-report .undo");
+  await options.waitForTimeout(300);
+  const afterUndo = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings);
+  check(
+    "Undo puts back the settings the reset replaced",
+    afterUndo?.theme === "light" && afterUndo?.restoreBatchSize === 8 && afterUndo?.restoreDelayMs === 150,
+    JSON.stringify(afterUndo),
+  );
+  await options.click("#reset");
+  await options.waitForTimeout(300);
+
+  /*
+   * T-721: a phone. No pane may scroll sideways at 360 or at 320, the rail is a
+   * row of chips, and every chip is a 40px target.
+   */
+  for (const width of [360, 320]) {
+    await options.setViewportSize({ width, height: 800 });
+    const sideways = [];
+    for (const pane of ["export", "import", "snapshots", "devices", "settings", "support", "about"]) {
+      await options.click(`#tab-${pane}`);
+      const over = await options.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (over > 0) sideways.push(`${pane} ${over}px`);
+    }
+    check(`no pane scrolls sideways at ${width} px`, sideways.length === 0, sideways.join(", "));
+  }
+  const chips = await options.$$eval("#tasks .tab", (nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+  check("the rail's chips are 40px targets on a phone", chips.every((height) => height >= 40), chips.join(", "));
+  check("the header shows one theme button on a phone", (await options.isVisible("#theme-cycle")) && (await options.isHidden("#theme-switch")));
+  await options.setViewportSize({ width: 1100, height: 1000 });
+  await options.click("#tab-settings");
 
   /* Support, with the extension as it installs: no host permission ------- */
   await options.click("#tab-support");
@@ -1252,12 +1379,16 @@ try {
   await options.click("#tab-settings");
 
   // T-501: a setting takes effect on a surface that is already open.
-  await options.click("#theme button[data-value='dark']");
+  await options.click("#theme-switch button[data-value='dark']");
   await manager.waitForFunction(() => document.documentElement.dataset.theme === "dark", {
     timeout: 5_000,
   });
   check("a setting changed here reaches a manager page that is already open", true);
-  await options.click("#theme button[data-value='system']");
+  check(
+    "and that page's own theme switch repaints to match",
+    (await manager.getAttribute("#theme-switch button[aria-checked='true']", "data-value")) === "dark",
+  );
+  await options.click("#theme-switch button[data-value='system']");
 
   check("a fresh install made no request to the sync host", syncRequests.length === 0, syncRequests.join(", "));
 

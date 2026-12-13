@@ -123,6 +123,34 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /**
+ * Restore speed as three named presets over the two numbers it has always
+ * been, ADR-054. Balanced is the default pair, so a fresh install reads as
+ * Balanced and nobody's stored values change. A pair that matches no preset is
+ * "custom", which the Settings pane shows as a fourth state rather than
+ * pretending the nearest preset is in force.
+ */
+export type RestoreSpeed = "gentle" | "balanced" | "fast";
+
+export const RESTORE_SPEEDS: Record<RestoreSpeed, { restoreBatchSize: number; restoreDelayMs: number }> = {
+  gentle: { restoreBatchSize: 4, restoreDelayMs: 150 },
+  balanced: {
+    restoreBatchSize: DEFAULT_SETTINGS.restoreBatchSize,
+    restoreDelayMs: DEFAULT_SETTINGS.restoreDelayMs,
+  },
+  fast: { restoreBatchSize: 16, restoreDelayMs: 0 },
+};
+
+/** Which preset a stored pair is, or "custom" when it is none of them. */
+export function restoreSpeedOf(settings: Pick<Settings, "restoreBatchSize" | "restoreDelayMs">): RestoreSpeed | "custom" {
+  for (const [name, pair] of Object.entries(RESTORE_SPEEDS) as [RestoreSpeed, (typeof RESTORE_SPEEDS)[RestoreSpeed]][]) {
+    if (pair.restoreBatchSize === settings.restoreBatchSize && pair.restoreDelayMs === settings.restoreDelayMs) {
+      return name;
+    }
+  }
+  return "custom";
+}
+
+/**
  * Bounds for the numeric settings. A value outside its range falls back to the
  * default rather than being clamped: clamping would silently keep a value the
  * user never chose, and a restore delay of an hour is a typo, not an intention.

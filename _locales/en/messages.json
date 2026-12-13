@@ -188,13 +188,10 @@
     "message": "A sleeping tab uses no memory until you click it. The tab you land on in each window loads."
   },
   "optionsRecoverLabel": {
-    "message": "Suspended tabs"
-  },
-  "optionsRecover": {
-    "message": "Recover the real address"
+    "message": "Recover suspended tabs"
   },
   "optionsRecoverHint": {
-    "message": "Some extensions park a tab on a page of their own to save memory. With this on, TabsPack finds the real address and tells you how many it found."
+    "message": "Finds the real address of a tab another extension parked to save memory."
   },
   "recoveredInFile": {
     "message": "$count$ recovered from a tab suspender",
@@ -293,9 +290,6 @@
   },
   "exportSettingsLegend": {
     "message": "Export settings"
-  },
-  "changeSettings": {
-    "message": "Change settings"
   },
   "exportPreviewLegend": {
     "message": "What will be exported"
@@ -915,7 +909,7 @@
     }
   },
   "snapshotTagsPlaceholder": {
-    "message": "Tags, separated by commas"
+    "message": "Separate tags with commas"
   },
   "snapshotTagsAria": {
     "message": "Tags for $name$",
@@ -1016,9 +1010,6 @@
   "optionsBatchHint": {
     "message": "Smaller batches and a longer pause keep the browser responsive on an older machine."
   },
-  "optionsAppearance": {
-    "message": "Appearance"
-  },
   "themeLabel": {
     "message": "Theme"
   },
@@ -1032,10 +1023,10 @@
     "message": "Dark"
   },
   "shortcutsLabel": {
-    "message": "Shortcuts"
+    "message": "Keyboard shortcuts"
   },
   "shortcutsHint": {
-    "message": "Change these on your browser's own extension shortcuts page."
+    "message": "Your browser owns these keys. Change them there."
   },
   "shortcutsNone": {
     "message": "This browser does not report keyboard shortcuts."
@@ -1055,7 +1046,7 @@
     "message": "No tracking. Your tabs leave this browser only when you export a file or turn on sync, and sync encrypts them here first, so we cannot read them. The only other thing TabsPack sends is a message you have written and pressed Send on."
   },
   "optionsReset": {
-    "message": "Reset every setting"
+    "message": "Reset"
   },
   "optionsResetDone": {
     "message": "Every setting is back to its default."
@@ -1084,19 +1075,15 @@
     "description": "Restore option: open the page listing addresses no extension may open."
   },
   "settingsLead": {
-    "message": "Export and restore options live on the Export and Import pages. What you pick there is saved.",
+    "message": "Changes save as you make them. Export and import options stay with those pages.",
     "description": "Line at the top of the settings pane, saying where the other settings are."
   },
   "optionsPace": {
     "message": "Restore speed",
     "description": "Heading for the batch size and pause settings."
   },
-  "optionsResetLegend": {
-    "message": "Start over",
-    "description": "Heading for the reset button."
-  },
   "optionsResetHint": {
-    "message": "Your snapshots and your files are not touched.",
+    "message": "Puts every option back to its default. Snapshots, files and sync are not touched. You can undo it.",
     "description": "Reassurance beside the reset button."
   },
   "groupsNeededExport": {
@@ -2172,5 +2159,105 @@
         "example": "13 Dec 2026, 10:42"
       }
     }
+  },
+  "settingsTitle": {
+    "message": "Settings",
+    "description": "Heading of the settings pane."
+  },
+  "themeCycleAria": {
+    "message": "Theme: $theme$. Change theme",
+    "description": "Label of the one button theme switch on narrow screens and in the popup.",
+    "placeholders": {
+      "theme": {
+        "content": "$1"
+      }
+    }
+  },
+  "navGroupTabs": {
+    "message": "Your tabs",
+    "description": "Small section label in the side navigation, above Export, Import and Snapshots."
+  },
+  "navGroupSync": {
+    "message": "Sync",
+    "description": "Small section label in the side navigation, above Devices."
+  },
+  "optionsPaceHint": {
+    "message": "How fast a restore opens tabs. Gentle suits an older machine."
+  },
+  "speedGentle": {
+    "message": "Gentle",
+    "description": "Restore speed preset: small batches, longer pauses."
+  },
+  "speedBalanced": {
+    "message": "Balanced",
+    "description": "Restore speed preset: the default."
+  },
+  "speedFast": {
+    "message": "Fast",
+    "description": "Restore speed preset: large batches, no pause."
+  },
+  "speedCustom": {
+    "message": "Custom",
+    "description": "Restore speed when the stored numbers match no preset, and the disclosure holding those numbers."
+  },
+  "shortcutsChange": {
+    "message": "Change in browser"
+  },
+  "shortcutsFallback": {
+    "message": "Open about:addons, choose the gear, then Manage Extension Shortcuts.",
+    "description": "Shown when the browser offers no way for an extension to open its shortcut page."
+  },
+  "settingsSyncLabel": {
+    "message": "Sync"
+  },
+  "settingsSyncOff": {
+    "message": "Off"
+  },
+  "settingsSyncOn": {
+    "message": "Signed in as $email$. $devices$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      },
+      "devices": {
+        "content": "$2"
+      }
+    }
+  },
+  "unit_devices_one": {
+    "message": "$count$ device",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_devices_other": {
+    "message": "$count$ devices",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "resetSettingsLabel": {
+    "message": "Reset settings"
+  },
+  "undoButton": {
+    "message": "Undo"
+  },
+  "optionsResetUndone": {
+    "message": "Your earlier settings are back."
+  },
+  "optionsToggle": {
+    "message": "Options",
+    "description": "Button that opens the folded export options."
+  },
+  "snapshotMore": {
+    "message": "More",
+    "description": "Button that shows the less common actions on a snapshot row."
+  },
+  "snapshotTagsLabel": {
+    "message": "Tags"
   }
 }

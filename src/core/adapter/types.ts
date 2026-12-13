@@ -264,6 +264,11 @@ export interface BrowserAdapter {
   listCommands(): Promise<{ name: string; shortcut: string; description: string }[]>;
   /** Opens the extension's own options page, wherever the browser puts it. */
   openOptions(): Promise<void>;
+  /**
+   * Opens the browser's own page for changing extension keyboard shortcuts.
+   * Resolves false where no API reaches it, and the caller says where it is.
+   */
+  openShortcutSettings(): Promise<boolean>;
   /** A page of this extension, by its path inside the package. */
   openExtensionPage(path: string): Promise<void>;
   /**

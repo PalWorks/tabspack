@@ -63,7 +63,12 @@ export interface TreeStrings {
   unnamedGroup: string;
 }
 
-const ROW_HEIGHT = 28;
+/**
+ * The row height comes from the stylesheet, `--tree-row-h` on the tree, so a
+ * phone can give each tab two lines, title over address, without a second copy
+ * of the number here. This is only the fallback for a tree with no style.
+ */
+const ROW_HEIGHT = 40;
 const OVERSCAN = 6;
 const MIN_TREE_HEIGHT = 120;
 const MAX_TREE_HEIGHT = 480;
@@ -84,9 +89,10 @@ export class PreviewTree {
   private focusIndex = 0;
   private readonly spacer: HTMLElement;
   private readonly surface: HTMLElement;
+  private rowHeight = ROW_HEIGHT;
 
   private get rowH(): number {
-    return this.callbacks.rowHeight?.() ?? ROW_HEIGHT;
+    return this.callbacks.rowHeight?.() ?? this.rowHeight;
   }
 
   /** Repaints at the current row height, after the width changed it. */
@@ -108,6 +114,16 @@ export class PreviewTree {
     this.scroller.appendChild(this.spacer);
     this.scroller.addEventListener("scroll", () => this.paint());
     this.scroller.addEventListener("keydown", (event) => this.onKeyDown(event as KeyboardEvent));
+    // Crossing the phone breakpoint changes the row height, and every row's
+    // position with it.
+    window.addEventListener("resize", () => {
+      if (this.readRowHeight() !== this.rowHeight) this.refresh();
+    });
+  }
+
+  private readRowHeight(): number {
+    const value = parseFloat(getComputedStyle(this.scroller).getPropertyValue("--tree-row-h"));
+    return Number.isFinite(value) && value > 0 ? value : ROW_HEIGHT;
   }
 
   /**
@@ -223,6 +239,7 @@ export class PreviewTree {
   }
 
   private refresh(): void {
+    this.rowHeight = this.readRowHeight();
     this.visible = this.rows.filter((row) => this.isVisible(row));
     this.spacer.style.height = `${this.visible.length * this.rowH}px`;
     // A small pack should not sit in a tall empty box, and a large one should not
@@ -311,8 +328,12 @@ export class PreviewTree {
       if (rich.meta) body.appendChild(rich.meta);
       node.appendChild(body);
     } else {
-      node.appendChild(label);
-      if (detail) node.appendChild(detail);
+      // Title and address in one wrapper, which is a row on a wide screen and two
+      // lines on a phone, where side by side left a few characters of each.
+      const text = el("span", { class: "tree-text" });
+      text.appendChild(label);
+      if (detail) text.appendChild(detail);
+      node.appendChild(text);
     }
     if (row.blocked) node.appendChild(el("span", { class: "tree-flag", text: row.blocked }));
 

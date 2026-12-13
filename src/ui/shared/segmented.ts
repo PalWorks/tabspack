@@ -22,7 +22,7 @@ export function initSegmented(
     }
   };
 
-  buttons.forEach((button, position) => {
+  buttons.forEach((button) => {
     button.addEventListener("click", () => {
       const value = button.dataset.value ?? "";
       select(value);
@@ -32,7 +32,11 @@ export function initSegmented(
       const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
       if (step === 0) return;
       event.preventDefault();
-      const next = buttons[(position + step + buttons.length) % buttons.length];
+      // A hidden option, such as restore speed's Custom while the stored pair
+      // is a preset, is not a stop on the way round.
+      const live = buttons.filter((candidate) => !candidate.hidden);
+      const position = live.indexOf(button);
+      const next = live[(position + step + live.length) % live.length];
       const value = next?.dataset.value ?? "";
       select(value, true);
       onChange(value);
