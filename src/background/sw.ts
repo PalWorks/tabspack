@@ -3,7 +3,8 @@
  *
  * It reports what this browser can do when the extension is installed, runs
  * the keyboard commands, and since M9 keeps the recovery copy and the
- * automatic snapshots, which have to happen when no TabsPack page is open. It
+ * automatic snapshots, which have to happen when no TabsPack page is open.
+ * Since T-719 it also uploads this device's sync record when tabs change. It
  * still holds no state, because the browser terminates it when idle: what it
  * knows between wakes is in storage. It answers no messages, because nothing
  * sends any. See docs/ARCHITECTURE.md section 7.
@@ -15,6 +16,7 @@ import { events, realAdapter } from "../core/adapter/index.js";
 import { capabilityNotices, describeCapabilities } from "../core/capabilities.js";
 import { runCommand } from "./commands.js";
 import * as durability from "./durability.js";
+import * as sync from "./sync.js";
 
 events.onInstalled((reason) => {
   // An unhandled rejection in a worker is a log line nobody sees.
@@ -34,9 +36,18 @@ events.onStartup(() => {
 
 events.onTabsChanged((change) => {
   durability.onTabsChanged(realAdapter, change).catch(logFailure("tab change"));
+  // T-719. Its own alarm, so a storm of tab events costs one upload decision.
+  sync.onTabsChanged(realAdapter, change).catch(logFailure("sync schedule"));
 });
 
 events.onAlarm((name) => {
+  if (name === sync.ALARM_SYNC) {
+    sync
+      .onAlarm(realAdapter)
+      .then((detail) => console.info(`[TabsPack] ${detail}`))
+      .catch(logFailure(name));
+    return;
+  }
   durability
     .onAlarm(realAdapter, name)
     .then((detail) => console.info(`[TabsPack] ${detail}`))
