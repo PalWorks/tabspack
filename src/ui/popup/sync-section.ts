@@ -9,21 +9,43 @@
  * which opens it in the import preview: DOMAIN business rule 4. Signing in also
  * happens there, because a popup closes the moment the person switches to
  * their email for the code.
+ *
+ * T-720: a browser waiting to be approved shows its two digit number here
+ * too, and a browser that syncs shows a banner above everything else for each
+ * browser waiting to join, with Approve and Not me. Start fresh needs a code
+ * the popup would lose, so it opens the Devices pane.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
-import { openDevice, refreshDevices, syncStatus, type DevicesView, type SyncStatus } from "../../core/sync/engine.js";
+import {
+  approveJoinRequest,
+  askToJoin,
+  denyJoinRequest,
+  listJoinRequests,
+  openDevice,
+  pollJoin,
+  refreshDevices,
+  runSync,
+  setUpKey,
+  syncStatus,
+  type DevicesView,
+  type KeyStep,
+  type PendingJoin,
+  type SyncStatus,
+} from "../../core/sync/engine.js";
 import { loadCache, type CachedDevice, type SyncCache } from "../../core/sync/state.js";
 import { createTransport } from "../../core/sync/transport.js";
 import type { Session } from "../../types/session.js";
 import { clear, el, must } from "../shared/dom.js";
 import { t } from "../shared/i18n.js";
-import { clock, deviceMeta, deviceName, errorText } from "../shared/sync-view.js";
+import { clock, deviceMeta, deviceName, errorText, joinWords, renderJoinRequests } from "../shared/sync-view.js";
 import { shortUrl } from "../manager/preview-tree.js";
 
 /** Tabs shown before "Show N more", so a device with 300 tabs does not become the popup. */
 const FIRST_TABS = 5;
 /** Tabs shown after it, still bounded: the full list is the manager's job. */
 const MORE_TABS = 50;
+/** How often a waiting browser asks whether it was approved, while the popup is open. */
+const POLL_MS = 3000;
 
 export function initSyncSection(adapter: BrowserAdapter): void {
   const ui = {
@@ -31,7 +53,17 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     note: must<HTMLParagraphElement>("#sync-note"),
     action: must<HTMLButtonElement>("#sync-action"),
     list: must<HTMLUListElement>("#sync-list"),
+    requests: must<HTMLDivElement>("#sync-requests"),
+    join: must<HTMLDivElement>("#sync-join"),
+    joinTitle: must<HTMLParagraphElement>("#sync-join-title"),
+    joinLead: must<HTMLParagraphElement>("#sync-join-lead"),
+    joinNumber: must<HTMLParagraphElement>("#sync-join-number"),
+    joinStatus: must<HTMLParagraphElement>("#sync-join-status"),
+    joinStatusText: must<HTMLSpanElement>("#sync-join-status-text"),
+    joinRetry: must<HTMLButtonElement>("#sync-join-retry"),
+    freshOpen: must<HTMLButtonElement>("#sync-fresh-open"),
   };
+  let poller: ReturnType<typeof setInterval> | null = null;
   const transport = createTransport();
   /** Sessions already fetched this time the popup is open, by device. */
   const sessions = new Map<string, Session | "unreadable" | "rolled_back" | "missing">();
@@ -39,14 +71,98 @@ export function initSyncSection(adapter: BrowserAdapter): void {
 
   ui.manage.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
   ui.action.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
+  ui.freshOpen.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
+  ui.joinRetry.addEventListener("click", () => {
+    ui.joinRetry.disabled = true;
+    void askToJoin(adapter, transport)
+      .then(paintKey)
+      .finally(() => (ui.joinRetry.disabled = false));
+  });
 
   void start();
 
   async function start(): Promise<void> {
     const status = await syncStatus(adapter);
     paint({ status, cache: status.kind === "signed_out" ? null : await loadCache(adapter), error: null }, true);
+    if (status.kind === "needs_key") {
+      paintKey(await setUpKey(adapter, transport));
+      return;
+    }
     if (status.kind !== "ready") return;
-    paint(await refreshDevices(adapter, transport), false);
+    const view = await refreshDevices(adapter, transport);
+    paint(view, false);
+    if (!view.error) await paintRequests();
+  }
+
+  /* Approving other browsers: a banner above everything else ------------------------ */
+
+  async function paintRequests(): Promise<void> {
+    const listed = await listJoinRequests(adapter, transport);
+    if (!listed.ok) return;
+    renderJoinRequests(ui.requests, listed.value, (request, approve, button) => {
+      button.disabled = true;
+      void (async () => {
+        const pending = listed.value.find((candidate) => candidate.joinId === request.joinId) as PendingJoin;
+        const result = approve
+          ? await approveJoinRequest(adapter, transport, pending)
+          : await denyJoinRequest(adapter, transport, pending.joinId);
+        button.disabled = false;
+        if (!result.ok) {
+          ui.note.textContent = errorText(result.error);
+          ui.note.hidden = false;
+        }
+        await paintRequests();
+      })();
+    });
+  }
+
+  /* Waiting to be approved ---------------------------------------------------------- */
+
+  function paintKey(step: KeyStep): void {
+    if (step.kind === "ready") {
+      stopPolling();
+      ui.join.hidden = true;
+      void (async () => {
+        await runSync(adapter, transport).catch(() => undefined);
+        await start();
+      })();
+      return;
+    }
+    ui.note.hidden = true;
+    ui.action.hidden = true;
+    if (step.kind === "error") {
+      stopPolling();
+      ui.join.hidden = true;
+      ui.note.textContent = errorText(step.error);
+      ui.note.hidden = false;
+      ui.action.textContent = t("syncFinishSetUp");
+      ui.action.hidden = false;
+      return;
+    }
+    const words = joinWords(step.again);
+    ui.join.hidden = false;
+    ui.joinTitle.textContent = words.title;
+    ui.joinLead.textContent = words.lead;
+    if (step.kind === "denied") {
+      stopPolling();
+      ui.joinNumber.hidden = true;
+      ui.joinStatus.hidden = true;
+      ui.joinLead.textContent = t("syncJoinDenied");
+      ui.joinRetry.hidden = false;
+      return;
+    }
+    ui.joinNumber.hidden = false;
+    ui.joinNumber.textContent = step.number;
+    ui.joinNumber.setAttribute("aria-label", t("syncJoinNumberLabel", step.number));
+    ui.joinStatus.hidden = false;
+    ui.joinStatusText.textContent = t("syncJoinWaiting");
+    ui.joinRetry.hidden = true;
+    if (!poller) poller = setInterval(() => void pollJoin(adapter, transport).then(paintKey), POLL_MS);
+  }
+
+  function stopPolling(): void {
+    if (poller) clearInterval(poller);
+    poller = null;
   }
 
   function paint(view: DevicesView, fromCache: boolean): void {
@@ -56,6 +172,7 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     clear(ui.list);
 
     const action = actionFor(status);
+    if (action && status.kind === "needs_key") return;
     if (action) {
       ui.note.textContent = action.note;
       ui.note.hidden = false;
@@ -88,10 +205,9 @@ export function initSyncSection(adapter: BrowserAdapter): void {
         return status.reason === "unauthorized"
           ? { note: t("syncErrUnauthorized"), label: t("syncSignInAgainAction") }
           : { note: t("syncPopupSignedOut"), label: t("syncTurnOn") };
-      case "needs_passphrase":
-        return status.reason === "key_mismatch"
-          ? { note: t("syncErrKeyMismatch"), label: t("syncEnterPassphraseAction") }
-          : { note: t("syncCreateLead"), label: t("syncEnterPassphraseAction") };
+      case "needs_key":
+        // The join block below speaks for itself; nothing to add here.
+        return { note: "", label: "" };
       case "no_permission":
         return { note: t("syncErrNoPermission"), label: t("syncAllowAction") };
       default:

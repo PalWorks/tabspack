@@ -1,27 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The passphrase and the account key, task T-719, docs/SYNC.md section 5.
+ * The account key and the join grant, tasks T-719 and T-720, docs/SYNC.md
+ * section 5 and ADR-053.
  *
- * WebCrypto only, no library: AGENTS.md hard rule 6. The passphrase becomes a
- * key-encryption key through PBKDF2-HMAC-SHA256 at 600,000 iterations, and that
- * key wraps one random AES-GCM data key per account. The server holds only the
- * wrapped form, so whoever holds the database can at most guess passphrases
- * offline against it, which is what the 12 character minimum and the iteration
- * count are for.
- *
- * After unwrapping, the data key is a non-extractable `CryptoKey`: the raw bytes
- * exist only inside WebCrypto, and the adapter keeps the key object in
- * IndexedDB. Nothing here stores anything; that is the engine's job.
+ * WebCrypto only, no library: AGENTS.md hard rule 6. Nobody types a secret.
+ * The first device makes one random AES-GCM data key per account and keeps it
+ * as an extractable `CryptoKey`, because a device that already syncs must be
+ * able to hand it on. A new device asks with an ECDH P-256 public key; the
+ * approving device seals the raw data key to it (ECDH, then HKDF-SHA256, then
+ * AES-GCM) in a grant the server relays and cannot open. Both devices show a
+ * two digit number from the new device's public key, so a server that swaps in
+ * its own key is caught by the person comparing them.
  *
  * Every random input can be supplied, so a test can pin the bytes and the
  * format cannot drift without a test noticing.
  */
 
-export const MIN_PASSPHRASE_LENGTH = 12;
-export const PBKDF2_ITERATIONS = 600_000;
-const SALT_BYTES = 16;
 const KEY_ID_BYTES = 16;
 const IV_BYTES = 12;
+/** A raw uncompressed P-256 point: 0x04, then x and y of 32 bytes each. */
+export const PUBLIC_KEY_BYTES = 65;
+const RAW_KEY_BYTES = 32;
+const TAG_BYTES = 16;
+/** ephemeralPub(65) || iv(12) || AES-GCM(raw data key, 32) with its tag (16). */
+export const GRANT_BYTES = PUBLIC_KEY_BYTES + IV_BYTES + RAW_KEY_BYTES + TAG_BYTES;
+const GRANT_INFO = new TextEncoder().encode("tabspack-sync/v1|grant");
+const ECDH = { name: "ECDH", namedCurve: "P-256" } as const;
 
 /* base64url, without padding, as the server stores everything ---------------- */
 
@@ -54,153 +58,153 @@ export function randomId(): string {
   return toBase64Url(randomBytes(KEY_ID_BYTES));
 }
 
-/* The passphrase --------------------------------------------------------------- */
+/* The data key ------------------------------------------------------------------- */
 
-/**
- * NFKC, so the same passphrase typed on two keyboards that compose an accented
- * letter differently derives the same key. Nothing else is changed: spaces and
- * case are the person's.
- */
-export function normalisePassphrase(passphrase: string): string {
-  return passphrase.normalize("NFKC");
-}
-
-export type StrengthLevel = "short" | "weak" | "fair" | "strong";
-
-export interface Strength {
-  level: StrengthLevel;
-  /** 0 to 4, for the meter. */
-  score: number;
-  /** Long enough to be accepted at all. */
-  acceptable: boolean;
+export interface NewKeyOptions {
+  /** Fixed bytes, for the test vector. Production leaves both out. */
+  keyId?: string;
+  rawKey?: Uint8Array;
 }
 
 /**
- * A simple meter, deliberately. It rewards length first, then a mix of kinds of
- * character, and marks down a passphrase that is one character repeated or a
- * run of the keyboard. It is a nudge, not a guarantee, and it never blocks
- * anything past the 12 character floor: a long sentence of plain words is a
- * good passphrase and scores well here.
+ * A new account key and its id. Extractable on purpose: this device will be
+ * the one that hands it to the next device. The raw bytes leave WebCrypto only
+ * inside `sealGrant`, sealed to a device the person approved.
  */
-export function passphraseStrength(passphrase: string): Strength {
-  const text = normalisePassphrase(passphrase);
-  const length = [...text].length;
-  if (length < MIN_PASSPHRASE_LENGTH) return { level: "short", score: 0, acceptable: false };
-  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(text)).length;
-  const distinct = new Set(text.toLowerCase()).size;
-  const sequence = /(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|qwer|wert|asdf|password|passphrase)/i.test(text);
-  let score = 1;
-  if (length >= 16) score += 1;
-  if (length >= 20) score += 1;
-  if (kinds >= 3 || (kinds >= 2 && length >= 16)) score += 1;
-  if (distinct < 6 || sequence) score = Math.min(score, 1);
-  score = Math.max(1, Math.min(4, score));
-  const level: StrengthLevel = score >= 4 ? "strong" : score >= 2 ? "fair" : "weak";
-  return { level, score, acceptable: true };
+export async function createDataKey(options: NewKeyOptions = {}): Promise<{ keyId: string; key: CryptoKey }> {
+  const keyId = options.keyId ?? randomId();
+  const key = options.rawKey
+    ? await crypto.subtle.importKey("raw", options.rawKey, { name: "AES-GCM" }, true, ["encrypt", "decrypt"])
+    : await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  return { keyId, key };
 }
 
-/* Keys ------------------------------------------------------------------------- */
+/* Joining ------------------------------------------------------------------------ */
 
-function keyAad(accountId: string, keyId: string): Uint8Array {
-  return new TextEncoder().encode(`tabspack-sync/v1|key|${accountId}|${keyId}`);
+/**
+ * The new device's key pair. The private half is not extractable: it only
+ * ever opens one grant, inside WebCrypto, and is deleted after.
+ */
+export async function createJoinKeyPair(): Promise<CryptoKeyPair> {
+  return (await crypto.subtle.generateKey(ECDH, false, ["deriveBits"])) as CryptoKeyPair;
 }
 
-/** The key-encryption key. Usable only to wrap and unwrap, never to encrypt data. */
-export async function deriveKek(passphrase: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
-  const material = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(normalisePassphrase(passphrase)),
-    "PBKDF2",
-    false,
-    ["deriveKey"],
-  );
+export async function exportPublicKey(key: CryptoKey): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.exportKey("raw", key));
+}
+
+/** A raw public key the server handed over, checked for shape before WebCrypto sees it. */
+export function isPublicKeyBytes(bytes: Uint8Array | null): bytes is Uint8Array {
+  return bytes !== null && bytes.length === PUBLIC_KEY_BYTES && bytes[0] === 0x04;
+}
+
+/**
+ * The two digit number both devices show. The new device computes it from its
+ * own public key, the approving one from the key the server gave it; equal
+ * numbers are the person's proof that nobody swapped the key in between.
+ */
+export async function matchNumber(rawPublicKey: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawPublicKey as unknown as BufferSource));
+  const value = ((digest[0] as number) << 8) | (digest[1] as number);
+  return String(value % 100).padStart(2, "0");
+}
+
+export interface GrantContext {
+  accountId: string;
+  /** The device being let in. */
+  joinerDeviceId: string;
+  keyId: string;
+}
+
+export function grantAad(context: GrantContext): Uint8Array {
+  return new TextEncoder().encode(`tabspack-sync/v1|grant|${context.accountId}|${context.joinerDeviceId}|${context.keyId}`);
+}
+
+async function grantKey(privateKey: CryptoKey, publicKey: CryptoKey, usage: KeyUsage): Promise<CryptoKey> {
+  const shared = await crypto.subtle.deriveBits({ name: "ECDH", public: publicKey }, privateKey, 256);
+  const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   return await crypto.subtle.deriveKey(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: GRANT_INFO },
     material,
     { name: "AES-GCM", length: 256 },
     false,
-    ["wrapKey", "unwrapKey"],
+    [usage],
   );
 }
 
-export interface NewKeyOptions {
-  /** Fixed bytes, for the test vector. Production leaves all of these out. */
-  salt?: Uint8Array;
-  keyId?: string;
-  iv?: Uint8Array;
-  rawKey?: Uint8Array;
-  iterations?: number;
-}
-
-/**
- * A new account key: the record the server stores, and the data key as a
- * non-extractable `CryptoKey` for this device to keep. The extractable copy
- * that wrapping needs exists only inside this function.
- */
-export async function createAccountKey(
-  passphrase: string,
-  accountId: string,
-  options: NewKeyOptions = {},
-): Promise<{ record: { keyId: string; salt: string; wrapped: string; iterations: number }; key: CryptoKey }> {
-  if ([...normalisePassphrase(passphrase)].length < MIN_PASSPHRASE_LENGTH) {
-    throw new Error(`A passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters.`);
-  }
-  const salt = options.salt ?? randomBytes(SALT_BYTES);
-  const keyId = options.keyId ?? randomId();
-  const iv = options.iv ?? randomBytes(IV_BYTES);
-  const iterations = options.iterations ?? PBKDF2_ITERATIONS;
-  const kek = await deriveKek(passphrase, salt, iterations);
-  const extractable = options.rawKey
-    ? await crypto.subtle.importKey("raw", options.rawKey, { name: "AES-GCM" }, true, ["encrypt", "decrypt"])
-    : await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-  const sealed = new Uint8Array(
-    await crypto.subtle.wrapKey("raw", extractable, kek, { name: "AES-GCM", iv, additionalData: keyAad(accountId, keyId) }),
-  );
-  const wrapped = new Uint8Array(IV_BYTES + sealed.length);
-  wrapped.set(iv, 0);
-  wrapped.set(sealed, IV_BYTES);
-  const record = { keyId, salt: toBase64Url(salt), wrapped: toBase64Url(wrapped), iterations };
-  // Unwrapped again rather than kept, so the key this device holds is the
-  // non-extractable one every other device gets.
-  const unlocked = await unwrapWith(kek, accountId, record.keyId, wrapped);
-  if (!unlocked.ok) throw new Error("A key that was just wrapped could not be unwrapped.");
-  return { record, key: unlocked.key };
-}
-
-export type UnlockResult = { ok: true; key: CryptoKey } | { ok: false; reason: "wrong_passphrase" | "malformed" };
-
-/**
- * Unwraps the account key. A wrong passphrase is an AES-GCM tag failure, which
- * is indistinguishable from a wrapped key that was tampered with or moved to
- * another account, and all three are the same answer: this passphrase does not
- * open this key. The key comes back non-extractable.
- */
-export async function unlockAccountKey(
-  passphrase: string,
-  accountId: string,
-  record: { keyId: string; salt: string; wrapped: string; iterations: number },
-): Promise<UnlockResult> {
-  const salt = fromBase64Url(record.salt);
-  const wrapped = fromBase64Url(record.wrapped);
-  if (!salt || !wrapped || wrapped.length <= IV_BYTES + 16 || !(record.iterations >= 1)) {
-    return { ok: false, reason: "malformed" };
-  }
-  return await unwrapWith(await deriveKek(passphrase, salt, record.iterations), accountId, record.keyId, wrapped);
-}
-
-async function unwrapWith(kek: CryptoKey, accountId: string, keyId: string, wrapped: Uint8Array): Promise<UnlockResult> {
+async function importPublic(raw: Uint8Array): Promise<CryptoKey | null> {
+  if (!isPublicKeyBytes(raw)) return null;
   try {
-    const key = await crypto.subtle.unwrapKey(
-      "raw",
-      wrapped.subarray(IV_BYTES),
-      kek,
-      { name: "AES-GCM", iv: wrapped.subarray(0, IV_BYTES), additionalData: keyAad(accountId, keyId) },
-      { name: "AES-GCM", length: 256 },
-      false,
-      ["encrypt", "decrypt"],
+    return await crypto.subtle.importKey("raw", raw as unknown as BufferSource, ECDH, true, []);
+  } catch {
+    return null;
+  }
+}
+
+export interface SealGrantOptions {
+  /** Fixed for the test vector. Production leaves both out. */
+  ephemeral?: CryptoKeyPair;
+  iv?: Uint8Array;
+}
+
+/**
+ * The data key, sealed to the new device's public key. A fresh ephemeral key
+ * pair per grant, so nothing about one grant helps open another.
+ */
+export async function sealGrant(
+  dataKey: CryptoKey,
+  joinerPublicKey: Uint8Array,
+  context: GrantContext,
+  options: SealGrantOptions = {},
+): Promise<string> {
+  const joiner = await importPublic(joinerPublicKey);
+  if (!joiner) throw new Error("The new browser's key is not a valid P-256 public key.");
+  const ephemeral = options.ephemeral ?? ((await crypto.subtle.generateKey(ECDH, false, ["deriveBits"])) as CryptoKeyPair);
+  const iv = options.iv ?? randomBytes(IV_BYTES);
+  const aes = await grantKey(ephemeral.privateKey, joiner, "encrypt");
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", dataKey));
+  const sealed = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: grantAad(context) } as AesGcmParams, aes, raw),
+  );
+  raw.fill(0);
+  const ephemeralPublic = await exportPublicKey(ephemeral.publicKey);
+  const out = new Uint8Array(GRANT_BYTES);
+  out.set(ephemeralPublic, 0);
+  out.set(iv, PUBLIC_KEY_BYTES);
+  out.set(sealed, PUBLIC_KEY_BYTES + IV_BYTES);
+  return toBase64Url(out);
+}
+
+export type OpenGrantResult = { ok: true; key: CryptoKey } | { ok: false; reason: "malformed" | "decrypt_failed" };
+
+/**
+ * Opens a grant with this device's private key. A grant for another device,
+ * another account or another key id fails here, as does one the server
+ * altered. The key comes back extractable, so this device can approve the next.
+ */
+export async function openGrant(grant: string, joinerPrivateKey: CryptoKey, context: GrantContext): Promise<OpenGrantResult> {
+  const bytes = fromBase64Url(grant);
+  if (!bytes || bytes.length !== GRANT_BYTES) return { ok: false, reason: "malformed" };
+  const ephemeral = await importPublic(bytes.slice(0, PUBLIC_KEY_BYTES));
+  if (!ephemeral) return { ok: false, reason: "malformed" };
+  try {
+    const aes = await grantKey(joinerPrivateKey, ephemeral, "decrypt");
+    const raw = new Uint8Array(
+      await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: bytes.slice(PUBLIC_KEY_BYTES, PUBLIC_KEY_BYTES + IV_BYTES),
+          additionalData: grantAad(context),
+        } as AesGcmParams,
+        aes,
+        bytes.slice(PUBLIC_KEY_BYTES + IV_BYTES),
+      ),
     );
+    if (raw.length !== RAW_KEY_BYTES) return { ok: false, reason: "malformed" };
+    const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+    raw.fill(0);
     return { ok: true, key };
   } catch {
-    return { ok: false, reason: "wrong_passphrase" };
+    return { ok: false, reason: "decrypt_failed" };
   }
 }

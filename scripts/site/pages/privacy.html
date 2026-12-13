@@ -1,7 +1,7 @@
 {
   "title": "Privacy policy — TabsPack",
   "ogTitle": "TabsPack privacy policy",
-  "description": "TabsPack collects nothing unless you send a support message or sign in to optional sync, which is end to end encrypted. No analytics, no host permission at install. The full policy, version 1.6, dated 13 December 2026.",
+  "description": "TabsPack collects nothing unless you send a support message or sign in to optional sync, which is end to end encrypted. No analytics, no host permission at install. The full policy, version 1.7, dated 13 December 2026.",
   "crumb": "Privacy policy",
   "pageType": "WebPage",
   "published": "2026-09-24",
@@ -12,7 +12,7 @@
     "@type": "PrivacyPolicy",
     "name": "TabsPack privacy policy",
     "url": "https://palworks.github.io/tabspack/privacy/",
-    "version": "1.6",
+    "version": "1.7",
     "datePublished": "2026-09-24",
     "dateModified": "2026-12-13",
     "inLanguage": "en",
@@ -25,7 +25,7 @@
           <span class="eyebrow">Legal</span>
           <h1>Privacy policy</h1>
           <p class="page-meta">
-            Version 1.6, dated 13 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
+            Version 1.7, dated 13 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
             and Firefox, and to this website. This is both the plain answer and the policy the browser stores
             require.
           </p>
@@ -61,8 +61,8 @@
             <li><strong>Support.</strong> Pressing Send in the Support pane sends the message you wrote and read, to us.</li>
             <li><strong>Sync, optional and off until you sign in.</strong> If you sign in to sync, TabsPack uploads an
               encrypted copy of this browser's open tabs and downloads the encrypted copies of your other devices.
-              They are encrypted on your device with a passphrase only you know, so our server cannot read your
-              tabs. See <a href="#sync">Sync</a>.</li>
+              They are encrypted on your device with a key that only your own devices hold, so our server cannot read your
+              tabs. There is no passphrase to remember. See <a href="#sync">Sync</a>.</li>
           </ol>
           <p>Your browser asks your permission the first time for each, and saying no is fine.</p>
           <p>
@@ -185,7 +185,7 @@
           <h2 id="sync">Sync</h2>
           <p>
             Sync is optional, and off until you sign in. It lets you see the open tabs of your other browsers and
-            devices and open them here. Added in version 1.3.0 of the extension and version 1.6 of this policy.
+            devices and open them here. Added in version 1.3.0 of the extension and version 1.6 of this policy; changed in version 1.7.
           </p>
           <div class="table-scroll">
             <table>
@@ -194,17 +194,25 @@
                 <tr><th scope="row">Your email address, to send you a 6 digit sign-in code and to identify your sync account</th><td>Yes</td></tr>
                 <tr><th scope="row">An encrypted copy of this browser's open tabs (addresses, titles, windows and groups), replaced each time it uploads</th><td>No. Encrypted on your device</td></tr>
                 <tr><th scope="row">An encrypted label for this device (the name you see, the browser, the operating system and the TabsPack version)</th><td>No. Encrypted on your device</td></tr>
-                <tr><th scope="row">Your encryption key, wrapped with your passphrase, so your other devices can unwrap it</th><td>No. Only your passphrase opens it</td></tr>
-                <tr><th scope="row">Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen</th><td>Yes</td></tr>
+                <tr><th scope="row">While a browser is being added: its public key, the public key of the device that approves it, and the data key encrypted for the new browser (an encrypted hand over, read once and deleted)</th><td>The public keys, yes. The encrypted hand over, no. Only the new browser can open it</td></tr>
+                <tr><th scope="row">Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved</th><td>Yes</td></tr>
               </tbody>
             </table>
           </div>
           <p>
             <strong>What our server cannot read.</strong> Your tabs, their addresses or titles, your device names,
-            your browsers or your operating systems. They are encrypted in the extension with a key derived from
-            your passphrase (PBKDF2-SHA256, 600,000 iterations, at least 12 characters), and the passphrase never
-            leaves your device. Someone who obtained the database could try to guess passphrases offline, which is
-            why a long passphrase matters.
+            your browsers or your operating systems. They are encrypted in the extension with a random key that the
+            first browser you sync makes for itself. Nobody types or remembers a secret. The key never reaches our
+            server unencrypted.
+          </p>
+          <p>
+            <strong>Adding another browser.</strong> After the email code, a new browser shows a 2 digit number and
+            waits. A browser that already syncs shows the same number with Approve and Not me. When you press
+            Approve, it sends the key to the new browser encrypted so that only the new browser can open it, and our
+            server only passes it along. Check that the two numbers match before you approve. A request lasts 15
+            minutes. A dot on the TabsPack toolbar button shows when a browser is waiting. If you have no other
+            browser to approve from, Start fresh deletes what the server holds and makes a new key; nothing is lost
+            that your browsers do not upload again.
           </p>
           <p>
             <strong>Private windows are never synced.</strong> Sync takes its own copy of your open tabs, at most
@@ -216,7 +224,7 @@
           </p>
           <p>
             <strong>How long it is kept.</strong> Each device's encrypted copy is kept until you sign out on that
-            device, remove it from another device, or reset sync, or until the device has not been seen for 180
+            device, remove it from another device, or press Start fresh, or until the device has not been seen for 180
             days, when it is deleted automatically. Your email address is kept for as long as your sync account
             exists.
           </p>
@@ -226,13 +234,14 @@
           </p>
           <p>
             <strong>How to delete it.</strong> In TabsPack: Sign out deletes this device's copy and signs it out.
-            Remove device deletes another device's copy and signs it out. Reset sync deletes every copy and your
-            wrapped key. To have your sync account and email address deleted as well, ask through the Support pane
+            Remove device deletes another device's copy and signs it out. Start fresh deletes every copy, the encryption key's
+            identifier and any pending requests. To have your sync account and email address deleted as well, ask through the Support pane
             or a GitHub issue.
           </p>
           <p>
-            <strong>Forgotten passphrase.</strong> Nothing on our server can be recovered without it, by you or by
-            us. Reset sync and choose a new one; each device then uploads again.
+            <strong>Lost access.</strong> Nothing on our server can be read by you or by us without the key, which your
+            browsers hold. If no browser of yours still syncs, press Start fresh on a browser you are signed in to;
+            every browser then asks to be approved again and uploads its tabs again.
           </p>
           <p>
             <strong>Price.</strong> Sync is free during launch. If it becomes paid, this policy and the store
@@ -326,7 +335,12 @@
             transmission: your email address, and an encrypted copy of your open tabs and device label that our
             server cannot read, stored on Cloudflare until you sign out, remove the device or reset sync, or for
             180 days without the device being seen. It also retires the Devices pane question and the counted
-            link. Decision record ADR-051.
+            link. Decision record ADR-051. Version 1.7 removes the passphrase: the first browser makes the encryption
+            key itself, and each further browser is approved on one that already syncs. Our server now also holds,
+            for up to 15 minutes while a browser is being added, that browser's public key, the approving browser's
+            public key, the times, and the encrypted hand over of the key, which only the new browser can open. The
+            offline passphrase guessing risk is gone with the passphrase. No tab data is newly sent. Decision record
+            ADR-053.
           </p>
 
           <h2 id="contact">Contact</h2>

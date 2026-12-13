@@ -60,7 +60,7 @@ Working today:
 - **Automatic protection.** A recovery copy of your open tabs, on from install, means a crash, or a browser that starts without your tabs, ends with TabsPack showing you what is missing and restoring it from the preview. Automatic snapshots run hourly, every four hours or daily, skip the times nothing changed, and keep the newest ten. Recent sessions keep your last five browser sessions, to preview, export or keep as a snapshot.
 - **Preview what you export.** The export pane shows the tabs the file will hold, as the same tree the import preview uses, and a tab you untick is left out.
 - **Keyboard commands** for exporting all windows, exporting this window and saving a snapshot, with no page in the way.
-- **Optional encrypted sync, free during launch.** See the open tabs of your other browsers and computers and open them here, through the import preview. Sign in with your email and a 6 digit code; a passphrase of at least 12 characters encrypts your tabs and device names before anything leaves, so the server cannot read them. Each browser uploads only its own copy, at most every 5 minutes and only when its tabs changed, and private windows are never synced. Sign out, remove a device or reset sync at any time. Off until you sign in. ADR-051, [docs/SYNC.md](docs/SYNC.md).
+- **Optional encrypted sync, free during launch.** See the open tabs of your other browsers and computers and open them here, through the import preview. Sign in with your email and a 6 digit code; there is no passphrase: your first browser makes the encryption key, and each further browser is approved with one click on a browser that already syncs, after both show the same 2 digit number. Your tabs and device names are encrypted before anything leaves, so the server cannot read them. Each browser uploads only its own copy, at most every 5 minutes and only when its tabs changed, and private windows are never synced. Sign out, remove a device or Start fresh at any time. Off until you sign in. ADR-051, ADR-053, [docs/SYNC.md](docs/SYNC.md).
 
 - **Settings, a theme and translations.** Every default, filter and restore policy in one place, light or dark or whatever the system says, and every string the interface shows read from `_locales`.
 
@@ -174,11 +174,11 @@ Then load it unpacked:
 The sync server is live at `tabspack-sync.palworks.ai`, so a local build talks to it with no setup:
 
 1. On each device: `git pull`, `npm install`, `npm run build`, then load `dist/chrome` or `dist/firefox` as above. A second browser profile on one machine works as a second device too.
-2. On the first device, open the popup or the manager's Devices pane, press Sign in, allow the browser's prompt, enter your email and the 6 digit code it receives, then set a passphrase of at least 12 characters.
-3. On the second device, sign in with the same email and the **same passphrase**.
-4. Change a tab on the first device, wait up to 5 minutes, then open the popup on the second. The first device appears under Other devices; Open here goes through the import preview.
+2. On the first device, open the popup or the manager's Devices pane, press Sign in, allow the browser's prompt, enter your email and the 6 digit code it receives. This device makes the encryption key.
+3. On the second device, sign in with the same email and the code. It shows a 2 digit number and "Waiting for approval". On the first device a banner shows the same number: press Approve.
+4. Once approved, change a tab on the first device, wait up to 5 minutes, then open the popup on the second. The first device appears under Other devices; Open here goes through the import preview.
 
-The full check, including sign out, remove device, reset and private windows, is row 7 of [docs/MANUAL-CHECKS.md](docs/MANUAL-CHECKS.md); record the result there. `npm run sync:tally` shows the server's account and device counts (needs `server/sync-worker/.env`, which is not in the repository).
+The full check, including Not me, Start fresh, sign out, remove device and private windows, is row 7 of [docs/MANUAL-CHECKS.md](docs/MANUAL-CHECKS.md); record the result there. `npm run sync:tally` shows the server's account and device counts (needs `server/sync-worker/.env`, which is not in the repository).
 
 Full procedures, including release and rollback, are in [docs/PLAYBOOK.md](docs/PLAYBOOK.md).
 

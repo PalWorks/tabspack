@@ -30,7 +30,7 @@ If this worker has to differ, change `docs/SYNC.md` first, in the same commit.
 |---|---|
 | Worker | `tabspack-sync`, on the account pinned in `wrangler.toml` |
 | Hostname | `tabspack-sync.palworks.ai`, a Cloudflare custom domain created by `wrangler deploy` |
-| D1 | `tabspack-sync`, binding `DB`: accounts, tokens, codes, rate counters and one row per device |
+| D1 | `tabspack-sync`, binding `DB`: accounts, tokens, codes, rate counters, join requests and one row per device |
 | R2 | binding `RECORDS`: one object per device, key `<accountId>/<deviceId>` |
 | Secrets | `RESEND_API_KEY` (a Resend sending_access key for `palworks.ai`) and `CODE_PEPPER` (random, 32 bytes or more) |
 | Vars | the Table S2 limits and `SYNC_MAIL_FROM`, the sign-in sender, apart from the support sender |

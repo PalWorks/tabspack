@@ -222,7 +222,7 @@ came from is not a fact about the product.
 | A keyboard command actually fires | **pass**, Alt+Shift+E wrote a file and Alt+Shift+S saved a snapshot | **pass** | skipped, the display delivers a plain key to Firefox but not an extension command. The Alt modifier was ruled out by rebinding to Ctrl+Shift+U, so this is the rig. It is one of the four rows in Table R10 that a person has to do: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) section 3 |
 | Optional permission prompt for `tabGroups` | not run, a driver cannot answer a prompt. `--grant-groups` grants it programmatically and exercises everything behind it, which leaves the dialogue itself as the one untested thing: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) section 1 | not run | not run |
 | Containers | not applicable | not applicable | pass, the field is carried as `firefox-default` |
-| Sync sign-in by emailed code, and a two-device sync, T-719 | not run, needs the deployed sync worker, a real inbox and the host prompt answered by a person: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 7 | not run | not run, the same, and Firefox's `browsingActivity` consent is part of the prompt |
+| Sync sign-in by emailed code, a two-device sync and the approve flow (match number, Approve, Not me, Start fresh), T-719 and T-720 | not run, needs the deployed sync worker, a real inbox and the host prompt answered by a person: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 7 | not run | not run, the same, and Firefox's `browsingActivity` consent is part of the prompt |
 
 **The matrix has not been rerun against 1.3.0** (noted 2026-12-13T14:51:35+00:00). The totals below are 1.1.0's; the rerun is [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 8, and the sync row above is not counted in them.
 

@@ -23,6 +23,7 @@
     </header>
 
     <main>
+      <div id="sync-requests" class="sync-requests" aria-live="polite" hidden></div>
       <div id="recovery" class="recovery-line" hidden>
         <p id="recovery-text" class="recovery-text"></p>
         <button id="recovery-open" class="btn btn-secondary" type="button" data-i18n="recoveryPreview">Preview and restore</button>
@@ -66,6 +67,21 @@
         </div>
         <p id="sync-note" class="sync-note" aria-live="polite" hidden></p>
         <button id="sync-action" class="btn btn-secondary sync-action" type="button" hidden></button>
+        <div id="sync-join" class="sync-join" hidden>
+          <p id="sync-join-title" class="sync-join-title"></p>
+          <p id="sync-join-lead" class="sync-note"></p>
+          <p id="sync-join-number" class="sync-number" role="img" hidden></p>
+          <p id="sync-join-status" class="sync-wait" aria-live="polite">
+            <span class="sync-spinner" aria-hidden="true"></span>
+            <span id="sync-join-status-text"></span>
+          </p>
+          <button id="sync-join-retry" class="btn btn-primary sync-action" type="button" hidden data-i18n="syncJoinRetry">Ask again</button>
+          <details id="sync-fresh" class="sync-fresh">
+            <summary class="sync-fresh-summary" data-i18n="syncFreshSummary">No other device to hand?</summary>
+            <p class="sync-note" data-i18n="syncFreshLead">Start fresh sets up sync again from this browser.</p>
+            <button id="sync-fresh-open" class="btn btn-secondary sync-action" type="button" data-i18n="syncFreshButton">Start fresh</button>
+          </details>
+        </div>
         <ul id="sync-list" class="sync-list"></ul>
       </section>
     </main>

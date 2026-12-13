@@ -6,6 +6,7 @@
  */
 import type { CachedDevice, SyncProblem } from "../../core/sync/state.js";
 import type { SyncError } from "../../core/sync/transport.js";
+import { el } from "./dom.js";
 import { t } from "./i18n.js";
 
 /** "5 minutes ago", "yesterday", in the reader's language. */
@@ -61,8 +62,8 @@ export function errorText(error: SyncError | SyncProblem, fetchedAt: number | nu
       return t("syncErrDeviceCap");
     case "too_large":
       return t("syncErrTooLarge", String("tabs" in error && error.tabs !== undefined ? error.tabs : ""));
-    case "wrong_passphrase":
-      return t("syncErrWrongPassphrase");
+    case "too_many_requests":
+      return t("syncErrTooManyRequests");
     case "key_mismatch":
     case "no_key":
       return t("syncErrKeyMismatch");
@@ -83,4 +84,66 @@ export function errorText(error: SyncError | SyncProblem, fetchedAt: number | nu
     default:
       return t("syncErrServer");
   }
+}
+
+/**
+ * A code field that takes the six digits however they arrive: typed, pasted
+ * with spaces or dashes, or filled in by the browser from the email. It keeps
+ * only the digits, and calls `complete` once when the sixth one lands, so
+ * nobody has to press Sign in.
+ */
+export function wireCodeInput(input: HTMLInputElement, changed: (ready: boolean) => void, complete: () => void): void {
+  let was = 0;
+  input.addEventListener("input", () => {
+    const digits = input.value.replace(/\D/g, "").slice(0, 6);
+    if (input.value !== digits) input.value = digits;
+    changed(digits.length === 6);
+    if (digits.length === 6 && was < 6) complete();
+    was = digits.length;
+  });
+}
+
+export interface JoinRequestView {
+  joinId: string;
+  number: string;
+}
+
+/**
+ * One banner per browser waiting to join, with the number it should be
+ * showing: Approve is the primary action, Not me the other. The same banner in
+ * the popup and in the Devices pane.
+ */
+export function renderJoinRequests(
+  container: HTMLElement,
+  requests: JoinRequestView[],
+  act: (request: JoinRequestView, approve: boolean, button: HTMLButtonElement) => void,
+): void {
+  container.replaceChildren();
+  container.hidden = requests.length === 0;
+  for (const request of requests) {
+    const banner = el("div", { class: "sync-request", attrs: { role: "group", "aria-labelledby": `sync-request-${request.joinId}` } });
+    const words = el("div", { class: "sync-request-words" });
+    words.appendChild(el("p", { class: "sync-request-title", text: t("syncRequestTitle"), attrs: { id: `sync-request-${request.joinId}` } }));
+    words.appendChild(el("p", { class: "sync-request-hint", text: t("syncRequestHint") }));
+    const number = el("p", {
+      class: "sync-number sync-request-number",
+      text: request.number,
+      attrs: { role: "img", "aria-label": t("syncJoinNumberLabel", request.number) },
+    });
+    const buttons = el("div", { class: "sync-request-actions" });
+    const approve = el("button", { class: "btn btn-primary", text: t("syncRequestApprove"), attrs: { type: "button" } });
+    const deny = el("button", { class: "btn btn-secondary", text: t("syncRequestDeny"), attrs: { type: "button" } });
+    approve.addEventListener("click", () => act(request, true, approve));
+    deny.addEventListener("click", () => act(request, false, deny));
+    buttons.append(approve, deny);
+    banner.append(number, words, buttons);
+    container.appendChild(banner);
+  }
+}
+
+/** Paints the waiting screen of a joining browser: the number, and where it stands. */
+export function joinWords(again: boolean): { title: string; lead: string } {
+  return again
+    ? { title: t("syncJoinTitleAgain"), lead: t("syncJoinLeadAgain") }
+    : { title: t("syncJoinTitle"), lead: t("syncJoinLead") };
 }

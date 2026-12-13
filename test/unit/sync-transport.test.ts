@@ -77,7 +77,10 @@ test("the bearer token goes only on authenticated routes", async () => {
 
 test("each route uses the method and path in Table S1", async () => {
   const { transport, seen } = stub((url) => {
-    if (url.endsWith("/v1/keys")) return json(200, { keyId: "k", salt: "s", wrapped: "w", iterations: 600000 });
+    if (url.endsWith("/v1/keys")) return json(200, { keyId: "k" });
+    if (url.endsWith("/v1/join") && seenMethod === "POST") return json(201, { joinId: "j1", expiresAt: 5 });
+    if (url.endsWith("/v1/join")) return json(200, { requests: [] });
+    if (url.endsWith("/v1/join/j%201") && seenMethod === "GET") return json(200, { status: "pending" });
     if (url.endsWith("/v1/devices")) return json(200, { self: "d1", cap: 10, devices: [] });
     if (url.endsWith("/v1/auth/verify")) return json(200, { token: "t", accountId: "a", isNew: true });
     if (url.includes("/v1/devices/") && seenMethod === "GET")
@@ -93,12 +96,17 @@ test("each route uses the method and path in Table S1", async () => {
   await track("POST", () => transport.authVerify("e@example.com", "123456", "d1"));
   await track("POST", () => transport.authReauth("t", "123456"));
   await track("GET", () => transport.getKeys("t"));
-  await track("PUT", () => transport.putKeys("t", { keyId: "k", salt: "s", wrapped: "w", iterations: 600000 }, null));
+  await track("PUT", () => transport.putKeys("t", "k", null));
   await track("GET", () => transport.listDevices("t"));
   await track("PUT", () => transport.putRecord("t", { deviceId: "d 1", body: new Uint8Array([9]), keyId: "k", counter: 4, label: "lbl" }));
   await track("GET", () => transport.getRecord("t", "d2"));
   await track("DELETE", () => transport.deleteDevice("t", "d2"));
   await track("DELETE", () => transport.deleteAccountData("t"));
+  await track("POST", () => transport.createJoin("t", "pub"));
+  await track("GET", () => transport.listJoins("t"));
+  await track("POST", () => transport.approveJoin("t", "j 1", "k", "grant"));
+  await track("GET", () => transport.getJoin("t", "j 1"));
+  await track("DELETE", () => transport.deleteJoin("t", "j 1"));
   assert.deepEqual(
     seen.map(({ url, init }) => `${init.method} ${url.slice(SYNC_ORIGIN.length)}`),
     [
@@ -112,15 +120,22 @@ test("each route uses the method and path in Table S1", async () => {
       "GET /v1/devices/d2",
       "DELETE /v1/devices/d2",
       "DELETE /v1/account/data",
+      "POST /v1/join",
+      "GET /v1/join",
+      "POST /v1/join/j%201/approve",
+      "GET /v1/join/j%201",
+      "DELETE /v1/join/j%201",
     ],
   );
+  assert.deepEqual(JSON.parse(String(seen[10]?.init.body)), { pub: "pub" });
+  assert.deepEqual(JSON.parse(String(seen[12]?.init.body)), { keyId: "k", grant: "grant" });
   const put = seen[6]?.init as RequestInit;
   const headers = put.headers as Record<string, string>;
   assert.equal(headers["content-type"], "application/octet-stream");
   assert.equal(headers["x-key-id"], "k");
   assert.equal(headers["x-counter"], "4");
   assert.equal(headers["x-label"], "lbl");
-  assert.deepEqual(JSON.parse(String(seen[4]?.init.body)).replaces, null);
+  assert.deepEqual(JSON.parse(String(seen[4]?.init.body)), { keyId: "k", replaces: null });
 });
 
 test("success shapes are parsed", async () => {
@@ -226,4 +241,24 @@ test("a request that never answers is aborted by the timeout and is offline", as
   const started = Date.now();
   assert.deepEqual(await transport.authStart("e"), { ok: false, error: { code: "offline", status: 0 } });
   assert.ok(Date.now() - started < 2000);
+});
+
+test("join answers are parsed, and a malformed one is unexpected", async () => {
+  const { transport } = stub((url) => {
+    if (url.endsWith("/v1/join/a")) return json(200, { status: "approved", keyId: "k", grant: "g" });
+    if (url.endsWith("/v1/join/d")) return json(200, { status: "denied" });
+    if (url.endsWith("/v1/join/x")) return json(200, { status: "approved" });
+    if (url.endsWith("/v1/join"))
+      return json(200, { requests: [{ joinId: "j", deviceId: "d", pub: "p", createdAt: 1, expiresAt: 2 }] });
+    return json(500, {});
+  });
+  assert.deepEqual(await transport.getJoin("t", "a"), { ok: true, value: { status: "approved", keyId: "k", grant: "g" } });
+  assert.deepEqual(await transport.getJoin("t", "d"), { ok: true, value: { status: "denied" } });
+  assert.equal(!(await transport.getJoin("t", "x")).ok, true);
+  assert.deepEqual(await transport.listJoins("t"), {
+    ok: true,
+    value: [{ joinId: "j", deviceId: "d", pub: "p", createdAt: 1, expiresAt: 2 }],
+  });
+  const capped = await stub(() => json(429, { error: "too_many_requests" })).transport.createJoin("t", "p");
+  assert.equal(!capped.ok && capped.error.code, "too_many_requests");
 });

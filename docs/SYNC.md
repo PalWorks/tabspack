@@ -1,6 +1,6 @@
 # Sync: the contract between the extension and the sync server
 
-Written 2026-12-13T14:45:16+00:00 for task T-719 (cross-browser sync, first release). The extension (`src/core/sync/`) and the server (`server/sync-worker/`) are built against this file. If either side needs something different, change this file first, in the same commit.
+Written 2026-12-13T14:45:16+00:00 for task T-719 (cross-browser sync, first release). Updated 2026-12-13T18:50:24+00:00 for task T-720 (sync without a passphrase, ADR-053): the passphrase is gone, the first device makes the data key, and every further device is approved on a device that already syncs. The extension (`src/core/sync/`) and the server (`server/sync-worker/`) are built against this file. If either side needs something different, change this file first, in the same commit.
 
 The first release lets a person see the open tabs of their other browsers and devices and open them here, through the existing import preview. It has no send-to-device and no billing. Both come later, each in its own pull request.
 
@@ -35,13 +35,18 @@ All bodies are JSON unless stated. Authenticated routes take `Authorization: Bea
 | `POST /v1/auth/start` | none | `{"email"}` | 200 `{"ok":true}`, the same for known and unknown emails | 400 `bad_email`; 429 `rate_limited` with `retryAfter` seconds; 503 `mail_unavailable` (Resend failed or the daily mail cap was reached: no code is stored) |
 | `POST /v1/auth/verify` | none | `{"email","code","deviceId"}` | 200 `{"token","accountId","isNew"}`. Creates the account on first verify. Sets the token's `fresh_until` to now + 10 min | 400 `bad_request`; 401 `invalid_code` (a wrong code counts an attempt; the 5th wrong attempt or expiry invalidates the code); 409 `device_cap` when this deviceId is new and the account already has `DEVICE_CAP` devices |
 | `POST /v1/auth/reauth` | token | `{"code"}` (sent with `/v1/auth/start` to the account email) | 200 `{"ok":true}`, sets `fresh_until` = now + 10 min | 401 `invalid_code` |
-| `GET /v1/keys` | token | | 200 `{"keyId","salt","wrapped","iterations"}` (base64url) | 404 `no_key` |
-| `PUT /v1/keys` | token | `{"keyId","salt","wrapped","iterations","replaces"}` | 201 when there was no key. 200 when replacing | 403 `reauth_required` when a key exists and the token is not fresh; 409 `key_mismatch` when `replaces` is not the current keyId |
+| `GET /v1/keys` | token | | 200 `{"keyId"}` | 404 `no_key` |
+| `PUT /v1/keys` | token | `{"keyId","replaces"}` | 201 when there was no key. 200 when replacing (only Start fresh does, right after a reset, so in practice it is 201) | 400 `bad_request`; 403 `reauth_required` when a key exists and the token is not fresh; 409 `key_mismatch` when `replaces` is not the current keyId |
+| `POST /v1/join` | token | `{"pub"}`: base64url of a raw uncompressed P-256 public key (65 bytes, first byte 4) | 201 `{"joinId","expiresAt"}`. One pending request per device: a new one replaces this device's old one. Lives `JOIN_TTL` | 400 `bad_request`; 429 `too_many_requests` when the account already has `JOIN_MAX_PENDING` pending requests from other devices; 429 `rate_limited` with `retryAfter` past `JOIN_PER_HOUR` creates per account |
+| `GET /v1/join` | token | | 200 `{"requests":[{"joinId","deviceId","pub","createdAt","expiresAt"}]}`: the account's pending, unexpired requests, without the caller's own | |
+| `POST /v1/join/:joinId/approve` | token | `{"keyId","grant"}` (grant: section 5) | 200 `{"ok":true}`. The grant is stored on the request | 400 `bad_request`; 403 `same_device` when the caller is the requesting device; 404 `not_found` when the request is unknown, in another account, expired, or no longer pending; 409 `key_mismatch` when `keyId` is not the account's current keyId |
+| `GET /v1/join/:joinId` | token | | 200 `{"status":"pending"}`, or `{"status":"approved","keyId","grant"}` (the request is deleted once this is read), or `{"status":"denied"}` (also deleted once read) | 404 `not_found` when expired, unknown, or not the caller's own request |
+| `DELETE /v1/join/:joinId` | token | | 200 `{"ok":true}`. The requesting device cancels (the request is deleted). Another device of the account denies (the requester reads `denied` once) | 404 `not_found` |
 | `GET /v1/devices` | token | | 200 `{"self","cap","devices":[{"deviceId","keyId","counter","size","label","updatedAt","lastSeenAt"}]}`. Times are epoch ms; `label` is a base64url envelope (section 5) | 401 |
 | `PUT /v1/devices/:id` | token | body: the record envelope, `application/octet-stream`. Headers `X-Key-Id`, `X-Counter`, `X-Label` (base64url label envelope) | 200 `{"ok":true}` | 403 `not_your_device` (a token writes only its own deviceId); 409 `key_mismatch`; 409 `stale_counter` (counter not greater than the stored one); 413 `too_large` (over `MAX_RECORD_BYTES`); 413 `account_quota` (account total over `MAX_ACCOUNT_BYTES`); 503 `storage_unavailable` (R2 put failed, index unchanged) |
 | `GET /v1/devices/:id` | token | | 200 the record envelope, with `X-Key-Id` and `X-Counter` headers | 404 when the device is not in this account or has no record |
 | `DELETE /v1/devices/:id` | token | | 200 `{"ok":true}`. Own id: sign out (record, index row and own token deleted). Another id: that device's record, index row and tokens deleted | 404 |
-| `DELETE /v1/account/data` | token | | 200 `{"ok":true}`. Reset sync: deletes the key and every record and index row. Tokens stay, so devices remain signed in and are asked for a new passphrase | 403 `reauth_required` |
+| `DELETE /v1/account/data` | token | | 200 `{"ok":true}`. Reset sync, which Start fresh uses: deletes the key, every record and index row, and every join request. Tokens stay, so devices remain signed in and ask to be approved again | 403 `reauth_required` when a key exists and the token is not fresh |
 
 Every authenticated request updates the token's and the device's `last_seen_at`. A missing, unknown or revoked token returns 401 `unauthorized` on every route.
 
@@ -55,6 +60,8 @@ Every authenticated request updates the token's and the device's `last_seen_at`.
 | `STALE_DAYS` | 180 | A device not seen for this long is purged by the daily cron |
 | `MAIL_DAILY_CAP` | 500 | Sign-in emails per UTC day, across all accounts |
 
+Join limits, fixed in code: `JOIN_TTL` 15 minutes; `JOIN_MAX_PENDING` 5 pending requests per account; `JOIN_PER_HOUR` 30 requests created per account per hour.
+
 Sign-in rate limits, fixed in code: 1 code per email per 60 s, 5 per email per UTC day, 20 starts per IP per hour. Codes are 6 digits, valid 10 minutes, at most 5 attempts.
 
 ## 4. Server storage
@@ -62,11 +69,12 @@ Sign-in rate limits, fixed in code: 1 code per email per 60 s, 5 per email per U
 - D1 holds the index, accounts, tokens, codes and rate counters. R2 holds records under key `<accountId>/<deviceId>`. Write order on PUT: R2 first, then the index row, so the index never points at a missing object.
 - Codes are stored as `SHA-256(code + ":" + email + ":" + CODE_PEPPER)`, where `CODE_PEPPER` is a secret. Tokens are 32 random bytes, base64url, stored as SHA-256. Emails are lowercased and trimmed.
 - Sign-in mail is sent through Resend from a sender address of its own (`SYNC_MAIL_FROM`), not the support sender. `RESEND_API_KEY` and `CODE_PEPPER` are Cloudflare secrets, never in the repository.
-- A daily cron purges devices unseen for `STALE_DAYS` (record, index row and tokens) and deletes expired codes and old rate events.
+- A daily cron purges devices unseen for `STALE_DAYS` (record, index row, tokens and join requests) and deletes expired codes, expired join requests and old rate events.
+- The schema below is the result of `migrations/0001_init.sql` and `migrations/0002_join.sql`. Migration 0002 (T-720) adds `joins`, drops the passphrase columns from `accounts`, and clears every account's key and every record row, so the accounts that existed before it start over (there were no real users yet).
 
 ```sql
 CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
-  key_id TEXT, key_salt TEXT, key_wrapped TEXT, key_iterations INTEGER, key_updated_at INTEGER);
+  key_id TEXT, key_updated_at INTEGER);
 CREATE TABLE codes (id INTEGER PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL, created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX codes_email ON codes (email, created_at);
@@ -79,18 +87,24 @@ CREATE TABLE devices (account_id TEXT NOT NULL, device_id TEXT NOT NULL, key_id 
 CREATE TABLE rate_events (bucket TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX rate_events_bucket ON rate_events (bucket, at);
 CREATE TABLE mail_daily (day TEXT PRIMARY KEY, count INTEGER NOT NULL);
+CREATE TABLE joins (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, device_id TEXT NOT NULL, pub TEXT NOT NULL,
+  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+  key_id TEXT, grant_blob TEXT, UNIQUE (account_id, device_id));
+CREATE INDEX joins_account ON joins (account_id, status, expires_at);
 ```
 
 The verify step creates the `devices` row with `last_seen_at` and no record, which is what the device cap counts.
 
 ## 5. Encryption
 
-All of this happens in the extension, with WebCrypto only. No library.
+All of this happens in the extension, with WebCrypto only. No library. Nobody types or remembers a secret (ADR-053).
 
-- **Key derivation.** Passphrase of at least 12 characters, normalised NFKC. PBKDF2-HMAC-SHA256, 600,000 iterations, 16 random bytes of salt per account. The result is a key-encryption key (AES-GCM 256).
-- **Data key.** One random AES-GCM 256 key per account, identified by `keyId` (16 random bytes, base64url). It is wrapped by the key-encryption key: `wrapped = base64url(iv(12) || AES-GCM(raw data key))`, with additional data `tabspack-sync/v1|key|<accountId>|<keyId>`. After unwrapping, the data key is imported as a non-extractable `CryptoKey` and kept in IndexedDB (database `tabspack-sync`, store `keys`). The raw bytes are never stored. Sign out and Reset delete it.
-- **Wrong passphrase.** An AES-GCM failure on unwrap. Show it, store nothing.
-- **Key replacement** (changing the passphrase): the client first unwraps the current key with the current passphrase, then needs a fresh token (`/v1/auth/reauth`), then sends `PUT /v1/keys` with `replaces`.
+- **Data key.** One random AES-GCM 256 key per account, identified by `keyId` (16 random bytes, base64url). The first device to find the account without a key (`GET /v1/keys` answers `no_key`) generates it, registers its id with `PUT /v1/keys`, and keeps the key. It is kept in IndexedDB (database `tabspack-sync`, store `keys`, id `data`) as an **extractable** `CryptoKey`, because a device that already syncs must be able to hand it to a new one. The raw bytes never leave the extension unencrypted and never reach the server. Sign out and Start fresh delete it.
+- **Joining.** A new device generates an ECDH P-256 key pair, keeps it in IndexedDB (id `join`, the private key non-extractable) so a closed popup does not lose it, and sends the public key with `POST /v1/join`. A device that already syncs lists requests with `GET /v1/join`, and the person presses Approve there. That device builds the grant and sends it with `POST /v1/join/:joinId/approve`. The new device reads it with `GET /v1/join/:joinId`, opens it, keeps the data key (extractable, as above), and deletes the key pair.
+- **Grant:** `base64url(ephemeralPub(65) || iv(12) || AES-GCM(raw data key))`. The approving device generates a fresh ephemeral P-256 key pair per grant. The AES-GCM key is HKDF-SHA256 over the ECDH shared secret of the approver's ephemeral private key and the joiner's public key, with an empty salt and info `tabspack-sync/v1|grant`. Additional data: `tabspack-sync/v1|grant|<accountId>|<joinerDeviceId>|<keyId>`. A grant moved to another device, account or key fails to open.
+- **Match number.** Both devices show `String(u16(SHA-256(raw joiner pub)[0..2]) % 100).padStart(2, "0")`, where `u16` reads the first two bytes big endian. The new device computes it from its own public key, the approving device from the public key the server handed it. The person approves only when the two numbers match, which is what catches a server that swapped in its own public key (section 7).
+- **Key mismatch.** When the account's `keyId` differs from the one held locally (somebody pressed Start fresh on another device), the device deletes its key, stops uploading and asks to be approved again. Records under another keyId show as "Can't read this device".
+- **Start fresh** (no other device to hand): `DELETE /v1/account/data` with a fresh token (the sign in just done gives one for 10 minutes; otherwise a new code through `/v1/auth/reauth`), then a new data key and `PUT /v1/keys`. Nothing durable is lost, because every device holds its own tabs and uploads them again once approved.
 - **Envelope**, used for records and labels:
 
 ```
@@ -100,7 +114,7 @@ All of this happens in the extension, with WebCrypto only. No library.
 - **Additional data**, binding each envelope to where it belongs: `tabspack-sync/v1|<kind>|<accountId>|<deviceId>|<keyId>|<counter>`, where `kind` is `record` or `label`. A record served under the wrong device, key or counter fails to decrypt.
 - **Record plaintext:** gzip (`CompressionStream`) of a TabsPack file (`stringify(toFile(session))`, the same text a snapshot stores). **Label plaintext:** JSON `{"name","browser","os","extensionVersion"}`, not compressed.
 - **Counter:** starts at 1 and goes up by one on every upload. The client remembers the highest counter seen per remote device and refuses a lower one (rollback).
-- **Key id mismatch:** when the account's `keyId` (from `GET /v1/keys`) differs from the one held locally, the device stops uploading and asks for the passphrase again. Records under another keyId show as "Can't read this device".
+- **Key id mismatch:** when the account's `keyId` (from `GET /v1/keys`) differs from the one held locally, the device stops uploading and asks to be approved again (above).
 
 ## 6. Client behaviour
 
@@ -118,18 +132,27 @@ All of this happens in the extension, with WebCrypto only. No library.
   - A record that fails to decrypt or has an unknown version: "Can't read this device" on that row only.
   - 409 `device_cap`: Remove a device to add this one.
   - 413 `too_large`: too many tabs to sync from this device, with the count.
-  - Wrong passphrase: retry.
-  - Key mismatch: enter your passphrase to keep syncing.
+  - Join request denied on the other device: say so, with a button to ask again.
+  - Join request expired (15 minutes): a new request is made at once, with a new number.
+  - 429 `too_many_requests` on join: too many browsers are waiting; approve or deny them on a device that syncs.
+  - Key mismatch: approve this browser again.
 - **Also, as built (2026-12-13):**
   - Requests use `redirect: "error"`, so a token never follows a redirect.
   - An empty capture is never uploaded.
-  - The page uploads once right after the passphrase is set, rather than waiting for a tab change.
+  - The page uploads once right after the key is made or received, rather than waiting for a tab change.
   - On `stale_counter` the engine catches up to the server's counter and retries once.
   - Opening the popup or the manager also calls `GET /v1/keys`; `no_key` counts as a key mismatch.
+- **Joining, as the client does it (T-720):**
+  - After sign in: `GET /v1/keys`. `no_key`: make the key, `PUT /v1/keys`, upload at once. A key matching the local one: syncing. Anything else: the join flow.
+  - The join flow shows "Approve this browser" (or "Approve this browser again" after a key mismatch) with the two digit number, and polls `GET /v1/join/:joinId` every 3 s while a TabsPack page is open, and once every time one opens.
+  - The approving side calls `GET /v1/join` every time the popup or the manager opens, and on Refresh, and shows one banner per request with the number, Approve and Not me. Not me is `DELETE /v1/join/:joinId`.
+  - After each successful background upload the worker also calls `GET /v1/join` and puts a dot on the toolbar badge while requests are waiting, and clears it when none are. It leaves the badge alone while the recovery offer of ADR-049 is showing it.
   - Sign out refuses while offline, so no record is left on the server without a token to delete it.
   - Server side: malformed input is 400 `bad_request`; deviceId is 1 to 128 characters of `[A-Za-z0-9_-]`; Reset keeps bare device rows for devices still holding tokens; rate buckets store peppered hashes, never raw IPs or emails.
-- **Storage keys:** `syncState` (accountId, deviceId, deviceName, email, keyId, lastUploadAt, lastSignature, counter, seenCounters, lastError), `syncToken`, `syncCache`. All in `storage.local`, through the adapter.
+- **Storage keys:** `syncState` (accountId, deviceId, deviceName, email, keyId, lastUploadAt, lastSignature, counter, seenCounters, lastError), `syncToken`, `syncCache`, `syncJoin` (this device's join request: joinId, expiresAt, its public key, and whether it was denied), `syncBadge` (whether the join dot is on the badge). All in `storage.local`, through the adapter.
 
 ## 7. What the server can see
 
-The email address, random account, device and key ids, record sizes, counters and timestamps. It cannot see tab URLs, titles, device names, browsers or operating systems. Whoever holds the database can attempt to guess passphrases offline against the wrapped key, which is why the 12-character minimum and the 600,000 iterations exist.
+The email address, random account, device and key ids, record sizes, counters and timestamps; and, while a browser is joining, its public key, the approving device's ephemeral public key, when the request was made and approved, and the grant ciphertext. It cannot see tab URLs, titles, device names, browsers or operating systems, and it never holds the data key or anything it could derive the data key from: there is no passphrase to guess.
+
+What it could try instead is to stand in the middle of a join: hand the approving device its own public key in place of the new device's, and so receive the data key. The match number is the defence. The approving device shows the number of the public key it was given, the new device shows the number of its own, and the person approves only when they match. A server that swapped the key gets past that check only if its key happens to give the same number, a 1 in 100 chance per attempt, and every attempt is a request the person sees and can refuse with Not me.

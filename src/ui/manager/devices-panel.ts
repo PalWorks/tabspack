@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Devices pane, task T-719: sign in, the passphrase, and the tabs of your
- * other devices. It replaces the T-718 question that asked whether to build it.
+ * The Devices pane, tasks T-719 and T-720: sign in, getting the key, approving
+ * other browsers, and the tabs of your other devices.
  *
- * Signed out, it is a three step sign in: an email, the code sent to it, and a
- * passphrase that encrypts the tabs on this device before they leave. Signed
- * in, it is two columns: the devices on the left, the chosen device's windows
- * and tabs on the right, with a tick on each. Open selected and Open all go to
+ * Signed out, it is a two step sign in: an email, and the code sent to it.
+ * Then the first device makes the key by itself, and every later one shows a
+ * two digit number and waits to be approved on a device that already syncs
+ * (ADR-053). Signed in, it is two columns: the devices on the left, the chosen
+ * device's windows and tabs on the right, with a tick on each, and above them
+ * a banner for each browser waiting to join. Open selected and Open all go to
  * the import preview, never straight to tabs: DOMAIN business rule 4.
  *
  * The sync host is asked for inside the click on "Email me a code", with
@@ -16,24 +18,31 @@
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import {
-  accountHasKey,
+  approveJoinRequest,
+  askToJoin,
   codeLooksUsable,
+  denyJoinRequest,
   emailLooksUsable,
-  enterPassphrase,
+  listJoinRequests,
   openDevice,
   osName,
+  pollJoin,
   refreshDevices,
   removeDevice,
+  renameDevice,
   requestCode,
   requestResetCode,
-  resetSync,
   runSync,
+  setUpKey,
   signOut,
+  startFresh,
   syncStatus,
   verifyCode,
+  type KeyStep,
+  type PendingJoin,
   type SyncStatus,
 } from "../../core/sync/engine.js";
-import { passphraseStrength, randomId } from "../../core/sync/crypto.js";
+import { randomId } from "../../core/sync/crypto.js";
 import { loadCache, type CachedDevice, type SyncCache } from "../../core/sync/state.js";
 import { SYNC_DATA_COLLECTION, SYNC_PERMISSION, createTransport, type SyncError } from "../../core/sync/transport.js";
 import { judgeUrl } from "../../core/urls.js";
@@ -42,7 +51,16 @@ import type { Session, SessionWindow } from "../../types/session.js";
 import { clear, el, must } from "../shared/dom.js";
 import { t } from "../shared/i18n.js";
 import { clearReport, renderError, renderNote, renderSuccess } from "../shared/report-view.js";
-import { browserOnOs, clock, deviceMeta, deviceName, errorText } from "../shared/sync-view.js";
+import {
+  browserOnOs,
+  clock,
+  deviceMeta,
+  deviceName,
+  errorText,
+  joinWords,
+  renderJoinRequests,
+  wireCodeInput,
+} from "../shared/sync-view.js";
 import { groups as groupsPhrase, tabs as tabsPhrase } from "../shared/wording.js";
 import { PreviewTree, tabId, type TreeStrings } from "./preview-tree.js";
 
@@ -51,7 +69,10 @@ export interface DevicesPanel {
   openDevice(deviceId: string): Promise<void>;
 }
 
-type Step = "email" | "code" | "passphrase";
+type Step = "email" | "code" | "join" | "done";
+
+/** How often a waiting browser asks whether it was approved, while the page shows. */
+const POLL_MS = 3000;
 
 export function initDevicesPanel(
   adapter: BrowserAdapter,
@@ -70,19 +91,26 @@ export function initDevicesPanel(
     codeSubmit: must<HTMLButtonElement>("#sync-code-submit"),
     codeResend: must<HTMLButtonElement>("#sync-code-resend"),
     codeBack: must<HTMLButtonElement>("#sync-code-back"),
-    passForm: must<HTMLFormElement>("#sync-pass-form"),
-    passTitle: must<HTMLHeadingElement>("#sync-pass-title"),
-    passLead: must<HTMLParagraphElement>("#sync-pass-lead"),
-    pass: must<HTMLInputElement>("#sync-pass"),
-    meter: must<HTMLDivElement>("#sync-meter"),
-    meterText: must<HTMLSpanElement>("#sync-meter-text"),
-    confirmRow: must<HTMLDivElement>("#sync-confirm-row"),
-    confirm: must<HTMLInputElement>("#sync-pass-confirm"),
-    confirmHint: must<HTMLSpanElement>("#sync-confirm-hint"),
-    warning: must<HTMLParagraphElement>("#sync-warning"),
+    signinLegend: must<HTMLHeadingElement>("#sync-signin-legend"),
+    signinLead: must<HTMLParagraphElement>("#sync-signin-lead"),
+    join: must<HTMLDivElement>("#sync-join"),
+    joinTitle: must<HTMLHeadingElement>("#sync-join-title"),
+    joinLead: must<HTMLParagraphElement>("#sync-join-lead"),
+    joinNumber: must<HTMLParagraphElement>("#sync-join-number"),
+    joinStatus: must<HTMLParagraphElement>("#sync-join-status"),
+    joinStatusText: must<HTMLSpanElement>("#sync-join-status-text"),
+    joinRetry: must<HTMLButtonElement>("#sync-join-retry"),
+    fresh: must<HTMLDetailsElement>("#sync-fresh"),
+    freshCodeRow: must<HTMLDivElement>("#sync-fresh-code-row"),
+    freshCode: must<HTMLInputElement>("#sync-fresh-code"),
+    freshStart: must<HTMLButtonElement>("#sync-fresh-start"),
+    doneForm: must<HTMLFormElement>("#sync-done-form"),
+    doneLead: must<HTMLParagraphElement>("#sync-done-lead"),
     deviceName: must<HTMLInputElement>("#sync-device-name"),
-    passSubmit: must<HTMLButtonElement>("#sync-pass-submit"),
+    doneSubmit: must<HTMLButtonElement>("#sync-done-submit"),
     signinReport: must<HTMLDivElement>("#sync-signin-report"),
+
+    requests: must<HTMLDivElement>("#sync-requests"),
 
     devices: must<HTMLElement>("#sync-devices"),
     status: must<HTMLSpanElement>("#sync-status"),
@@ -124,8 +152,11 @@ export function initDevicesPanel(
   /** The sign in in progress. Held in the page, because nothing about it is worth keeping. */
   let pendingEmail = "";
   let pendingDevice = "";
-  let creating = false;
   let busy = false;
+  /** The 3 s poll while this browser waits to be approved. */
+  let poller: ReturnType<typeof setInterval> | null = null;
+  /** Shown once after the key arrived, so the device can be named. */
+  let doneShown = false;
   let defaultName = "";
   let cache: SyncCache | null = null;
   let selected: string | null = null;
@@ -144,9 +175,13 @@ export function initDevicesPanel(
     void sendCode(permitted);
   });
 
-  ui.code.addEventListener("input", () => {
-    ui.codeSubmit.disabled = busy || !codeLooksUsable(ui.code.value);
-  });
+  wireCodeInput(
+    ui.code,
+    (ready) => (ui.codeSubmit.disabled = busy || !ready),
+    () => {
+      if (!busy) void checkCode();
+    },
+  );
   ui.codeForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (busy || !codeLooksUsable(ui.code.value)) return;
@@ -162,11 +197,27 @@ export function initDevicesPanel(
     ui.email.focus();
   });
 
-  for (const field of [ui.pass, ui.confirm, ui.deviceName]) field.addEventListener("input", () => paintPassphrase());
-  ui.passForm.addEventListener("submit", (event) => {
+  ui.joinRetry.addEventListener("click", () => {
+    void working(ui.joinRetry, async () => {
+      clearReport(ui.signinReport);
+      paintKeyStep(await askToJoin(adapter, transport));
+    });
+  });
+  wireCodeInput(
+    ui.freshCode,
+    () => undefined,
+    () => undefined,
+  );
+  ui.freshStart.addEventListener("click", () => void beginFresh());
+
+  ui.doneForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!passphraseReady()) return;
-    void submitPassphrase();
+    void working(ui.doneSubmit, async () => {
+      const name = ui.deviceName.value.trim();
+      if (name !== "") await renameDevice(adapter, transport, name).catch(() => undefined);
+      doneShown = false;
+      await render({ tone: "success", text: t("syncNowOn") });
+    });
   });
 
   /* Signed in ----------------------------------------------------------------------- */
@@ -197,9 +248,11 @@ export function initDevicesPanel(
 
   ui.signout.addEventListener("click", () => void leave());
   ui.resetSend.addEventListener("click", () => void sendResetCode());
-  ui.resetCode.addEventListener("input", () => {
-    ui.resetConfirm.disabled = busy || !codeLooksUsable(ui.resetCode.value);
-  });
+  wireCodeInput(
+    ui.resetCode,
+    (ready) => (ui.resetConfirm.disabled = busy || !ready),
+    () => ui.resetConfirm.focus(),
+  );
   ui.resetConfirm.addEventListener("click", () => void reset());
 
   // Coming back from the email app is when a new code or a changed device matters.
@@ -218,10 +271,13 @@ export function initDevicesPanel(
   /** Paints whichever state sync is in, from storage, then fetches what it needs. */
   async function render(note?: { tone: "success" | "note"; text: string }): Promise<void> {
     const status = await syncStatus(adapter);
+    if (status.kind !== "needs_key") stopPolling();
+    if (status.kind === "ready" && doneShown) return;
     ui.signin.hidden = status.kind === "ready" || status.kind === "no_permission";
     ui.devices.hidden = status.kind !== "ready" && status.kind !== "no_permission";
     ui.account.hidden = status.kind === "signed_out";
     if (status.kind !== "signed_out") paintAccount(status);
+    if (status.kind !== "ready") renderJoinRequests(ui.requests, [], () => undefined);
 
     if (status.kind === "signed_out") {
       ui.email.value = ui.email.value || status.email;
@@ -230,17 +286,11 @@ export function initDevicesPanel(
       else if (note) say(ui.signinReport, note);
       return;
     }
-    if (status.kind === "needs_passphrase") {
-      const has = await accountHasKey(adapter, transport);
-      if (!has.ok) {
-        showStep("passphrase");
-        renderError(ui.signinReport, errorText(has.error));
-        if (has.error.code === "unauthorized") await render();
-        return;
-      }
-      preparePassphrase(!has.value, status.state.deviceName);
+    if (status.kind === "needs_key") {
+      showStep("join");
+      paintWaiting(status.reason === "key_mismatch", t("syncJoinPreparing"));
       if (note) say(ui.signinReport, note);
-      else if (status.reason === "key_mismatch") renderNote(ui.signinReport, t("syncErrKeyMismatch"));
+      paintKeyStep(await setUpKey(adapter, transport));
       return;
     }
     if (status.kind === "no_permission") {
@@ -260,16 +310,149 @@ export function initDevicesPanel(
     await refresh(note !== undefined);
   }
 
+  /* Getting the key: made here, or approved on another device ------------------------ */
+
+  function paintWaiting(again: boolean, status: string): void {
+    const words = joinWords(again);
+    ui.joinTitle.textContent = words.title;
+    ui.joinLead.textContent = words.lead;
+    ui.joinNumber.textContent = "";
+    ui.joinNumber.hidden = true;
+    ui.joinStatus.hidden = false;
+    ui.joinStatus.dataset.state = "busy";
+    ui.joinStatusText.textContent = status;
+    ui.joinRetry.hidden = true;
+  }
+
+  /** Paints where getting the key stands, and keeps polling while it waits. */
+  function paintKeyStep(step: KeyStep): void {
+    if (step.kind === "ready") {
+      stopPolling();
+      void finishKey(step.created);
+      return;
+    }
+    if (step.kind === "error") {
+      stopPolling();
+      renderError(ui.signinReport, errorText(step.error));
+      ui.joinStatus.hidden = true;
+      ui.joinRetry.hidden = false;
+      if (step.error.code === "unauthorized") void render();
+      return;
+    }
+    showStep("join");
+    const words = joinWords(step.again);
+    ui.joinTitle.textContent = words.title;
+    ui.joinLead.textContent = words.lead;
+    if (step.kind === "denied") {
+      stopPolling();
+      ui.joinNumber.hidden = true;
+      ui.joinStatus.hidden = true;
+      ui.joinRetry.hidden = false;
+      renderError(ui.signinReport, t("syncJoinDenied"));
+      return;
+    }
+    ui.joinNumber.hidden = false;
+    ui.joinNumber.textContent = step.number;
+    ui.joinNumber.setAttribute("aria-label", t("syncJoinNumberLabel", step.number));
+    ui.joinStatus.hidden = false;
+    ui.joinStatus.dataset.state = "waiting";
+    ui.joinStatusText.textContent = t("syncJoinWaiting");
+    ui.joinRetry.hidden = true;
+    startPolling();
+  }
+
+  function startPolling(): void {
+    if (poller) return;
+    poller = setInterval(() => {
+      if (document.visibilityState !== "visible" || busy) return;
+      void pollJoin(adapter, transport).then(paintKeyStep);
+    }, POLL_MS);
+  }
+
+  function stopPolling(): void {
+    if (poller) clearInterval(poller);
+    poller = null;
+  }
+
+  /** The key is here: send this browser's tabs at once, then let it be named. */
+  async function finishKey(created: boolean): Promise<void> {
+    clearReport(ui.signinReport);
+    await runSync(adapter, transport).catch(() => undefined);
+    const status = await syncStatus(adapter);
+    doneShown = true;
+    ui.signin.hidden = false;
+    ui.devices.hidden = true;
+    ui.account.hidden = true;
+    showStep("done");
+    ui.doneLead.textContent = t(created ? "syncDoneCreatedLead" : "syncDoneJoinedLead");
+    ui.deviceName.value = (status.kind === "signed_out" ? "" : status.state.deviceName) || defaultName;
+    ui.doneSubmit.focus();
+  }
+
+  /** Start fresh from the join screen: the sign in just done is fresh enough, or a code. */
+  async function beginFresh(): Promise<void> {
+    const code = ui.freshCodeRow.hidden ? null : ui.freshCode.value;
+    if (code !== null && !codeLooksUsable(code)) {
+      ui.freshCode.focus();
+      return;
+    }
+    await working(ui.freshStart, async () => {
+      clearReport(ui.signinReport);
+      stopPolling();
+      const result = await startFresh(adapter, transport, code);
+      if (!result.ok) {
+        if (result.error.code === "reauth_required") {
+          const sent = await requestResetCode(adapter, transport);
+          ui.freshCodeRow.hidden = false;
+          renderNote(ui.signinReport, sent.ok ? t("syncFreshNeedsCode") : errorText(sent.error));
+          ui.freshCode.focus();
+          return;
+        }
+        renderError(ui.signinReport, errorText(result.error));
+        if (result.error.code === "unauthorized") await render();
+        else startPolling();
+        return;
+      }
+      ui.freshCode.value = "";
+      ui.freshCodeRow.hidden = true;
+      ui.fresh.open = false;
+      await finishKey(true);
+    });
+  }
+
+  /* Approving other browsers --------------------------------------------------------- */
+
+  async function paintRequests(): Promise<void> {
+    const listed = await listJoinRequests(adapter, transport);
+    if (!listed.ok) return;
+    renderJoinRequests(ui.requests, listed.value, (request, approve, button) => {
+      void working(button, async () => {
+        const pending = listed.value.find((candidate) => candidate.joinId === request.joinId) as PendingJoin;
+        const result = approve
+          ? await approveJoinRequest(adapter, transport, pending)
+          : await denyJoinRequest(adapter, transport, pending.joinId);
+        if (!result.ok) renderError(ui.report, errorText(result.error));
+        else renderSuccess(ui.report, t(approve ? "syncRequestApproved" : "syncRequestDenied"));
+        await paintRequests();
+      });
+    });
+  }
+
   function say(node: HTMLElement, note: { tone: "success" | "note"; text: string }): void {
     if (note.tone === "success") renderSuccess(node, note.text);
     else renderNote(node, note.text);
   }
 
   function showStep(step: Step): void {
+    const signingIn = step === "email" || step === "code";
     ui.emailForm.hidden = step !== "email";
     ui.codeForm.hidden = step !== "code";
-    ui.passForm.hidden = step !== "passphrase";
-    ui.step.textContent = t("syncStep", String(step === "email" ? 1 : step === "code" ? 2 : 3));
+    ui.join.hidden = step !== "join";
+    ui.doneForm.hidden = step !== "done";
+    ui.step.hidden = !signingIn;
+    ui.signinLegend.hidden = !signingIn;
+    ui.signinLead.hidden = !signingIn;
+    ui.step.textContent = signingIn ? t("syncStep", String(step === "email" ? 1 : 2)) : "";
     if (step === "email") paintEmail();
     if (step === "code") ui.codeSent.textContent = t("syncCodeSentTo", pendingEmail);
   }
@@ -321,74 +504,12 @@ export function initDevicesPanel(
       }
       pendingEmail = "";
       pendingDevice = "";
-      preparePassphrase(!verified.value.hasKey, defaultName);
-      ui.pass.focus();
-    });
-  }
-
-  function preparePassphrase(create: boolean, name: string): void {
-    creating = create;
-    showStep("passphrase");
-    ui.passTitle.textContent = t(create ? "syncCreateTitle" : "syncUnlockTitle");
-    ui.passLead.textContent = t(create ? "syncCreateLead" : "syncUnlockLead");
-    ui.pass.autocomplete = create ? "new-password" : "current-password";
-    ui.confirmRow.hidden = !create;
-    ui.meter.hidden = !create;
-    ui.warning.hidden = false;
-    ui.passSubmit.textContent = t(create ? "syncCreateButton" : "syncUnlockButton");
-    ui.deviceName.value = ui.deviceName.value || name || defaultName;
-    paintPassphrase();
-  }
-
-  const STRENGTH_WORDS = {
-    short: "syncStrengthShort",
-    weak: "syncStrengthWeak",
-    fair: "syncStrengthFair",
-    strong: "syncStrengthStrong",
-  } as const;
-
-  function passphraseReady(): boolean {
-    if (busy || ui.pass.value === "" || ui.deviceName.value.trim() === "") return false;
-    if (!creating) return true;
-    return passphraseStrength(ui.pass.value).acceptable && ui.pass.value === ui.confirm.value;
-  }
-
-  function paintPassphrase(): void {
-    const strength = passphraseStrength(ui.pass.value);
-    ui.meter.dataset.score = String(ui.pass.value === "" ? 0 : strength.score);
-    ui.meterText.textContent = t(STRENGTH_WORDS[strength.level]);
-    const differs = creating && ui.confirm.value !== "" && ui.confirm.value !== ui.pass.value;
-    ui.confirmHint.textContent = differs ? t("syncConfirmDiffers") : "";
-    ui.passSubmit.disabled = !passphraseReady();
-  }
-
-  async function submitPassphrase(): Promise<void> {
-    await working(ui.passSubmit, async () => {
-      clearReport(ui.signinReport);
-      const outcome = await enterPassphrase(adapter, transport, ui.pass.value, { deviceName: ui.deviceName.value });
-      if (!outcome.ok) {
-        if (outcome.reason === "wrong_passphrase" || outcome.reason === "malformed") {
-          renderError(ui.signinReport, t("syncErrWrongPassphrase"));
-          ui.pass.select();
-          return;
-        }
-        if (outcome.reason === "key_exists") {
-          preparePassphrase(false, ui.deviceName.value);
-          renderError(ui.signinReport, t("syncErrKeyExists"));
-          ui.pass.value = "";
-          ui.pass.focus();
-          return;
-        }
-        if (outcome.reason === "transport") renderError(ui.signinReport, errorText(outcome.error));
-        await render();
-        return;
-      }
-      ui.pass.value = "";
-      ui.confirm.value = "";
-      clearReport(ui.signinReport);
-      // Sent at once, so the other devices see this one without waiting for a tab change.
-      await runSync(adapter, transport).catch(() => undefined);
-      await render({ tone: "success", text: t("syncNowOn") });
+      ui.code.value = "";
+      ui.fresh.open = false;
+      ui.freshCodeRow.hidden = true;
+      showStep("join");
+      paintWaiting(false, t("syncJoinPreparing"));
+      paintKeyStep(await setUpKey(adapter, transport));
     });
   }
 
@@ -411,6 +532,7 @@ export function initDevicesPanel(
       else if (!quiet) paintProblem(view.status);
       paintAccount(view.status);
       paintList();
+      if (!view.error) await paintRequests();
     } finally {
       ui.refresh.disabled = false;
     }
@@ -589,7 +711,7 @@ export function initDevicesPanel(
     if (!codeLooksUsable(ui.resetCode.value)) return;
     await working(ui.resetConfirm, async () => {
       clearReport(ui.accountReport);
-      const result = await resetSync(adapter, transport, ui.resetCode.value);
+      const result = await startFresh(adapter, transport, ui.resetCode.value);
       if (!result.ok) {
         renderError(ui.accountReport, errorText(result.error));
         if (result.error.code === "unauthorized") await render();
@@ -629,7 +751,6 @@ export function initDevicesPanel(
       button.style.minWidth = "";
       button.disabled = false;
       paintEmail();
-      paintPassphrase();
       ui.codeSubmit.disabled = !codeLooksUsable(ui.code.value);
       ui.resetConfirm.disabled = !codeLooksUsable(ui.resetCode.value);
     }

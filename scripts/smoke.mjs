@@ -357,7 +357,7 @@ try {
     `${devicesPage.url()} aria-selected=${onDevices}`,
   );
   await devicesPage.waitForSelector("#sync-signin:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
-  check("signed out, the pane is the sign in, step 1 of 3", (await devicesPage.textContent("#sync-step")) === "Step 1 of 3");
+  check("signed out, the pane is the sign in, step 1 of 2", (await devicesPage.textContent("#sync-step")) === "Step 1 of 2");
   check(
     "the device list and the account card wait for a sign in",
     (await devicesPage.isHidden("#sync-devices")) && (await devicesPage.isHidden("#sync-account")),
@@ -372,6 +372,17 @@ try {
     (await devicesPage.$("#devices-scenario")) === null && (await devicesPage.$("#devices-founding")) === null,
   );
   await devicesPage.screenshot({ path: path.join(shots, "devices-signed-out.png"), fullPage: true });
+  // T-720: the code field is a 200 by 52 box, not the 180px square a flex
+  // basis once made of it inside the column form.
+  const codeBox = await devicesPage.evaluate(() => {
+    const form = document.querySelector("#sync-code-form");
+    form.hidden = false;
+    const box = document.querySelector("#sync-code").getBoundingClientRect();
+    form.hidden = true;
+    return { width: Math.round(box.width), height: Math.round(box.height) };
+  });
+  check("the code field is 200 wide and 52 tall", codeBox.width === 200 && codeBox.height === 52, JSON.stringify(codeBox));
+  check("no passphrase field is left in the pane", (await devicesPage.$("#sync-pass")) === null);
   /*
    * Email me a code is deliberately not pressed: with no host permission Chrome
    * puts up its own bubble, which no script can answer, and a smoke run must

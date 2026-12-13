@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * End to end check of cross-browser sync, task T-719: two Chromium profiles
+ * End to end check of cross-browser sync, tasks T-719 and T-720: two Chromium profiles
  * with the built extension, against the sync worker running locally under
  * `wrangler dev`.
  *
  *   npm run build && node scripts/e2e-sync.mjs [--headed]
  *
- * The flow: profile A signs in with an email and the code, chooses a
- * passphrase and uploads its tabs; profile B signs in with the same email,
- * unlocks with the same passphrase, sees profile A in its device list with A's
- * tabs, and Open all lands those tabs in the import preview, where nothing has
- * opened yet. docs/SYNC.md is the contract both sides are checked against.
+ * The flow: profile A signs in with an email and the code, makes the key by
+ * itself and uploads its tabs; profile B signs in with the same email, shows a
+ * two digit number and waits; profile A shows a banner with the same number
+ * and approves it; profile B receives the key, sees profile A in its device
+ * list with A's tabs, and Open all lands those tabs in the import preview,
+ * where nothing has opened yet. docs/SYNC.md is the contract both sides are
+ * checked against.
  *
  * How it reaches the code without a backdoor. The worker mails the code
  * through Resend and has no route that reveals it, and this script adds none.
@@ -50,7 +52,6 @@ const headed = process.argv.includes("--headed");
 const SYNC_ORIGIN = "https://tabspack-sync.palworks.ai";
 const PORT = Number(process.env.E2E_SYNC_PORT ?? 8799);
 const EMAIL = "e2e-sync@example.com";
-const PASSPHRASE = "correct horse battery staple, twice";
 const workerDir = path.resolve(process.env.SYNC_WORKER_DIR ?? path.join(root, "server", "sync-worker"));
 
 if (!existsSync(path.join(workerDir, "worker.js")) || !existsSync(path.join(workerDir, "wrangler.toml"))) {
@@ -257,7 +258,7 @@ try {
     return { context, forwarded };
   }
 
-  async function signIn(context, { name, seen, create }) {
+  async function signIn(context, { name, seen }) {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/manager.html#devices`);
     await page.waitForSelector("#sync-email-form:not([hidden])", { timeout: 15_000 });
@@ -267,25 +268,29 @@ try {
       throw new Error(`${name}: no code step. Report: ${await page.textContent("#sync-signin-report")}`);
     });
     const code = await codeFor(EMAIL, seen);
-    await page.fill("#sync-code", code);
-    await page.click("#sync-code-submit");
-    await page.waitForSelector("#sync-pass-form:not([hidden])", { timeout: 15_000 });
-    const title = (await page.textContent("#sync-pass-title")) ?? "";
-    check(`${name}: the passphrase step ${create ? "asks for a new passphrase" : "asks for the existing one"}`, create ? /Choose/.test(title) : /Enter/.test(title), title);
-    await page.fill("#sync-pass", PASSPHRASE);
-    if (create) await page.fill("#sync-pass-confirm", PASSPHRASE);
-    await page.fill("#sync-device-name", name);
-    await page.click("#sync-pass-submit");
-    await page.waitForSelector("#sync-devices:not([hidden])", { timeout: 30_000 }).catch(async () => {
+    // Pasted with a space, the way a code is often copied from an email; the
+    // sixth digit signs in without pressing anything.
+    await page.fill("#sync-code", `${code.slice(0, 3)} ${code.slice(3)}`);
+    return page;
+  }
+
+  async function nameAndFinish(page, name) {
+    await page.waitForSelector("#sync-done-form:not([hidden])", { timeout: 30_000 }).catch(async () => {
       throw new Error(`${name}: sync did not turn on. Report: ${await page.textContent("#sync-signin-report")}`);
     });
-    return page;
+    await page.fill("#sync-device-name", name);
+    await page.click("#sync-done-submit");
+    await page.waitForSelector("#sync-devices:not([hidden])", { timeout: 30_000 });
   }
 
   /* Profile A ------------------------------------------------------------------------ */
   const a = await launch("a", ["https://example.com/from-a-one", "https://example.com/from-a-two"]);
   const startedA = Date.now();
-  const pageA = await signIn(a.context, { name: "Profile A", seen: 0, create: true });
+  const pageA = await signIn(a.context, { name: "Profile A", seen: 0 });
+  await pageA.waitForSelector("#sync-done-form:not([hidden])", { timeout: 30_000 });
+  check("A: the first device makes the key by itself, with no number to match", await pageA.isHidden("#sync-join"));
+  check("A: no passphrase field anywhere", (await pageA.$("#sync-pass")) === null);
+  await nameAndFinish(pageA, "Profile A");
   check("A: sync is on and the pane says so", /Sync is on/.test((await pageA.textContent("#sync-report")) ?? ""));
   check("A: its record went to the worker", a.forwarded.some((line) => line.startsWith("PUT /v1/devices/")), a.forwarded.join(", "));
   await pageA.screenshot({ path: path.join(work, "a-devices.png"), fullPage: true });
@@ -297,7 +302,32 @@ try {
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
   const b = await launch("b", ["https://example.org/on-b"]);
-  const pageB = await signIn(b.context, { name: "Profile B", seen: 1, create: false });
+  const pageB = await signIn(b.context, { name: "Profile B", seen: 1 });
+  await pageB.waitForSelector("#sync-join-number:not([hidden])", { timeout: 30_000 }).catch(async () => {
+    throw new Error(`B: no number to match. Report: ${await pageB.textContent("#sync-signin-report")}`);
+  });
+  const numberB = ((await pageB.textContent("#sync-join-number")) ?? "").trim();
+  check("B: asks to be approved, with a two digit number", /^\d{2}$/.test(numberB), numberB);
+  check("B: and says it is waiting", /Waiting for approval/.test((await pageB.textContent("#sync-join-status")) ?? ""));
+  await pageB.screenshot({ path: path.join(work, "b-waiting.png"), fullPage: true });
+
+  // A sees the banner on Refresh, with the same number, and approves.
+  await pageA.click("#sync-refresh");
+  await pageA.waitForSelector("#sync-requests .sync-request", { timeout: 15_000 });
+  const numberA = ((await pageA.textContent("#sync-requests .sync-number")) ?? "").trim();
+  check("A: the banner shows the number B shows", numberA === numberB, `${numberA} vs ${numberB}`);
+  await pageA.screenshot({ path: path.join(work, "a-banner.png"), fullPage: true });
+  const popupA = await a.context.newPage();
+  await popupA.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popupA.waitForSelector("#sync-requests .sync-request", { timeout: 15_000 });
+  check("A: the popup shows the same banner above everything else", (await popupA.textContent("#sync-requests .sync-number"))?.trim() === numberB);
+  await popupA.close();
+  await pageA.click("#sync-requests .btn-primary");
+  await pageA.waitForFunction(() => document.querySelector("#sync-requests")?.hidden === true, null, { timeout: 15_000 });
+  check("A: the banner goes once approved", true);
+
+  await nameAndFinish(pageB, "Profile B");
+  check("B: approved, it holds the key and syncs", /Sync is on/.test((await pageB.textContent("#sync-report")) ?? ""));
   await pageB.waitForFunction(() => /Profile A/.test(document.querySelector("#sync-device-list")?.textContent ?? ""), null, {
     timeout: 15_000,
   });
