@@ -483,7 +483,58 @@ export const realAdapter: BrowserAdapter = {
   async restoreClosed(sessionId: string) {
     await browser.sessions?.restore(sessionId);
   },
+
+  async keyGet(id: string): Promise<CryptoKey | null> {
+    const found = await keyStore<unknown>("readonly", (store) => store.get(id));
+    return found instanceof CryptoKey ? found : null;
+  },
+
+  async keyPut(id: string, key: CryptoKey): Promise<void> {
+    await keyStore("readwrite", (store) => store.put(key, id));
+  },
+
+  async keyDelete(id: string): Promise<void> {
+    await keyStore("readwrite", (store) => store.delete(id));
+  },
 };
+
+/** Where the sync data key lives: docs/SYNC.md section 5. */
+const KEY_DB = "tabspack-sync";
+const KEY_STORE = "keys";
+
+/**
+ * One request against the key store, opened and closed each time. A page and
+ * the worker can both hold the database, and a connection left open blocks the
+ * other's upgrade, so nothing keeps one. IndexedDB is a side effect, which is
+ * why it lives in the adapter rather than in `core/sync/`.
+ */
+function keyStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const opening = globalThis.indexedDB.open(KEY_DB, 1);
+    opening.onupgradeneeded = () => {
+      if (!opening.result.objectStoreNames.contains(KEY_STORE)) opening.result.createObjectStore(KEY_STORE);
+    };
+    opening.onerror = () => reject(opening.error ?? new Error("The key store could not be opened."));
+    opening.onsuccess = () => {
+      const db = opening.result;
+      const tx = db.transaction(KEY_STORE, mode);
+      const request = run(tx.objectStore(KEY_STORE));
+      let value: T;
+      request.onsuccess = () => {
+        value = request.result as T;
+      };
+      tx.oncomplete = () => {
+        db.close();
+        resolve(value);
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error ?? new Error("The key store refused the request."));
+      };
+      tx.onabort = tx.onerror;
+    };
+  });
+}
 
 /**
  * A recently closed entry. Chromium reports `lastModified` in seconds and Gecko

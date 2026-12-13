@@ -18,7 +18,7 @@
     "message": "Save a snapshot of every window"
   },
   "trustLine": {
-    "message": "Your tabs never leave this device."
+    "message": "Your tabs stay on this device unless you turn on sync."
   },
   "managerTitle": {
     "message": "TabsPack"
@@ -1052,7 +1052,7 @@
     }
   },
   "optionsPrivacy": {
-    "message": "No account, no sync, no tracking. Your tabs never leave this browser unless you export a file yourself. The one thing TabsPack ever sends is a message you have written and pressed Send on."
+    "message": "No tracking. Your tabs leave this browser only when you export a file or turn on sync, and sync encrypts them here first, so we cannot read them. The only other thing TabsPack sends is a message you have written and pressed Send on."
   },
   "optionsReset": {
     "message": "Reset every setting"
@@ -1718,76 +1718,342 @@
   "taskDevices": {
     "message": "Devices"
   },
-  "devicesLegend": {
-    "message": "Your tabs on all your devices"
+  "syncOtherDevices": {
+    "message": "Other devices"
   },
-  "devicesLead": {
-    "message": "Not built yet. We are asking whether to build it."
+  "syncManageDevices": {
+    "message": "Manage devices"
   },
-  "devicesPitch": {
-    "message": "See the open tabs of your other computers and browsers, and open them here. End to end encrypted, so we could never read them. Planned price: $29 a year. Everything TabsPack does today stays free."
+  "syncPopupSignedOut": {
+    "message": "See the open tabs of your other browsers here, end to end encrypted."
   },
-  "devicesScenarioLabel": {
-    "message": "What happened"
+  "syncTurnOn": {
+    "message": "Turn on sync"
   },
-  "devicesScenarioPlaceholder": {
-    "message": "My research tabs were on the work laptop and I was at home."
+  "syncEnterPassphraseAction": {
+    "message": "Enter passphrase"
   },
-  "devicesScenarioHint": {
-    "message": "The last time you needed tabs that were on another machine."
+  "syncAllowAction": {
+    "message": "Allow access"
   },
-  "devicesDevicesLabel": {
-    "message": "Devices and browsers"
+  "syncSignInAgainAction": {
+    "message": "Sign in again"
   },
-  "devicesDevicesPlaceholder": {
-    "message": "Chrome at work, Firefox at home"
+  "syncNoOtherDevices": {
+    "message": "No other devices yet. Turn on sync in TabsPack on another browser with the same email."
   },
-  "devicesDevicesHint": {
-    "message": "Optional."
+  "syncUpdatedAgo": {
+    "message": "Updated $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1"
+      }
+    }
   },
-  "devicesFrequencyLabel": {
-    "message": "How often"
+  "syncNeverUpdated": {
+    "message": "Nothing sent yet"
   },
-  "devicesDaily": {
-    "message": "Daily"
+  "syncBrowserOnOs": {
+    "message": "$browser$ on $os$",
+    "placeholders": {
+      "browser": {
+        "content": "$1"
+      },
+      "os": {
+        "content": "$2"
+      }
+    }
   },
-  "devicesWeekly": {
-    "message": "Weekly"
+  "syncUnnamedDevice": {
+    "message": "Unnamed device"
   },
-  "devicesMonthly": {
-    "message": "Monthly"
+  "syncCantRead": {
+    "message": "Can't read this device"
   },
-  "devicesRarely": {
-    "message": "Rarely"
+  "syncCantReadHint": {
+    "message": "Its tabs were encrypted with another passphrase. Sign in on that device again with your current passphrase."
   },
-  "devicesPriceLabel": {
-    "message": "Would you pay $29 a year?"
+  "syncRolledBack": {
+    "message": "These tabs are older than the ones this browser last saw from that device, so they are not shown. They come back when that device sends again."
   },
-  "devicesPriceYes": {
-    "message": "Yes"
+  "syncShowMore": {
+    "message": "Show $count$ more",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
-  "devicesPriceCheaper": {
-    "message": "Only if cheaper"
+  "syncOpenAll": {
+    "message": "Open all"
   },
-  "devicesPriceFree": {
-    "message": "Only if free"
+  "syncOpenSelected": {
+    "message": "Open selected"
   },
-  "devicesPreviewLabel": {
-    "message": "What will be sent"
+  "syncOpenSelectedCount": {
+    "message": "Open $count$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
-  "devicesSend": {
-    "message": "Send my answer"
+  "syncOpenHint": {
+    "message": "Opens in the import preview. Nothing opens until you press Restore there."
   },
-  "devicesSentNoReply": {
-    "message": "Sent. Thank you for telling us."
+  "syncAsOf": {
+    "message": "As of $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
   },
-  "devicesThanks": {
-    "message": "Thank you. The plan, and what it would cost, is on our site."
+  "syncUpdatedNow": {
+    "message": "Up to date"
   },
-  "devicesFoundingLink": {
-    "message": "See the founding plan"
+  "syncRefreshing": {
+    "message": "Checking your devices"
   },
-  "devicesPopupLine": {
-    "message": "Tabs on all your devices?"
+  "syncLoadingTabs": {
+    "message": "Reading tabs"
+  },
+  "syncDeviceEmpty": {
+    "message": "This device has not sent its tabs yet."
+  },
+  "syncThisDevice": {
+    "message": "This device"
+  },
+  "syncRefresh": {
+    "message": "Refresh"
+  },
+  "syncRemoveDevice": {
+    "message": "Remove device"
+  },
+  "syncRemoveConfirm": {
+    "message": "Press again to remove"
+  },
+  "syncRemoved": {
+    "message": "Removed $name$. It is signed out of sync, and its tabs are gone from the server.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncDevicesLegend": {
+    "message": "Your devices"
+  },
+  "syncPickDevice": {
+    "message": "Choose a device to see its tabs."
+  },
+  "syncSignInLegend": {
+    "message": "Sync your tabs across browsers"
+  },
+  "syncSignInLead": {
+    "message": "See the open tabs of your other browsers and computers, and open them here. They are encrypted on this device with a passphrase only you know, so we cannot read them."
+  },
+  "syncStep": {
+    "message": "Step $step$ of 3",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncEmailLabel": {
+    "message": "Email"
+  },
+  "syncEmailSend": {
+    "message": "Email me a code"
+  },
+  "syncEmailHint": {
+    "message": "We send a 6 digit code. The first time, your browser asks you to let TabsPack reach its sync server."
+  },
+  "syncCodeLabel": {
+    "message": "Code"
+  },
+  "syncCodeSentTo": {
+    "message": "We sent a code to $email$. It works for 10 minutes.",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncSignIn": {
+    "message": "Sign in"
+  },
+  "syncResendCode": {
+    "message": "Send a new code"
+  },
+  "syncDifferentEmail": {
+    "message": "Use a different email"
+  },
+  "syncCreateTitle": {
+    "message": "Choose a passphrase"
+  },
+  "syncUnlockTitle": {
+    "message": "Enter your passphrase"
+  },
+  "syncCreateLead": {
+    "message": "It encrypts your tabs before they leave this browser. Use the same passphrase on every device."
+  },
+  "syncUnlockLead": {
+    "message": "The passphrase you chose on your first device."
+  },
+  "syncPassphraseLabel": {
+    "message": "Passphrase"
+  },
+  "syncConfirmLabel": {
+    "message": "Passphrase again"
+  },
+  "syncStrengthShort": {
+    "message": "At least 12 characters"
+  },
+  "syncStrengthWeak": {
+    "message": "Weak: add a few more words"
+  },
+  "syncStrengthFair": {
+    "message": "Fair: longer is stronger"
+  },
+  "syncStrengthStrong": {
+    "message": "Strong"
+  },
+  "syncConfirmDiffers": {
+    "message": "The two passphrases are different."
+  },
+  "syncForgetWarning": {
+    "message": "If you forget it, nobody can recover your synced tabs, not even us. Reset sync starts again, and loses nothing on this device."
+  },
+  "syncDeviceNameLabel": {
+    "message": "Device name"
+  },
+  "syncDeviceNameHint": {
+    "message": "Shown on your other devices. Only you can read it."
+  },
+  "syncCreateButton": {
+    "message": "Turn on sync"
+  },
+  "syncUnlockButton": {
+    "message": "Unlock"
+  },
+  "syncNowOn": {
+    "message": "Sync is on. Your other devices see this browser's tabs now, and again a few minutes after they change."
+  },
+  "syncAccountLegend": {
+    "message": "Sync account"
+  },
+  "syncSignedInAs": {
+    "message": "Signed in as $email$. This browser shows as $name$.",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "syncSignOut": {
+    "message": "Sign out"
+  },
+  "syncSignedOutDone": {
+    "message": "Signed out. This browser's tabs were removed from sync."
+  },
+  "syncResetSummary": {
+    "message": "Reset sync"
+  },
+  "syncResetLead": {
+    "message": "Deletes your synced tabs and your passphrase from the server. Nothing on this device changes: open tabs, snapshots and settings stay. Every device stays signed in and asks for a new passphrase. To confirm, we email you a code."
+  },
+  "syncResetButton": {
+    "message": "Reset sync"
+  },
+  "syncResetDone": {
+    "message": "Sync was reset. Choose a new passphrase to start again."
+  },
+  "syncCodeSent": {
+    "message": "Code sent to $email$.",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncErrOffline": {
+    "message": "You are offline. This is the list as of $time$.",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncErrOfflineNoList": {
+    "message": "You are offline. Your devices show here when you are back online."
+  },
+  "syncErrOfflineAction": {
+    "message": "You are offline. Try again when you are back online."
+  },
+  "syncErrUnauthorized": {
+    "message": "You were signed out. Sign in again to keep syncing."
+  },
+  "syncErrDeviceCap": {
+    "message": "Your account has the most devices it can hold. Remove a device on one of your other browsers, then sign in here again."
+  },
+  "syncErrTooLarge": {
+    "message": "Too many tabs to sync from this device: $count$. Close some and it tries again.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncErrWrongPassphrase": {
+    "message": "That passphrase does not open your synced tabs. Check it and try again."
+  },
+  "syncErrKeyMismatch": {
+    "message": "Your passphrase changed on another device. Enter your passphrase to keep syncing."
+  },
+  "syncErrRateLimited": {
+    "message": "Too many codes asked for. Try again in $seconds$ seconds.",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncErrMailUnavailable": {
+    "message": "We could not send the email just now. Try again in a few minutes."
+  },
+  "syncErrBadEmail": {
+    "message": "That email address does not look right. Check it and try again."
+  },
+  "syncErrInvalidCode": {
+    "message": "That code is wrong or has expired. Check the email, or send a new code."
+  },
+  "syncErrAccountQuota": {
+    "message": "Your account is full. Remove a device you no longer use to make room."
+  },
+  "syncErrServer": {
+    "message": "The sync server did not answer properly. TabsPack tries again in a few minutes."
+  },
+  "syncErrReauth": {
+    "message": "That took too long. Send a new code and try again."
+  },
+  "syncErrPermission": {
+    "message": "TabsPack needs your permission to reach its sync server. Press the button again and choose Allow."
+  },
+  "syncErrNoPermission": {
+    "message": "TabsPack is not allowed to reach its sync server, so sync is paused. Allow access to keep syncing."
+  },
+  "syncErrSignOutOffline": {
+    "message": "You are offline. Signing out needs a connection, so your tabs can be removed from the server."
+  },
+  "syncErrKeyExists": {
+    "message": "Another device just chose a passphrase for this account. Enter that passphrase instead."
+  },
+  "syncErrNotFound": {
+    "message": "That device has not sent its tabs yet."
   }
 }

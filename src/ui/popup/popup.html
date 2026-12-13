@@ -59,10 +59,18 @@
 
       <div id="report" class="report" role="status" aria-live="polite"></div>
 
-      <button id="devices" class="btn btn-quiet devices-line" type="button" data-i18n="devicesPopupLine">Tabs on all your devices?</button>
+      <section id="sync" class="sync" aria-labelledby="sync-heading">
+        <div class="sync-head">
+          <h2 id="sync-heading" class="sync-title" data-i18n="syncOtherDevices">Other devices</h2>
+          <button id="sync-manage" class="btn btn-quiet sync-manage" type="button" data-i18n="syncManageDevices">Manage devices</button>
+        </div>
+        <p id="sync-note" class="sync-note" aria-live="polite" hidden></p>
+        <button id="sync-action" class="btn btn-secondary sync-action" type="button" hidden></button>
+        <ul id="sync-list" class="sync-list"></ul>
+      </section>
     </main>
 
-    <footer class="trust" data-i18n="trustLine">Your tabs never leave this device.</footer>
+    <footer class="trust" data-i18n="trustLine">Your tabs stay on this device unless you turn on sync.</footer>
     <script src="popup/popup.js" defer></script>
   </body>
 </html>

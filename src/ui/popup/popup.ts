@@ -17,6 +17,7 @@ import { savePayload, copyPayload } from "../shared/save.js";
 import { initSegmented } from "../shared/segmented.js";
 import { initNotifier } from "../shared/notify.js";
 import { readOffer } from "../../core/durability.js";
+import { initSyncSection } from "./sync-section.js";
 
 const adapter = realAdapter;
 
@@ -29,7 +30,6 @@ const ui = {
   report: must<HTMLDivElement>("#report"),
   importButton: must<HTMLButtonElement>("#import"),
   settings: must<HTMLButtonElement>("#open-settings"),
-  devices: must<HTMLButtonElement>("#devices"),
 };
 
 let settings: Settings;
@@ -70,8 +70,9 @@ async function start(): Promise<void> {
    * the import task rather than opening a picker this window will not survive.
    */
   ui.importButton.addEventListener("click", () => void adapter.openExtensionPage("manager.html#import"));
-  // T-718: a question, not a feature. The manager's Devices pane asks it.
-  ui.devices.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
+  // T-719: the other devices, cached first and then refreshed. Signing in and
+  // opening tabs both happen on the manager page.
+  initSyncSection(adapter);
   // A start that lost tabs, B-102. The manager holds the offer and the preview.
   void readOffer(adapter).then((offer) => {
     if (!offer) return;
