@@ -1,0 +1,59 @@
+# Deploy with `npm run sync:deploy`, not with `wrangler deploy`.
+#
+# The placeholders below are account scoped identifiers. They are not
+# credentials and Cloudflare treats them as safe to commit, but this is a
+# public repository and there is no reason to publish which account anything
+# lives on. They are filled in at deploy time from `.env` in this directory,
+# which is not committed, into a generated config that is deleted afterwards.
+
+name = "tabspack-sync"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+# Pinned rather than picked: one login reaches several accounts.
+account_id = "__CLOUDFLARE_ACCOUNT_ID__"
+
+# The origin the extension asks permission for. `SYNC_ORIGIN` in
+# `src/core/sync/transport.ts` and `optional_host_permissions` in both
+# manifests name the same host, and `scripts/lint.mjs` checks all three agree.
+routes = [
+  { pattern = "tabspack-sync.palworks.ai", custom_domain = true }
+]
+
+# Secrets, never written here or committed. Set once, they survive every deploy:
+#   npx wrangler secret put RESEND_API_KEY   a Resend sending_access key for palworks.ai
+#   npx wrangler secret put CODE_PEPPER      32 or more random bytes, e.g. `openssl rand -base64 48`
+# Changing CODE_PEPPER invalidates codes in flight and resets the rate counters,
+# nothing else: tokens are hashed without it.
+
+# Limits, docs/SYNC.md Table S2. Vars, so a limit changes with a deploy and no
+# code edit. SYNC_MAIL_FROM is the sign-in sender, apart from the support one,
+# and must be a sender Resend has verified for the domain.
+[vars]
+DEVICE_CAP = "10"
+MAX_RECORD_BYTES = "5000000"
+MAX_ACCOUNT_BYTES = "50000000"
+STALE_DAYS = "180"
+MAIL_DAILY_CAP = "500"
+SYNC_MAIL_FROM = "TabsPack <TabsPack.sync@palworks.ai>"
+
+# The index: accounts, tokens, codes, rate counters and one row per device.
+# Schema in migrations/, applied by `npm run sync:deploy` before each deploy.
+[[d1_databases]]
+binding = "DB"
+database_name = "tabspack-sync"
+database_id = "__SYNC_D1_ID__"
+migrations_dir = "migrations"
+
+# The encrypted records, one object per device under `<accountId>/<deviceId>`.
+[[r2_buckets]]
+binding = "RECORDS"
+bucket_name = "__SYNC_R2_BUCKET__"
+
+# Daily purge of stale devices, expired codes and old rate events. 03:17 UTC,
+# off the hour so it does not queue behind everybody else's midnight crons.
+[triggers]
+crons = ["17 3 * * *"]
+
+[observability]
+enabled = true
