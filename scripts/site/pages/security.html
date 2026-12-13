@@ -65,7 +65,7 @@
             <table>
               <thead><tr><th scope="col">Decision</th><th scope="col">What it removes</th></tr></thead>
               <tbody>
-                <tr><th scope="row">No host permissions at install</th><td>The extension cannot reach any address. The only one it can ever be granted is the support relay, and you grant it at the moment you press Send</td></tr>
+                <tr><th scope="row">No host permissions at install</th><td>The extension cannot reach any address. The only two it can ever be granted are the support relay, when you press Send, and the sync server, when you sign in to optional sync, which receives only encrypted data</td></tr>
                 <tr><th scope="row">No content scripts, ever</th><td>Nothing of ours runs inside a web page, so a hostile page has nothing of ours to attack and we have no way to read a page</td></tr>
                 <tr><th scope="row">No remote code, and a strict content security policy</th><td>Scripts are pinned to the package. Nothing can be loaded and run from anywhere else, which is also a hard store policy requirement</td></tr>
                 <tr><th scope="row">No <code>innerHTML</code>, anywhere</th><td>The build fails on it. Every piece of text from a file becomes a text node, so a title containing markup is a title, not markup</td></tr>

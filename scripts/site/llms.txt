@@ -3,7 +3,7 @@
 > A browser extension that exports every open tab to a single file and restores
 > them exactly as they were, in Chrome, Edge or Firefox. Windows, tab order,
 > pinned tabs and tab groups all survive the round trip. Free, MIT licensed, and
-> your tabs never leave your device.
+> your tabs stay on your device unless you turn on optional encrypted sync.
 
 TabsPack is made by palworks.ai. Site: https://palworks.github.io/tabspack/
 Source: https://github.com/PalWorks/tabspack
@@ -18,17 +18,20 @@ after a crash or after a tab suspender extension is removed.
 
 ## Key facts
 
-- Price: free. No paid tier, no account, no advertising, no data collection.
+- Price: free. No account, no advertising, no data collection. Optional
+  encrypted sync is free during launch, and will later be paid with a trial.
 - Licence: MIT. Full source published.
 - Browsers: Chrome, Edge, Firefox. One source tree builds all three.
 - File format: `.tabspack.json`, plain JSON against a published JSON Schema
   whose canonical address resolves:
   https://palworks.github.io/tabspack/schema/tabspack.v1.schema.json
 - Privacy: requests no host permission at install, so it cannot reach any
-  address on the internet. Tabs are never transmitted. The only network request
-  it can make is a support message the user writes and presses Send on, which
-  the browser gates behind its own optional-permission prompt.
-- No content scripts, no remote code, no analytics, no telemetry, no account.
+  address on the internet. It makes a request only when the user asks: a
+  support message the user writes and presses Send on, or, after the user signs
+  in, optional sync, which sends tabs end to end encrypted with a passphrase the
+  server never sees. Each is gated by the browser's optional-permission prompt.
+- No content scripts, no remote code, no analytics, no telemetry. No account
+  except for optional sync.
 - An export never contains cookies, session tokens, authorization headers or
   form data. It cannot be used to sign in as the user.
 - Crash recovery, from 1.1.0: a rolling recovery copy of the open tabs and the

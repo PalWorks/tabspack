@@ -18,7 +18,7 @@ TabsPack
 
 ## Summary, 132 characters or fewer
 
-Export, move and restore your tabs across browsers, in one open file you can read. No account, no sync, no telemetry.
+Export, move and restore your tabs across browsers, in one open file you can read. Optional encrypted sync. No telemetry.
 
 ## Category
 
@@ -60,20 +60,27 @@ in today's meeting.
 - Keep named snapshots inside the extension for the days you do not want to think
   about where a file goes.
 - Keyboard shortcuts for exporting and for saving a snapshot.
+- Optional sync, free during launch. See the open tabs of your other browsers
+  and computers and open them here through the same preview. Sign in with your
+  email and a code we send you; a passphrase only you know encrypts your tabs
+  before they leave, so our server cannot read them. Private windows are never
+  synced. Off until you sign in.
 
 **What it does not do**
 
-No account. No sync. No telemetry. No advertising. Your tabs are never sent
-anywhere, which the project's own build check enforces rather than promises.
+No account needed. No telemetry. No advertising. Unless you sign in to sync,
+your tabs are never sent anywhere, and the project's own build check enforces
+that rather than promises it.
 Nothing that could identify you or sign you in ever goes into a file: a pack
 holds addresses, titles and structure, never cookies, tokens or form data.
 
 TabsPack asks for no host permission at install, so out of the box it cannot
-reach any address on the internet. There is exactly one exception and you are
-the one who triggers it: pressing Send in the Support pane sends the message
-you wrote, after your browser has asked whether TabsPack may connect. Decline
-and the same message goes to your own email app instead. Nothing about your
-tabs is in it either way.
+reach any address on the internet. There are exactly two exceptions and you are
+the one who triggers each, after your browser has asked whether TabsPack may
+connect. Pressing Send in the Support pane sends the message you wrote; decline
+and the same message goes to your own email app instead, and nothing about your
+tabs is in it either way. Pressing Sign in for sync connects to the sync server,
+which receives your tabs only encrypted.
 
 **An open format**
 
