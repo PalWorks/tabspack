@@ -120,7 +120,15 @@ All of this happens in the extension, with WebCrypto only. No library.
   - 413 `too_large`: too many tabs to sync from this device, with the count.
   - Wrong passphrase: retry.
   - Key mismatch: enter your passphrase to keep syncing.
-- **Storage keys:** `syncState` (accountId, deviceId, email, keyId, lastUploadAt, lastSignature, counter, seenCounters, lastError), `syncToken`, `syncCache`. All in `storage.local`, through the adapter.
+- **Also, as built (2026-12-13):**
+  - Requests use `redirect: "error"`, so a token never follows a redirect.
+  - An empty capture is never uploaded.
+  - The page uploads once right after the passphrase is set, rather than waiting for a tab change.
+  - On `stale_counter` the engine catches up to the server's counter and retries once.
+  - Opening the popup or the manager also calls `GET /v1/keys`; `no_key` counts as a key mismatch.
+  - Sign out refuses while offline, so no record is left on the server without a token to delete it.
+  - Server side: malformed input is 400 `bad_request`; deviceId is 1 to 128 characters of `[A-Za-z0-9_-]`; Reset keeps bare device rows for devices still holding tokens; rate buckets store peppered hashes, never raw IPs or emails.
+- **Storage keys:** `syncState` (accountId, deviceId, deviceName, email, keyId, lastUploadAt, lastSignature, counter, seenCounters, lastError), `syncToken`, `syncCache`. All in `storage.local`, through the adapter.
 
 ## 7. What the server can see
 
