@@ -47,7 +47,7 @@ Working today:
 - **See which tabs died months ago.** The export pane groups your open tabs by when you last looked at them, and can leave out anything untouched for a month, three months, six months or a year. It never guesses: a pinned tab is never called old, and a tab the browser gives no date for is counted separately and never dropped.
 **Website:** <https://palworks.github.io/tabspack/> &nbsp;·&nbsp; **Privacy:** <https://palworks.github.io/tabspack/privacy/>
 
-- **Your tabs never leave your machine.** No account, no sync, no telemetry, and no host permission at install, so out of the box TabsPack cannot reach any address. The one kind of request it can make is a message you write and press Send on, in the Support or Devices pane, which the browser asks your permission for; `npm run lint` enforces that there is exactly one place in the source that can make it.
+- **Your tabs stay on your machine unless you choose to sync.** No account needed, no telemetry, and no host permission at install, so out of the box TabsPack cannot reach any address. It makes a request only when you ask: a support message you write and press Send on, or optional sync after you sign in, each behind the browser's own permission prompt. `npm run lint` enforces that exactly two files in the source can make a request, each to its own address.
 - **Import and preview** a pack before anything opens: a tree of windows, groups and tabs, with per row selection, that stays responsive at 5000 tabs.
 - **Restore without freezing the browser.** Tabs are created inactive, in throttled batches, and unloaded by default, so a 200 tab pack costs almost nothing until you open a tab. The one tab you land on in each window loads, and the rest wait for you.
 - **Suspended tabs come back as pages, not as placeholders.** A tab parked by The Great Suspender, Tiny Suspender, Auto Tab Discard or a fork of any of them is read back to the address it stands for, on export and on import, and the count is reported. Without this, a session full of suspended tabs exports as a list of pages no browser will reopen.
@@ -60,11 +60,11 @@ Working today:
 - **Automatic protection.** A recovery copy of your open tabs, on from install, means a crash, or a browser that starts without your tabs, ends with TabsPack showing you what is missing and restoring it from the preview. Automatic snapshots run hourly, every four hours or daily, skip the times nothing changed, and keep the newest ten. Recent sessions keep your last five browser sessions, to preview, export or keep as a snapshot.
 - **Preview what you export.** The export pane shows the tabs the file will hold, as the same tree the import preview uses, and a tab you untick is left out.
 - **Keyboard commands** for exporting all windows, exporting this window and saving a snapshot, with no page in the way.
-- **A question about your other devices.** TabsPack does not sync tabs between machines. The Devices pane asks whether that would be worth building, and sends your answer the same way as a support message. ADR-050.
+- **Optional encrypted sync, free during launch.** See the open tabs of your other browsers and computers and open them here, through the import preview. Sign in with your email and a 6 digit code; a passphrase of at least 12 characters encrypts your tabs and device names before anything leaves, so the server cannot read them. Each browser uploads only its own copy, at most every 5 minutes and only when its tabs changed, and private windows are never synced. Sign out, remove a device or reset sync at any time. Off until you sign in. ADR-051, [docs/SYNC.md](docs/SYNC.md).
 
 - **Settings, a theme and translations.** Every default, filter and restore policy in one place, light or dark or whatever the system says, and every string the interface shows read from `_locales`.
 
-Deliberately not in v1: cloud sync, accounts, encryption, AI features, bookmark management and scheduled saves. See [PLAN.md](PLAN.md) section 7.
+Deliberately not in scope: accounts for anything but sync, AI features and bookmark management. Send a tab to another device and paid sync are planned for later. See [PLAN.md](PLAN.md) section 7.
 
 ## The format
 
@@ -246,7 +246,7 @@ New here? Read in this order: this file, then [PLAN.md](PLAN.md), then [docs/DOM
 
 ## Privacy
 
-TabsPack sends nothing about your tabs anywhere. It has no account, no sync and no telemetry, it requests no host permission at install, and an export never contains cookies, tokens, form data or storage contents. The single exception is the Support pane's Send button, which sends the message you wrote after your browser has asked you. See [PRIVACY.md](PRIVACY.md), which is also the privacy policy the stores require.
+Unless you sign in to sync, TabsPack sends nothing about your tabs anywhere. It has no telemetry, needs no account, requests no host permission at install, and an export never contains cookies, tokens, form data or storage contents. It makes a request in two cases only: the Support pane's Send button, which sends the message you wrote, and optional sync, which sends your tabs end to end encrypted so the server cannot read them. Your browser asks you first for each. See [PRIVACY.md](PRIVACY.md), which is also the privacy policy the stores require.
 
 ## Contributing
 

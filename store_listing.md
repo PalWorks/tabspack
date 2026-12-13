@@ -5,7 +5,7 @@ for it.** Copy from here rather than writing it again in the form: the wording
 below is the wording that has been checked against what the extension actually
 does, and against [PRIVACY.md](PRIVACY.md), which the stores also read.
 
-Version 1.0.0. Prepared 2026-09-26. Covers the Chrome Web Store, Microsoft Edge
+Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Covers the Chrome Web Store, Microsoft Edge
 Add-ons and addons.mozilla.org.
 
 > **The support relay is live** at `tabspack-support.palworks.ai`, so every
@@ -125,7 +125,7 @@ what each store pre-fills its summary with.
 |---|---|---|
 | **`extDescription`, shipped** | `Save or export your tab session as one file. Import it in Chrome, Edge or Firefox and restore every window, pinned tab and group.` | 129 |
 | Edge Add-ons, same field | identical | 129 |
-| Firefox AMO summary, 250 allowed | `Save or export your tab session as one file. Import it in Chrome, Edge or Firefox and restore every window, tab order, pinned tab and group. Free, no account, no sync, no tracking, and your tabs never leave your device.` | 218 |
+| Firefox AMO summary, 250 allowed | `Save or export your tab session as one file. Import it in Chrome, Edge or Firefox and restore every window, tab order, pinned tab and group. Free, no account needed, optional encrypted sync, and no tracking.` | 205 |
 
 **Why it is built this way.** Two complete sentences, so a model can quote
 either alone. Between the title and these 129 characters the listing states
@@ -235,16 +235,20 @@ TabsPack reads the real address back out, on export and on import, and tells you
 
 Already saved your tabs with another tab manager? TabsPack opens the export files of the popular ones, your browser's saved bookmarks and simple lists of links. It works out what a file is by reading it, not by its name, and shows you what it found before a single tab opens.
 
-🔒 YOUR TABS NEVER LEAVE YOUR DEVICE
+🔄 YOUR TABS ON YOUR OTHER DEVICES, IF YOU WANT THEM
+
+Optional sync, free during launch. See the open tabs of your other browsers and computers and open the ones you want here, through the same preview. Sign in with your email and a 6 digit code we send you, then choose a passphrase of at least 12 characters. Your tabs and device names are encrypted with it on your device before anything is sent, so our server cannot read them. Each browser uploads only its own tabs, at most every 5 minutes and only when they changed. Private windows are never synced. Sign out, remove a device or reset sync at any time. Sync is off until you sign in, and nothing else needs an account.
+
+🔒 YOUR TABS STAY ON YOUR DEVICE UNLESS YOU SYNC
 
 This is not a policy. It is a property of the build.
 
 • No host permission at install, so out of the box TabsPack cannot reach any website
-• No account, no sync, no analytics, no telemetry, no advertising
+• No account needed, no analytics, no telemetry, no advertising
 • No content script, so it cannot read a page even if it wanted to
 • An export holds addresses, titles and structure. Never cookies, passwords or form data
 
-There is exactly one kind of network request TabsPack can make, and you make it: pressing Send in the Support pane, or in the Devices pane, which asks whether you would want your tabs on all your devices (TabsPack does not sync them today). Your browser asks your permission first, and if you decline, the message goes to your own email app instead.
+TabsPack makes a network request only when you ask: pressing Send in the Support pane, or signing in to sync. Your browser asks your permission first for each. If you decline Send, the message goes to your own email app instead.
 
 📄 AN OPEN FORMAT, SO IT DOES NOT MATTER IF WE DISAPPEAR
 
@@ -256,7 +260,7 @@ Alt+Shift+E exports every window. Alt+Shift+D exports the current one. Alt+Shift
 
 🎁 FREE
 
-No paid tier, no trial, no account, no advertising, no data collection.
+Everything TabsPack does on your device is free, with no account, no advertising and no data collection. Sync is free during launch, and will later be a paid plan with a free trial.
 
 Built and maintained by palworks.ai
 
@@ -277,12 +281,13 @@ a rejection or a slow review. Each row says **what** the permission does and
 | Permission | Required? | Justification to paste |
 |---|---|---|
 | `tabs` | Required | Reads the address and title of the tabs the user has open. This is the extension's entire function: exporting them to a file and restoring them from one. It is never used to read page content, no content script is injected anywhere, and nothing is transmitted. |
-| `storage` | Required | Stores the user's own settings, the snapshots they save, one recovery copy of their open tabs with their last five browser sessions, which one checkbox turns off, and, only if they turn them on, automatic snapshots. All of it is in local extension storage on that machine only. Nothing is synced and nothing is sent anywhere. |
+| `storage` | Required | Stores the user's own settings, the snapshots they save, one recovery copy of their open tabs with their last five browser sessions, which one checkbox turns off, and, only if they turn them on, automatic snapshots. All of it is in local extension storage on that machine only. None of it is synced or sent anywhere; optional sync keeps its sign-in state here too. |
 | `alarms` | Required | Wakes the extension's background worker later: about half a minute after the tabs change, to update the recovery copy, and on the interval the user chose, to take an automatic snapshot. The recovery copy is on from install and the user can turn it off; automatic snapshots are off until turned on. With both off no alarm is ever set. It is not used to run anything on a timer otherwise. |
 | `downloads` | Required | Writes the export file the user asked for, with a meaningful filename, without a save dialog on every export. Only files the user explicitly requested are ever written. |
 | `tabGroups` | Optional, requested in-product | Reads and restores a tab group's title, colour and collapsed state. Without it the browser does not expose the tab groups API at all, so a group's name cannot be read and an export would silently contain unnamed groups. It is requested from a button before an export, which is the point at which the information would otherwise be lost. Declining is fully supported: the tabs still restore grouped, just unnamed. |
 | `sessions` | Optional, requested in-product | Reads the browser's own list of recently closed windows and tabs, and reopens one the user picks, with its back button history. Requested only when the user presses "Show recently closed" on the Snapshots pane, never at install. Nothing from the list is stored or sent. |
-| `https://tabspack-support.palworks.ai/*` | **Optional host**, requested in-product | Delivers a support message, or an answer in the Devices pane, that the user has written and read, and pressed Send on. It is the only address the extension can ever reach. It is requested at the moment Send is pressed, never at install, and the browser's own permission prompt gates it. If the user declines, the same message is handed to their email client instead. No tab address, title or count is ever in the payload, which two automated tests assert. |
+| `https://tabspack-support.palworks.ai/*` | **Optional host**, requested in-product | Delivers a support message that the user has written and read, and pressed Send on. It is requested at the moment Send is pressed, never at install, and the browser's own permission prompt gates it. If the user declines, the same message is handed to their email client instead. No tab address, title or count is ever in the payload, which two automated tests assert. |
+| `https://tabspack-sync.palworks.ai/*` | **Optional host**, since 1.3.0, requested in-product | The optional sync server. Requested only when the user presses Sign in, never at install. It emails the user a sign-in code and stores each device's copy of its open tabs, encrypted in the extension with a passphrase the server never sees, so the user can open those tabs on their other devices through the import preview. Private windows are never synced. Declining leaves every other feature working. |
 
 ### Table S7: The answer to "why no host permissions at install"
 
@@ -290,12 +295,13 @@ Reviewers sometimes query an extension that has an optional host permission.
 The short answer, if asked:
 
 > TabsPack declares no required host permissions, so a fresh install cannot make
-> any network request. The single optional host, `tabspack-support.palworks.ai`, exists
-> only so a user can send a support message from inside the extension, and it is
-> requested at the moment they press Send. The build enforces this: the project's
-> linter fails on `fetch`, `XMLHttpRequest`, `EventSource`, `WebSocket` or
-> `importScripts` anywhere in the source except one named file of about eighty
-> lines, which is the file that sends that message.
+> any network request. It has two optional hosts. `tabspack-support.palworks.ai`
+> lets a user send a support message, and is requested when they press Send.
+> `tabspack-sync.palworks.ai` is the optional sync server, requested when they
+> press Sign in; it receives tabs only encrypted. The build enforces this: the
+> project's linter fails on `fetch` anywhere in the source except two named
+> files, each allowed only its own address, and on `XMLHttpRequest`,
+> `EventSource`, `WebSocket` or `importScripts` everywhere.
 
 ---
 
@@ -307,16 +313,16 @@ noticed and is expensive.
 | Question | Answer |
 |---|---|
 | Single purpose | TabsPack saves the browser tabs a user has open and restores them later. It exports the open windows and tabs, with their order, pinned state and tab groups, to a file on the user's device or to a snapshot kept inside the browser, and reopens them from that file or snapshot, in the same browser or a different one. Every feature serves that one purpose: choosing which tabs go into an export, previewing a file before anything opens, reading session files from other tab managers, and, if the user turns them on, automatic snapshots and a recovery copy so the tabs can be brought back after a crash. |
-| Personally identifiable information | Yes, only if the user types a reply email address into the optional field in the Support or Devices pane and presses Send. It is used to answer that message and for nothing else. Nothing is collected otherwise |
+| Personally identifiable information | Yes, in two cases only: a reply email address the user types into the optional field in the Support pane and sends, used to answer that message; and the email address the user gives to sign in to optional sync, used to send sign-in codes and identify the sync account. Nothing is collected otherwise |
 | Health information | No |
 | Financial or payment information | No |
 | Authentication information | No. An export never contains cookies, tokens, headers or form values, by design and by specification |
-| Personal communications | Only a message the user writes in the Support or Devices pane and chooses to send, which is addressed to us. Used to answer them, and for nothing else |
+| Personal communications | Only a message the user writes in the Support pane and chooses to send, which is addressed to us. Used to answer them, and for nothing else |
 | Location | No |
-| Web history | The extension reads the tabs currently open when the user asks for an export or a snapshot, for the recovery copy, which the user can turn off, and, only if the user turns them on, for automatic snapshots. All of it stays on the user's own machine, in a file they chose or in local extension storage. No tab address, title or count is ever transmitted |
+| Web history | The extension reads the tabs currently open when the user asks for an export or a snapshot, for the recovery copy, which the user can turn off, and, only if the user turns them on, for automatic snapshots. All of it stays on the user's own machine, in a file they chose or in local extension storage. If, and only if, the user signs in to optional sync, a copy of the open tabs (never private windows) is sent to our sync server encrypted in the extension with the user's passphrase, so the server cannot read any address or title |
 | User activity | No |
 | Website content | No. No content script, no page access |
-| Is data sold or transferred to third parties? | Never sold, never transferred for anyone else's purposes. A support message the user sends is carried by Cloudflare Workers and delivered by Resend, acting only to get it to our inbox |
+| Is data sold or transferred to third parties? | Never sold, never transferred for anyone else's purposes. A support message the user sends is carried by Cloudflare Workers and delivered by Resend, acting only to get it to our inbox. Optional sync stores encrypted records on Cloudflare and sends sign-in codes through Resend, acting only to provide sync |
 | Is data used for anything other than the single purpose? | No |
 | Used to determine creditworthiness or for lending? | No |
 | Remote code | None. Everything runs from the package, and the content security policy pins `script-src` to `'self'` |
@@ -401,7 +407,7 @@ These are easy to forget and each one is a silent failure if it is missed.
 | Store | Note |
 |---|---|
 | **Chrome Web Store** | Upload `dist/artifacts/tabspack-1.0.0-chrome.zip`, written by `npm run pack` and audited: the manifest is at the archive root, which is the mistake that gets a hand-made zip rejected. The first review of a new extension is often a few days, and slower when a permission justification is thin, which is what Table S6 is for. |
-| **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install and makes no network request unless the user presses Send in the Support or Devices pane. |
+| **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install and makes no network request unless the user presses Send in the Support pane or signs in to optional sync. |
 | **Firefox AMO** | `npm run pack` writes every archive to `dist/artifacts/`, including the `.xpi` and the source zip. Upload those rather than zipping a folder by hand. AMO requires the source because the submitted code is produced by a build step: submit the repository archive and state the build command, which is `npm ci && npm run build`. `npm run lint:amo` must be clean of errors first; the `tabGroups` and `permissions.request` warnings about Firefox 115 are expected and are guarded by capability checks at runtime. |
 
 ---
@@ -507,7 +513,7 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 | | Screenshots | The five, in the Table S10 order | Table S10 |
 | | YouTube video | The same link as the Chrome listing, once uploaded | Table S15 |
 | | Search terms | [Unverified] up to seven: tab manager, export tabs, restore tabs, session manager, tab backup, save tabs, move tabs to Firefox | Table S2 |
-| Submission | Notes for certification | "TabsPack requests no host permission at install and makes no network request unless the user presses Send in the Support or Devices pane, which the browser's own permission prompt gates. `alarms` wakes the worker about half a minute after the tabs change, to update a local recovery copy of the open tabs, and on the schedule the user picked for automatic snapshots. Nothing it keeps leaves the device. `sessions` is optional and requested from a button." | |
+| Submission | Notes for certification | "TabsPack requests no host permission at install and makes no network request unless the user presses Send in the Support pane or signs in to optional sync, which the browser's own permission prompt gates. `alarms` wakes the worker about half a minute after the tabs change, to update a local recovery copy of the open tabs, and on the schedule the user picked for automatic snapshots. Nothing it keeps leaves the device. `sessions` is optional and requested from a button." | |
 
 ## Table S17: Firefox AMO, field by field
 

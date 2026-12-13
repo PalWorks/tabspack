@@ -39,7 +39,7 @@ anything opens. Restore then recreates the session.
 
 Snapshots: sessions can be named and stored inside the extension's local
 storage instead of as a file. They survive a browser restart and are never
-synced or transmitted.
+synced or transmitted; optional sync carries only the open tabs.
 
 Keyboard: Alt+Shift+E exports all windows, Alt+Shift+D the current window,
 Alt+Shift+S saves a snapshot. The browser owns these bindings and the user may
@@ -93,15 +93,20 @@ authenticate as the user anywhere.
 
 - The extension declares no host permissions at install. It therefore cannot
   make any network request when installed.
-- There is exactly one optional host permission it can ever hold:
-  `https://tabspack-support.palworks.ai/*`. It is requested at the moment the user
-  presses Send in the Support pane, gated by the browser's own permission
-  prompt, and declining is fully supported: the message is handed to the user's
-  own mail client instead.
+- There are exactly two optional host permissions it can ever hold:
+  `https://tabspack-support.palworks.ai/*`, requested at the moment the user
+  presses Send in the Support pane, and `https://tabspack-sync.palworks.ai/*`,
+  requested when the user signs in to optional sync. Each is gated by the
+  browser's own permission prompt, and declining is fully supported.
+- Sync, optional and off until sign-in: sign in by an emailed 6 digit code;
+  tabs and device names are encrypted in the extension with a passphrase of at
+  least 12 characters (PBKDF2-SHA256, 600,000 iterations, AES-GCM), so the
+  server stores only what it cannot read. Private windows are never synced.
+  Stored on Cloudflare; free during launch.
 - No content scripts are injected into any page, in any browser, ever.
 - No analytics, telemetry, crash reporting, install ping, advertising or
   tracking of any kind.
-- No account, no sign in, no sync.
+- No account for anything except optional sync.
 - No remote scripts, fonts, stylesheets or images. The content security policy
   pins script-src to the package itself.
 - The build fails if anyone adds `fetch`, `XMLHttpRequest`, `EventSource`,
@@ -200,9 +205,10 @@ and enables the corresponding option inside TabsPack. Two deliberate steps.
 
 ## Pricing
 
-Free. No paid tier, no trial, no account, no advertising, no data collection and
-no upsell. Published under the MIT licence. There is no server cost to recover
-because tabs never leave the user's machine and there is no account system.
+Free. No account, no advertising, no data collection and no upsell for
+everything the extension does on the user's machine. Published under the MIT
+licence. Optional encrypted sync is free during launch, and will later be a
+paid plan with a free trial, because it is the one part with a server to run.
 
 ## Distribution
 

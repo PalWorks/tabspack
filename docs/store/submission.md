@@ -14,7 +14,8 @@ permission gets this, not an improvisation.
 | `downloads` | Yes | Write the export file you asked for, with a sensible name, without a save dialog every time |
 | `tabGroups` | Optional, requested from a button in the interface | Restore a tab group's title, colour and collapsed state. Refusing it still restores the tabs, and the extension says so |
 | Host permissions | **None required** | The extension never reads or changes the content of a page. At install it holds no host access at all |
-| `https://tabspack-support.palworks.ai/*` | Optional, requested from the Send button in the Support pane | The address that receives a support message the user has written and read. It is the only host the extension can ever reach, it is requested at the moment of use rather than at install, and declining it is handled: the same message goes to the user's own mail client instead |
+| `https://tabspack-support.palworks.ai/*` | Optional, requested from the Send button in the Support pane | The address that receives a support message the user has written and read. It is requested at the moment of use rather than at install, and declining it is handled: the same message goes to the user's own mail client instead |
+| `https://tabspack-sync.palworks.ai/*` | Optional, since 1.3.0, requested from the Sign in button for sync | The sync server. It sends the user a sign-in code by email and stores each device's copy of its open tabs, encrypted in the extension with a passphrase the server never sees, so the user can open them on their other devices. Sync is optional and off until sign-in; declining leaves everything else working. ADR-051 |
 
 **If a reviewer asks about the support form.** The user writes a message and
 sees it in full. Send posts exactly four fields to `https://tabspack-support.palworks.ai/v1/support`
@@ -66,7 +67,8 @@ security policy pins `script-src` to `'self'`.
 - Assets: the 300 by 300 logo, at least one 1280 by 800 screenshot.
 - Note in the submission that the extension requests no host permission at
   install and makes no network request unless the user presses Send in the
-  Support pane, which is gated by the browser's own permission prompt.
+  Support pane or signs in to optional sync, each gated by the browser's own
+  permission prompt.
 
 ## Firefox, AMO
 
@@ -83,6 +85,8 @@ security policy pins `script-src` to `'self'`.
   - `technicalAndInteraction`, the browser name and version, only if the box is ticked
 
   Firefox asks for them in the same prompt as the relay's address, at the moment Send is pressed. Local storage is not collection under Mozilla's definition, so snapshots, automatic snapshots and the recovery copy need no declaration. ADR-048
+
+  **Since 1.3.0** the optional list adds `browsingActivity`, for sync: the encrypted copy of the open tabs is browsing activity under Mozilla's categories, even though the server cannot read it. It is asked for, together with `personallyIdentifyingInfo` for the sign-in email, in the same prompt as the sync host, when Sign in is pressed, and retried without the key on Firefox 115 to 139. ADR-051
 
 ## Installing a build in Firefox before it is signed
 
