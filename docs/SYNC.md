@@ -112,7 +112,7 @@ All of this happens in the extension, with WebCrypto only. No library. Nobody ty
 ```
 
 - **Additional data**, binding each envelope to where it belongs: `tabspack-sync/v1|<kind>|<accountId>|<deviceId>|<keyId>|<counter>`, where `kind` is `record` or `label`. A record served under the wrong device, key or counter fails to decrypt.
-- **Record plaintext:** gzip (`CompressionStream`) of a TabsPack file (`stringify(toFile(session))`, the same text a snapshot stores). **Label plaintext:** JSON `{"name","browser","os","extensionVersion"}`, not compressed.
+- **Record plaintext:** gzip (`CompressionStream`) of a TabsPack file (`stringify(toFile(session))`, the same text a snapshot stores), without any `favIconUrl` (ADR-055: the reading device draws icons from its own local cache), and with `openedAt` and `openedAtExact` where this device knows them. **Label plaintext:** JSON `{"name","browser","os","extensionVersion"}`, not compressed.
 - **Counter:** starts at 1 and goes up by one on every upload. The client remembers the highest counter seen per remote device and refuses a lower one (rollback).
 - **Key id mismatch:** when the account's `keyId` (from `GET /v1/keys`) differs from the one held locally, the device stops uploading and asks to be approved again (above).
 
