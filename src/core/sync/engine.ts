@@ -472,6 +472,21 @@ export async function verifyCode(
   return { ok: true, value: { isNew: verified.value.isNew, hasKey: keys.ok } };
 }
 
+/**
+ * Whether the account already has a key, so the passphrase step knows to ask
+ * for the existing passphrase or to have one chosen. A device that was told
+ * about a key mismatch, or that signed in on an earlier visit, asks here.
+ */
+export async function accountHasKey(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<SyncResult<boolean>> {
+  const token = await loadToken(adapter);
+  if (!token) return { ok: false, error: { code: "unauthorized", status: 0 } };
+  const keys = await transport.getKeys(token);
+  if (keys.ok) return { ok: true, value: true };
+  if (keys.error.code === "no_key") return { ok: true, value: false };
+  await absorb(adapter, keys.error, now);
+  return keys;
+}
+
 export type PassphraseOutcome =
   | { ok: true; created: boolean }
   | { ok: false; reason: "wrong_passphrase" | "key_exists" | "not_signed_in" | "malformed" }

@@ -39,7 +39,7 @@ import { initTabs } from "../shared/tabs.js";
 import { initImportPanel } from "./import-panel.js";
 import { initSnapshotPanel } from "./snapshot-panel.js";
 import { initSettingsPanel } from "./settings-panel.js";
-import { initDevicesPanel } from "./devices-panel.js";
+import { initDevicesPanel, type DevicesPanel } from "./devices-panel.js";
 import { initSupportPanel } from "./support-panel.js";
 import { initRatingAsk } from "./rating-panel.js";
 import { initRecoveryPanel } from "./recovery-panel.js";
@@ -110,6 +110,7 @@ let groupsCallout: { update(groups: number): Promise<void> } | null = null;
 let rating: { used(action: "export" | "restore"): void } | null = null;
 let importPanelRef: { paint(latest: Settings): void } | null = null;
 let recoveryPanel: { paint(latest: Settings): void } | null = null;
+let devicesPanel: DevicesPanel | null = null;
 const notify = initNotifier(adapter);
 /** Repaints the scope control when a setting changes somewhere else. */
 let scope: (value: string) => void = () => undefined;
@@ -149,7 +150,6 @@ async function start(): Promise<void> {
   importPanelRef = importPanel;
   settingsPanel = initSettingsPanel(adapter, settings);
   initSupportPanel(adapter, settings);
-  initDevicesPanel(adapter, settings);
 
   /*
    * Asked for here, before the export, because this is where it is lost.
@@ -180,6 +180,9 @@ async function start(): Promise<void> {
     });
   };
   recoveryPanel = initRecoveryPanel(adapter, settings, { preview: openInPreview, save: saveText });
+  // T-719. A remote device's tabs reach the same preview as a file: nothing
+  // opens until Restore, DOMAIN business rule 4.
+  devicesPanel = initDevicesPanel(adapter, settings, { preview: openInPreview });
 
   initSnapshotPanel(adapter, settings, {
     previewSession: openInPreview,
@@ -387,7 +390,10 @@ function rememberPane(id: string): void {
 }
 
 /**
- * Two addresses that carry an intent rather than a destination.
+ * Three addresses that carry an intent rather than a destination.
+ *
+ * `#devices=<id>` comes from Open all in the popup's Other devices: that
+ * device's tabs, decrypted and loaded like a file, in the import preview.
  *
  * `#import` comes from the popup's import button: a popup cannot host a file
  * picker, so it sends the user here, and landing on the control that opens the
@@ -400,6 +406,13 @@ function rememberPane(id: string): void {
  * reload is a visit rather than a repeat of an action asked for once.
  */
 async function runHashAction(select: (id: string) => void): Promise<void> {
+  // The popup's Open all: one device's tabs, straight into the import preview.
+  const device = /^#devices=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (device) {
+    history.replaceState(null, "", `${location.pathname}#devices`);
+    await devicesPanel?.openDevice(device[1] as string);
+    return;
+  }
   if (location.hash === "#import") {
     select("import");
     must<HTMLButtonElement>("#choose-file").focus();

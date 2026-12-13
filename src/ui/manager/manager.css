@@ -984,15 +984,262 @@
   color: var(--text-muted);
 }
 
-/* T-718. The founding link appears under the report once a message has gone. */
-.devices-thanks {
+/*
+ * T-719. The Devices pane. Signed out: a short form, one step at a time.
+ * Signed in: the devices on the left, the chosen one's tabs on the right,
+ * stacking below 720px. Every target is at least 40px.
+ */
+.sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 440px;
+}
+
+.sync-form[hidden],
+.sync-field[hidden],
+.sync-meter[hidden] {
+  display: none;
+}
+
+.sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sync-input {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border-radius: var(--radius-control);
+}
+
+.sync-code {
+  max-width: 180px;
+  flex: 0 0 180px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.15em;
+}
+
+.sync-form .sync-submit {
+  width: 100%;
+  min-height: 40px;
+  margin-top: var(--space-2);
+}
+
+.sync-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3, 12px);
-  margin-top: var(--space-3, 12px);
+  gap: var(--space-2);
 }
 
-.devices-thanks .btn {
+.sync-row .btn,
+.sync-bar .btn,
+.sync-fix,
+.sync-detail .btn {
   min-height: 40px;
+}
+
+.sync-subhead {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sync-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sync-meter-bar {
+  flex: 0 0 120px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.sync-meter-bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--danger);
+}
+
+.sync-meter[data-score="1"] .sync-meter-bar > span {
+  width: 25%;
+  background: var(--danger);
+}
+
+.sync-meter[data-score="2"] .sync-meter-bar > span {
+  width: 50%;
+  background: var(--warn);
+}
+
+.sync-meter[data-score="3"] .sync-meter-bar > span {
+  width: 75%;
+  background: var(--warn);
+}
+
+.sync-meter[data-score="4"] .sync-meter-bar > span {
+  width: 100%;
+  background: var(--success);
+}
+
+.sync-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--warn-edge);
+  border-radius: var(--radius-control);
+  background: var(--warn-soft);
+  font-size: var(--text-caption);
+  color: var(--text);
+}
+
+.sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sync-bar .summary {
+  margin-left: auto;
+}
+
+.sync-fix {
+  align-self: flex-start;
+}
+
+.sync-columns {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.sync-device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sync-device {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sync-device:hover {
+  border-color: var(--border-strong);
+}
+
+.sync-device[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sync-device:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sync-device-name {
+  font-size: var(--text-dense);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sync-device-meta {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-device[data-read="unreadable"] .sync-device-meta,
+.sync-device[data-read="rolled_back"] .sync-device-meta {
+  color: var(--warn);
+}
+
+.sync-badge {
+  margin-top: 2px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-micro);
+  font-weight: 600;
+}
+
+.sync-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sync-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sync-detail-title p {
+  margin: var(--space-1) 0 0;
+}
+
+.sync-detail-note:empty {
+  display: none;
+}
+
+#sync-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+#sync-detail-body[hidden] {
+  display: none;
+}
+
+.sync-reset-summary {
+  min-height: 40px;
+  line-height: 40px;
+  cursor: pointer;
+  font-size: var(--text-dense);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .sync-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sync-bar .summary {
+    margin-left: 0;
+    width: 100%;
+  }
 }
