@@ -151,13 +151,14 @@ npm run verify         # typecheck, lint, schema check, tests, budgets, build
 |---|---|
 | `npm run build` | Builds both targets. `--watch` for development |
 | `npm run typecheck` | `tsc --noEmit`, strict |
-| `npm run lint` | The project rules: adapter boundary, no `innerHTML`, no network outside one file, no unexplained `any`, exact manifest permissions, no deploy ids in a committed config, and the schema's `$id` matching the address the site publishes it at |
+| `npm run lint` | The project rules: adapter boundary, no `innerHTML`, no network outside two files, no unexplained `any`, exact manifest permissions, no deploy ids in a committed config, and the schema's `$id` matching the address the site publishes it at |
 | `npm test` | Unit suite plus schema conformance over the fixture corpus |
 | `npm run schema:check` | Fails if the generated schema no longer matches the types |
 | `npm run perf` | The performance budgets in `test/tools/bench.ts` |
 | `npm run smoke` | Loads the build into a real Chromium and drives both surfaces. Local only |
 | `npm run fixtures`, `npm run assets` | Regenerate fixtures, the extension icons and Edge's store logo |
 | `npm run store-art` | Photograph the built extension and compose the Chrome Web Store screenshots, tiles and store icon. `npm run store-art:compose` recomposes from the committed captures without a browser |
+| `node scripts/privacy-plain.mjs` | `PRIVACY.md` as plain text in `dist/artifacts/privacy-plain.txt`, for store forms that render no Markdown |
 | `npm run pack` | Every store archive into `dist/artifacts/`: Chrome, Edge, the Firefox `.xpi` and the source zip AMO asks for |
 | `npm run package:build`, `npm run package:test` | Build the `tabspack` npm package from the extension's own reader and writer, and prove the packed tarball works installed outside the repository |
 | `npm run video` | Render the 30 second promo video and its YouTube thumbnail from the explainer and the store screens |
@@ -167,6 +168,17 @@ Then load it unpacked:
 
 - Chrome or Edge: open `chrome://extensions`, enable Developer mode, Load unpacked, select `dist/chrome`
 - Firefox: open `about:debugging#/runtime/this-firefox`, Load Temporary Add-on, select `dist/firefox/manifest.json`
+
+### Trying sync between two devices
+
+The sync server is live at `tabspack-sync.palworks.ai`, so a local build talks to it with no setup:
+
+1. On each device: `git pull`, `npm install`, `npm run build`, then load `dist/chrome` or `dist/firefox` as above. A second browser profile on one machine works as a second device too.
+2. On the first device, open the popup or the manager's Devices pane, press Sign in, allow the browser's prompt, enter your email and the 6 digit code it receives, then set a passphrase of at least 12 characters.
+3. On the second device, sign in with the same email and the **same passphrase**.
+4. Change a tab on the first device, wait up to 5 minutes, then open the popup on the second. The first device appears under Other devices; Open here goes through the import preview.
+
+The full check, including sign out, remove device, reset and private windows, is row 7 of [docs/MANUAL-CHECKS.md](docs/MANUAL-CHECKS.md); record the result there. `npm run sync:tally` shows the server's account and device counts (needs `server/sync-worker/.env`, which is not in the repository).
 
 Full procedures, including release and rollback, are in [docs/PLAYBOOK.md](docs/PLAYBOOK.md).
 
@@ -237,6 +249,9 @@ Four things no run reaches, because they need a person: answering the browser's 
 | M6 | Suspended tab recovery, and a restore that survives 200 tabs | Done |
 | M7 | Everything a real user's first session found | Done |
 | M8 | A support relay, and a public site with the legal pages | Done |
+| M9 | Durability and the `tabspack` npm package, 1.1.0 | Done |
+| M10 | Demand test, 1.2.0 | Retired by ADR-051 |
+| M11 | Optional encrypted sync, 1.3.0 | Merged and the server deployed; manual checks and store submissions open |
 
 Release themes beyond v1, and the exit test for each milestone, are in [docs/ROADMAP.md](docs/ROADMAP.md).
 

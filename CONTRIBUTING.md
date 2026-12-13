@@ -7,7 +7,7 @@ Read [AGENTS.md](AGENTS.md) as well. It applies to human contributors too; only 
 ## Before you start
 
 1. Open an issue first for anything beyond a typo. A pull request that changes behaviour without an agreed task tends to be rejected on scope rather than on quality.
-2. Check [PLAN.md](PLAN.md) section 7. The out of scope list is a decision, not a gap. Cloud sync, accounts, encryption and AI features will be declined.
+2. Check [PLAN.md](PLAN.md) section 7. The out of scope list is a decision, not a gap. AI features will be declined, and so will accounts or encryption for anything beyond the optional sync of ADR-051.
 3. Check [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Several behaviours that look wrong are deliberate.
 
 ## Licence of contributions
