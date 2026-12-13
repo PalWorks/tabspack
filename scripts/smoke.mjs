@@ -24,6 +24,9 @@ const shotsArg = process.argv.find((a) => a.startsWith("--shots="));
 const shots = shotsArg ? path.resolve(shotsArg.split("=")[1]) : path.join(root, ".tmp", "shots");
 const headed = process.argv.includes("--headed");
 
+// Lets the sync request watch below see requests from the service worker too.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS ??= "1";
+
 const require = createRequire(import.meta.url);
 let chromium;
 try {
@@ -157,6 +160,21 @@ const context = await chromium.launchPersistentContext(profile, {
     `--disable-extensions-except=${extension}`,
     `--load-extension=${extension}`,
   ],
+});
+
+/*
+ * T-719: a default install makes no sync request. Every request to the sync
+ * host from any page of this context is recorded and refused, and the count
+ * is checked at the end of the run. Service worker requests are included where
+ * Playwright can see them, which is what the environment flag at the top asks.
+ */
+const syncRequests = [];
+await context.route("https://tabspack-sync.palworks.ai/**", async (route) => {
+  syncRequests.push(route.request().url());
+  await route.abort();
+});
+context.on("request", (request) => {
+  if (request.url().startsWith("https://tabspack-sync.palworks.ai")) syncRequests.push(request.url());
 });
 
 try {
@@ -313,9 +331,17 @@ try {
   check("the import task arrives with the file button focused", landedOn === "choose-file", landedOn);
   await handoff.close();
 
-  /* T-718: the popup's one question opens the Devices pane ---------------- */
+  /* T-719: Other devices, as a fresh install shows them: signed out --------- */
+  await popup.waitForFunction(() => !document.querySelector("#sync-action")?.hidden, { timeout: 10_000 }).catch(() => undefined);
+  check("the popup shows an Other devices section", await popup.isVisible("#sync"));
+  const syncAction = (await popup.textContent("#sync-action")) ?? "";
+  check("signed out, it offers to turn sync on, with a label", syncAction === "Turn on sync", syncAction);
+  const actionHeight = await popup.evaluate(() => document.querySelector("#sync-action")?.getBoundingClientRect().height ?? 0);
+  check("that button is at least a 40px target", actionHeight >= 40, String(actionHeight));
+  check("and no device rows are shown", (await popup.$$("#sync-list li")).length === 0);
+
   const devicesArriving = context.waitForEvent("page", { timeout: 15_000 });
-  await popup.click("#devices");
+  await popup.click("#sync-action");
   const devicesPage = await devicesArriving;
   await devicesPage.waitForLoadState("domcontentloaded");
   await devicesPage
@@ -325,27 +351,35 @@ try {
     .catch(() => undefined);
   const onDevices = await devicesPage.getAttribute("#tab-devices", "aria-selected");
   check(
-    "the popup's devices line opens the manager on the Devices pane",
+    "Turn on sync opens the manager on the Devices pane",
     devicesPage.url().endsWith("/manager.html#devices") && onDevices === "true",
     `${devicesPage.url()} aria-selected=${onDevices}`,
   );
-  check("Send waits for ten characters of what happened", await devicesPage.isDisabled("#devices-send"));
-  await devicesPage.fill("#devices-scenario", "My tabs were on the work laptop and I was at home.");
-  await devicesPage.waitForTimeout(150);
-  check("a real answer enables Send", !(await devicesPage.isDisabled("#devices-send")));
-  const preview = (await devicesPage.textContent("#devices-preview")) ?? "";
+  await devicesPage.waitForSelector("#sync-signin:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
+  check("signed out, the pane is the sign in, step 1 of 3", (await devicesPage.textContent("#sync-step")) === "Step 1 of 3");
   check(
-    "the preview is the message, labelled line by line, with nothing about the tabs",
-    preview.startsWith("What happened: My tabs were on the work laptop") && /\nPrice: Yes at \$29 a year\n/.test(preview),
-    JSON.stringify(preview.slice(0, 160)),
+    "the device list and the account card wait for a sign in",
+    (await devicesPage.isHidden("#sync-devices")) && (await devicesPage.isHidden("#sync-account")),
   );
-  const founding = await devicesPage.getAttribute("#devices-founding", "href");
+  check("Email me a code waits for an address", await devicesPage.isDisabled("#sync-email-send"));
+  await devicesPage.fill("#sync-email", "not-an-address");
+  check("a malformed address keeps it waiting", await devicesPage.isDisabled("#sync-email-send"));
+  await devicesPage.fill("#sync-email", "someone@example.com");
+  check("a real address enables it", !(await devicesPage.isDisabled("#sync-email-send")));
   check(
-    "the one counted link points at the relay's founding route",
-    founding === "https://tabspack-support.palworks.ai/v1/go/founding?src=ext",
-    String(founding),
+    "the T-718 question is gone",
+    (await devicesPage.$("#devices-scenario")) === null && (await devicesPage.$("#devices-founding")) === null,
   );
-  check("the founding link waits until a message has gone", await devicesPage.isHidden("#devices-thanks"));
+  await devicesPage.screenshot({ path: path.join(shots, "devices-signed-out.png"), fullPage: true });
+  /*
+   * Email me a code is deliberately not pressed: with no host permission Chrome
+   * puts up its own bubble, which no script can answer, and a smoke run must
+   * not ask a real server to send mail. scripts/e2e-sync.mjs covers sign in.
+   */
+  const syncHost = await devicesPage.evaluate(() =>
+    chrome.permissions.contains({ origins: ["https://tabspack-sync.palworks.ai/*"] }).catch(() => false),
+  );
+  check("a fresh install holds no permission for the sync host", syncHost === false, String(syncHost));
   await devicesPage.close();
 
   const settingsArriving = context.waitForEvent("page", { timeout: 15_000 });
@@ -1212,6 +1246,8 @@ try {
   });
   check("a setting changed here reaches a manager page that is already open", true);
   await options.click("#theme button[data-value='system']");
+
+  check("a fresh install made no request to the sync host", syncRequests.length === 0, syncRequests.join(", "));
 
   console.log(`smoke: screenshots in ${path.relative(root, shots)}`);
 } finally {
