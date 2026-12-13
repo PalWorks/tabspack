@@ -12,6 +12,7 @@ import type { Scope } from "../../types/session.js";
 import { must } from "../shared/dom.js";
 import { applyI18n, t } from "../shared/i18n.js";
 import { applyTheme } from "../shared/theme.js";
+import { initThemeSwitch } from "../shared/theme-switch.js";
 import { countsLine, tabs as tabsPhrase } from "../shared/wording.js";
 import { clearReport, renderError, renderExportReport, renderNote } from "../shared/report-view.js";
 import { savePayload, copyPayload } from "../shared/save.js";
@@ -47,6 +48,11 @@ async function start(): Promise<void> {
   applyI18n();
   settings = await loadSettings(adapter);
   applyTheme(settings.theme);
+  // One button that steps System, Light, Dark: the popup has no room for three.
+  const paintTheme = initThemeSwitch({ cycle: must<HTMLButtonElement>("#theme-cycle") }, settings.theme, (theme) => {
+    settings.theme = theme;
+    void saveSettings(adapter, { theme });
+  });
   ui.format.value = settings.format;
   fitFormat();
 
@@ -91,6 +97,7 @@ async function start(): Promise<void> {
       if (JSON.stringify(latest) === JSON.stringify(settings)) return;
       settings = latest;
       applyTheme(settings.theme);
+      paintTheme(settings.theme);
       ui.format.value = settings.format;
       fitFormat();
       selectScope(settings.scope);

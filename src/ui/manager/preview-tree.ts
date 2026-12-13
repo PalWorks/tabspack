@@ -56,7 +56,12 @@ export interface TreeStrings {
   unnamedGroup: string;
 }
 
-const ROW_HEIGHT = 28;
+/**
+ * The row height comes from the stylesheet, `--tree-row-h` on the tree, so a
+ * phone can give each tab two lines, title over address, without a second copy
+ * of the number here. This is only the fallback for a tree with no style.
+ */
+const ROW_HEIGHT = 40;
 const OVERSCAN = 6;
 const MIN_TREE_HEIGHT = 120;
 const MAX_TREE_HEIGHT = 480;
@@ -77,6 +82,7 @@ export class PreviewTree {
   private focusIndex = 0;
   private readonly spacer: HTMLElement;
   private readonly surface: HTMLElement;
+  private rowHeight = ROW_HEIGHT;
 
   constructor(
     private readonly scroller: HTMLElement,
@@ -92,6 +98,16 @@ export class PreviewTree {
     this.scroller.appendChild(this.spacer);
     this.scroller.addEventListener("scroll", () => this.paint());
     this.scroller.addEventListener("keydown", (event) => this.onKeyDown(event as KeyboardEvent));
+    // Crossing the phone breakpoint changes the row height, and every row's
+    // position with it.
+    window.addEventListener("resize", () => {
+      if (this.readRowHeight() !== this.rowHeight) this.refresh();
+    });
+  }
+
+  private readRowHeight(): number {
+    const value = parseFloat(getComputedStyle(this.scroller).getPropertyValue("--tree-row-h"));
+    return Number.isFinite(value) && value > 0 ? value : ROW_HEIGHT;
   }
 
   /**
@@ -207,11 +223,12 @@ export class PreviewTree {
   }
 
   private refresh(): void {
+    this.rowHeight = this.readRowHeight();
     this.visible = this.rows.filter((row) => this.isVisible(row));
-    this.spacer.style.height = `${this.visible.length * ROW_HEIGHT}px`;
+    this.spacer.style.height = `${this.visible.length * this.rowHeight}px`;
     // A small pack should not sit in a tall empty box, and a large one should not
     // push the restore controls off the screen.
-    const wanted = Math.min(MAX_TREE_HEIGHT, Math.max(MIN_TREE_HEIGHT, this.visible.length * ROW_HEIGHT + 8));
+    const wanted = Math.min(MAX_TREE_HEIGHT, Math.max(MIN_TREE_HEIGHT, this.visible.length * this.rowHeight + 8));
     this.scroller.style.height = `${wanted}px`;
     this.paint();
   }
@@ -231,9 +248,9 @@ export class PreviewTree {
   /** Only the rows inside the viewport are in the document. */
   private paint(): void {
     const top = this.scroller.scrollTop;
-    const height = this.scroller.clientHeight || ROW_HEIGHT * 12;
-    const first = Math.max(0, Math.floor(top / ROW_HEIGHT) - OVERSCAN);
-    const last = Math.min(this.visible.length, Math.ceil((top + height) / ROW_HEIGHT) + OVERSCAN);
+    const height = this.scroller.clientHeight || this.rowHeight * 12;
+    const first = Math.max(0, Math.floor(top / this.rowHeight) - OVERSCAN);
+    const last = Math.min(this.visible.length, Math.ceil((top + height) / this.rowHeight) + OVERSCAN);
 
     clear(this.surface);
     for (let index = first; index < last; index += 1) {
@@ -247,7 +264,7 @@ export class PreviewTree {
 
   private renderRow(row: Row, index: number): HTMLElement {
     const node = el("div", { class: `tree-row kind-${row.kind}` });
-    node.style.top = `${index * ROW_HEIGHT}px`;
+    node.style.top = `${index * this.rowHeight}px`;
     node.id = this.domId(row);
     node.setAttribute("role", "treeitem");
     node.setAttribute("aria-level", String(row.level + 1));
@@ -278,8 +295,12 @@ export class PreviewTree {
       node.appendChild(dot);
     }
 
-    node.appendChild(el("span", { class: "tree-label", text: row.label }));
-    if (row.detail) node.appendChild(el("span", { class: "tree-detail", text: row.detail }));
+    // Title and address in one wrapper, which is a row on a wide screen and two
+    // lines on a phone, where side by side left a few characters of each.
+    const text = el("span", { class: "tree-text" });
+    text.appendChild(el("span", { class: "tree-label", text: row.label }));
+    if (row.detail) text.appendChild(el("span", { class: "tree-detail", text: row.detail }));
+    node.appendChild(text);
     if (row.blocked) node.appendChild(el("span", { class: "tree-flag", text: row.blocked }));
 
     node.addEventListener("click", (event) => {
@@ -370,11 +391,11 @@ export class PreviewTree {
   private moveFocus(to: number): void {
     const next = Math.max(0, Math.min(this.visible.length - 1, to));
     this.focusIndex = next;
-    const top = next * ROW_HEIGHT;
+    const top = next * this.rowHeight;
     const height = this.scroller.clientHeight;
     if (top < this.scroller.scrollTop) this.scroller.scrollTop = top;
-    else if (top + ROW_HEIGHT > this.scroller.scrollTop + height) {
-      this.scroller.scrollTop = top + ROW_HEIGHT - height;
+    else if (top + this.rowHeight > this.scroller.scrollTop + height) {
+      this.scroller.scrollTop = top + this.rowHeight - height;
     }
     this.paint();
   }

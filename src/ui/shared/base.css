@@ -106,6 +106,21 @@ body {
   color: var(--text);
 }
 
+/*
+ * A destructive action, outlined in the danger colour so it reads as one before
+ * it is pressed. Filled red is kept for nothing: every destructive action here
+ * can be undone or asks twice, so it does not need to shout.
+ */
+.btn-danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not([disabled]) {
+  background: var(--surface);
+}
+
 .btn[disabled] {
   opacity: 0.45;
   cursor: not-allowed;
@@ -116,8 +131,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -155,7 +170,7 @@ body {
 .segmented {
   display: flex;
   gap: var(--space-1);
-  padding: 3px;
+  padding: 2px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
@@ -164,14 +179,15 @@ body {
 .segmented button {
   flex: 1 1 0;
   appearance: none;
-  height: 26px;
-  padding: 0 var(--space-2);
+  /* 34px inside 2px of padding and a 1px border: a 40px control. */
+  height: 34px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: var(--text-caption);
+  font-size: var(--text-dense);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -183,6 +199,61 @@ body {
   background: var(--surface-raised);
   color: var(--accent);
   box-shadow: var(--shadow-1);
+}
+
+/*
+ * A switch, for a setting that is on or off and takes effect at once. A real
+ * button with role="switch" and aria-checked, 44 by 26, inside a 40px hit area.
+ */
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 7px 0;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+/* The 40px target around the 26px track. */
+.switch::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.switch[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch[aria-checked="true"] .switch-thumb {
+  left: 21px;
+  background: var(--accent-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switch,
+  .switch-thumb {
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease),
+      left var(--dur-fast) var(--ease);
+  }
 }
 
 /* Fields ---------------------------------------------------------------- */
@@ -208,6 +279,8 @@ select {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  /* The whole label is the target, so it carries the 40px. */
+  min-height: 40px;
   font-size: var(--text-dense);
   cursor: pointer;
 }

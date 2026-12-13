@@ -416,6 +416,29 @@ export const realAdapter: BrowserAdapter = {
     await realAdapter.openExtensionPage("manager.html#settings");
   },
 
+  /**
+   * Probed, not sniffed. Gecko has a call for its shortcut editor; Chromium
+   * has none, but lets an extension open its own shortcuts page as a tab, and
+   * Edge maps the address onto its own. A browser that refuses both answers
+   * false, and the Settings pane shows a one line hint instead.
+   */
+  async openShortcutSettings(): Promise<boolean> {
+    if (typeof browser.commands?.openShortcutSettings === "function") {
+      try {
+        await browser.commands.openShortcutSettings();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    try {
+      await browser.tabs.create({ url: "chrome://extensions/shortcuts" });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   async openExtensionPage(path: string): Promise<void> {
     const url = browser.runtime.getURL(path);
     await browser.tabs.create({ url });

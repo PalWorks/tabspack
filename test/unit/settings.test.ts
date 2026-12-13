@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_SETTINGS, loadSettings, mergeSettings, saveSettings } from "../../src/core/settings.js";
+import {
+  DEFAULT_SETTINGS,
+  RESTORE_SPEEDS,
+  loadSettings,
+  mergeSettings,
+  restoreSpeedOf,
+  saveSettings,
+} from "../../src/core/settings.js";
 import { createFakeAdapter } from "../tools/fake-adapter.js";
 
 test("defaults are returned when nothing is stored", () => {
@@ -40,4 +47,19 @@ test("settings round trip through storage", async () => {
   const reloaded = await loadSettings(adapter);
   assert.equal(reloaded.scope, "current_window");
   assert.equal(reloaded.dedupe, DEFAULT_SETTINGS.dedupe);
+});
+
+test("the restore speed presets are inside the allowed ranges, so none falls back on save", () => {
+  for (const [name, pair] of Object.entries(RESTORE_SPEEDS)) {
+    const merged = mergeSettings(pair);
+    assert.equal(merged.restoreBatchSize, pair.restoreBatchSize, name);
+    assert.equal(merged.restoreDelayMs, pair.restoreDelayMs, name);
+  }
+});
+
+test("a fresh install reads as Balanced, and an unmatched pair as custom", () => {
+  assert.equal(restoreSpeedOf(DEFAULT_SETTINGS), "balanced");
+  assert.equal(restoreSpeedOf({ restoreBatchSize: 4, restoreDelayMs: 150 }), "gentle");
+  assert.equal(restoreSpeedOf({ restoreBatchSize: 16, restoreDelayMs: 0 }), "fast");
+  assert.equal(restoreSpeedOf({ restoreBatchSize: 7, restoreDelayMs: 40 }), "custom");
 });

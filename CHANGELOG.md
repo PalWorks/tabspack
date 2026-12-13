@@ -6,6 +6,10 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ## [Unreleased]
 
+### Changed
+
+- **The extension pages, redesigned** (2026-12-13T19:08:15+00:00). The theme switch (System, Light, Dark, with icons) is always in the manager's header and in the popup beside the gear; on a narrow screen it is one button that steps through the three. The Appearance card is gone from Settings. Settings is now one card of rows: Recover suspended tabs as a switch; Restore speed as Gentle, Balanced or Fast, with Custom for the two numbers you could set before; the keyboard shortcuts with a Change in browser button (moved here from About); a read only Sync line with Manage devices; and Reset settings with Undo for 10 seconds. The side navigation is grouped under Your tabs, Sync and TabsPack. On a phone the navigation is a row of chips, the export scope is a two by two grid, the export options start folded, tree rows show title and address on two lines, and Export, Copy and Restore sit in a bar at the bottom of the screen. Snapshot rows put the name on top, tags full width with a label, and Compare with previous and Delete behind More. Every button, field and tab is at least 40 px. T-721, ADR-054.
+
 ### Added
 
 - **Optional encrypted sync, first release** (2026-12-13T14:51:35+00:00). See the open tabs of your other browsers and devices, and open them here through the import preview. Sign in with an email address and a 6 digit code; a passphrase of at least 12 characters encrypts your tabs and device names in the extension before anything leaves, so the server cannot read them. Each install uploads only its own encrypted copy of its open tabs, at most every 5 minutes and only when they changed; private windows are never synced; sync is independent of the recovery copy. Sign out, remove a device and reset sync. Limits: 10 devices, 5 MB a device, 50 MB an account, and a device unseen for 180 days is removed. Stored on Cloudflare at `tabspack-sync.palworks.ai`; codes are emailed through Resend from a sender of their own. Free during launch. T-719, ADR-051, contract in `docs/SYNC.md`.

@@ -35,6 +35,7 @@ import type { Scope } from "../../types/session.js";
 import { must } from "../shared/dom.js";
 import { applyI18n, t } from "../shared/i18n.js";
 import { applyTheme } from "../shared/theme.js";
+import { initThemeSwitch } from "../shared/theme-switch.js";
 import { ageLine, countsLine, groups as groupsPhrase, tabs as tabsPhrase } from "../shared/wording.js";
 import { initTabs } from "../shared/tabs.js";
 import { initImportPanel } from "./import-panel.js";
@@ -115,6 +116,15 @@ let devicesPanel: DevicesPanel | null = null;
 const notify = initNotifier(adapter);
 /** Repaints the scope control when a setting changes somewhere else. */
 let scope: (value: string) => void = () => undefined;
+/** Repaints the header's theme switch when the theme changes somewhere else. */
+let themeSwitch: (theme: Settings["theme"]) => void = () => undefined;
+
+/**
+ * The phone layout of DESIGN section 4, which the export pane opens folded in:
+ * on a 360px screen the options would push the tabs and the Export button a
+ * long scroll down, and most people export with the options they already have.
+ */
+const PHONE = "(max-width: 600px)";
 
 void start().catch((error: unknown) => renderError(ui.report, t("startupFailed", describe(error))));
 
@@ -122,6 +132,14 @@ async function start(): Promise<void> {
   applyI18n();
   settings = await loadSettings(adapter);
   applyTheme(settings.theme);
+  themeSwitch = initThemeSwitch(
+    { group: must<HTMLDivElement>("#theme-switch"), cycle: must<HTMLButtonElement>("#theme-cycle") },
+    settings.theme,
+    (theme) => {
+      settings.theme = theme;
+      void saveSettings(adapter, { theme });
+    },
+  );
   paintSettings();
   await gateIncognito();
 
@@ -137,7 +155,10 @@ async function start(): Promise<void> {
       about: must<HTMLDivElement>("#panel-about"),
     },
     paneFromHash(),
-    rememberPane,
+    (id) => {
+      rememberPane(id);
+      revealTab(id);
+    },
   );
   /*
    * Created before the import panel, which reports its own finished restores
@@ -149,7 +170,12 @@ async function start(): Promise<void> {
   );
   const importPanel = initImportPanel(adapter, settings, rating);
   importPanelRef = importPanel;
-  settingsPanel = initSettingsPanel(adapter, settings);
+  settingsPanel = initSettingsPanel(adapter, settings, {
+    openDevices: () => {
+      tabs.select("devices");
+      must<HTMLButtonElement>("#tab-devices").focus();
+    },
+  });
   initSupportPanel(adapter, settings);
 
   /*
@@ -287,7 +313,18 @@ async function start(): Promise<void> {
     if (document.visibilityState === "visible") void refresh();
   });
 
+  if (matchMedia(PHONE).matches) foldSettings(true);
+
   await refresh();
+}
+
+/**
+ * On a phone the rail is a row of chips that scrolls sideways, so the current
+ * one is brought into view rather than left off the edge of the screen.
+ */
+function revealTab(id: string): void {
+  if (!matchMedia(PHONE).matches) return;
+  document.querySelector(`#tab-${id}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 let treeStrings: TreeStrings | null = null;
@@ -455,6 +492,7 @@ function watchSettings(): void {
         latest.includeIncognito !== settings.includeIncognito;
       settings = latest;
       applyTheme(settings.theme);
+      themeSwitch(settings.theme);
       paintSettings();
       settingsPanel?.paint(settings);
       // The restore controls write settings too, so they have to follow one

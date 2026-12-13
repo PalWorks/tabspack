@@ -103,18 +103,20 @@ before recording it as a failure: a clash is a conflict, not a defect.
 The contrast is computed, the layout is measured at five widths and the strings
 all come from `_locales`. None of that says whether it is any good.
 
-Go through all five panes in both themes, in a window that is not maximised:
+Go through all seven panes in both themes, in a window that is not maximised.
+Switch the theme from the header and from the popup's theme button: every open
+page should follow, and its switch should show the new choice:
 
 - **Export.** Does the primary button say what it will do? Is the report a
   success when it succeeded? Untick a tab in **What will be exported** and
   export: the file must leave it out, and the report must say so. After the
-  export the settings should fold to one line, and **Change settings** should
+  export the settings should fold to one line, and **Options** should
   open them again. Unticked checkboxes must read as empty boxes in both themes,
   never as filled squares.
 - **Import.** Drop a file in. Is the preview readable at a glance with fifty
   rows in it?
 - **Snapshots.** With none saved, does the empty state tell you what to do?
-  Save a few, then try **Compare with previous**, **Tidy unchanged**, **Find
+  Save a few, then try **Compare with previous** (behind **More** on a row), **Tidy unchanged**, **Find
   repeated addresses** and **Combine selected**. Is each result clear about what
   it found, and does anything delete without asking first?
 - **Automatic protection**, on the Snapshots pane. The recovery copy should
@@ -126,11 +128,15 @@ Go through all five panes in both themes, in a window that is not maximised:
   Preview, Keep as snapshot, Export and Delete. Press **Show recently closed** and answer the browser's prompt: the
   list should appear, and **Reopen** should bring a window back with its
   history.
-- **Settings** and **About.** Is anything stated twice?
+- **Settings** and **About.** Is anything stated twice? Do the restore speed
+  presets read as plain choices, and does **Undo** after **Reset** put things
+  back?
 - **The popup**, which is the surface most people see most often.
 
 Then the one thing worth doing deliberately: **make the window narrow**, about
-a third of the screen, and look again. The automated check proves nothing
+a third of the screen, and look again, then as narrow as the browser allows:
+the rail should be a row of chips, the scope a two by two grid, and Export or
+Restore in a bar at the bottom. The automated check proves nothing
 overflows. It has no view on whether the result is usable.
 
 Note anything that looks wrong as a new row in the roadmap rather than fixing it

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Version | 1.7 |
-| Date | 2026-12-13 (updated 2026-12-13T17:22:38+00:00: T-719 merged and the sync server deployed; licence AGPL 3.0, ADR-052) |
+| Date | 2026-12-13 (updated 2026-12-13T19:08:15+00:00: T-721 extension pages redesign, ADR-054) |
 | Scope and requirement ids | [../PLAN.md](../PLAN.md) |
 | Decisions behind these choices | [DECISIONS.md](DECISIONS.md) |
 | Procedures for doing the work | [PLAYBOOK.md](PLAYBOOK.md) |
@@ -112,8 +112,9 @@ them and stays readable without scrolling.
 | 8 | B-606 | 2026-12-13 | Sync billing: a trial, then paid | v1.4 | Sync | Large | Medium | todo | Sync costs real money to run (storage, mail, a server) and is free during launch only | A trial, then a paid plan tied to the sync account's email. Stripe, with Creem as the fallback if Stripe cannot serve the account. Its own pull request, with its own ADR and a privacy policy update. Acceptance criteria to be written before it starts, sequencing rule 5 |
 | 9 | B-501 | 2026-09-24 | Validating CLI | v5 | Ecosystem | Medium | Low | todo | A specification nobody can validate against without installing a browser extension will not be adopted | Small node CLI to validate, convert and diff packs, published from the same types |
 | 10 | T-719 | 2026-12-13 | Cross-browser sync, first release | M11 | Sync | Extra large | High | doing | The tabs open on another computer or browser are out of reach without exporting a file there and importing it here, every time. B-604 declined sync and T-718 asked about it; the owner reversed the gate | Optional, end to end encrypted sync to `tabspack-sync.palworks.ai`: sign in by emailed code, a passphrase of at least 12 characters, each install uploads only its own encrypted copy of its open tabs at most every 5 minutes, other devices listed when the popup or manager opens and opened through the import preview. Free during launch. Contract [SYNC.md](SYNC.md), acceptance criteria in Table R16. ADR-051. Merged in PR #3 and the server deployed on 2026-12-13; still open: MANUAL-CHECKS rows 7 and 8, then the 1.3.0 store submissions |
-| 11 | B-602 | 2026-09-24 | Safari support | Parked | Release | Extra large | Medium | parked | Safari users cannot migrate at all | Needs Xcode packaging and a paid Apple developer account. Revisit after v1 traction |
-| 12 | B-603 | 2026-09-24 | Encrypted and signed packs | Parked | Format | Large | Low | parked | A pack shared over an untrusted channel could be tampered with | Contradicts the human readable principle and adds key management. Only if a concrete user need appears |
+| 11 | T-721 | 2026-12-13 | Extension pages redesign | M11 | Interface | Large | High | doing | The theme was two clicks deep, restore speed asked for milliseconds, the snapshot rows crammed five controls on one line, and at 360 px the scope labels truncated to "All wi...", tree rows to a few characters and the Export button sat a long scroll down | The owner approved preview: the theme switch in the header, Settings as rows with restore speed presets and Undo on reset, grouped navigation, a phone layout with chips, a 2 by 2 scope grid, folded options, two line tree rows and sticky action bars, snapshot actions behind More, 40 px targets everywhere. ADR-054. Branch `feat/ui-redesign` (2026-12-13T19:08:15+00:00); still open: a person's look at it, MANUAL-CHECKS row 4 |
+| 12 | B-602 | 2026-09-24 | Safari support | Parked | Release | Extra large | Medium | parked | Safari users cannot migrate at all | Needs Xcode packaging and a paid Apple developer account. Revisit after v1 traction |
+| 13 | B-603 | 2026-09-24 | Encrypted and signed packs | Parked | Format | Large | Low | parked | A pack shared over an untrusted channel could be tampered with | Contradicts the human readable principle and adds key management. Only if a concrete user need appears |
 
 ### Table R1b: Closed
 

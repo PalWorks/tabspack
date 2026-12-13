@@ -1025,3 +1025,31 @@ Date 2026-12-13. Status accepted. Supersedes ADR-008.
 5. Versions released before 13 December 2026, including the `tabspack` npm package versions already published, stay under MIT. A licence already granted cannot be withdrawn.
 
 **Consequence.** The terms of use go to version 1.2 with a rewritten licence section. The site, the store listings and `llms.txt` say AGPL 3.0. Third party implementers who want to reuse our parser in closed code must write their own or buy a licence; the specification's promise that anyone can implement the format still holds. All 90 commits so far have a single author, so no other contributor's consent was needed.
+
+## ADR-054: Theme switch in the header, settings as rows, restore speed presets
+
+Date 2026-12-13. Status accepted. Amends ADR-028, whose rule of one control per setting it keeps. T-721.
+
+**Context.** The owner reviewed the extension pages at desktop and phone widths and approved a redesign. Three parts of it change where a setting lives or what control it has, which is what ADR-028 governs:
+
+1. The theme was a card on the Settings pane, two clicks from any page, and the only setting a person changes by looking at the screen rather than by thinking about a task.
+2. Restore speed was two always visible number fields, "Open in batches of [8] tabs, pausing [40] ms". Nobody chooses a pause in milliseconds; they choose "gentle on this old laptop" or "as fast as it goes".
+3. The keyboard shortcuts were listed on About, the one pane that holds no controls, while the button to change them could only sensibly live beside them.
+
+**Options.**
+
+| Option | Trade-off |
+|---|---|
+| Leave the theme on Settings, and add a header shortcut to it | Two controls for one setting, which is exactly what ADR-028 removed |
+| Move the theme to the header, and remove the Appearance card | **Chosen.** One control, on every page and in the popup, repainted from `storage.onChanged`. On a phone the three labelled choices become one button that steps through them, because three pills and a wordmark do not fit in 360 px |
+| Replace the restore numbers with presets only | Simplest, but strands anyone who tuned their numbers, and their stored pair would silently read as the nearest preset |
+| Presets over the same two numbers, with Custom | **Chosen.** Gentle (4, 150 ms), Balanced (the defaults, 8 and 40 ms) and Fast (16, 0 ms), all inside the bounds in `src/core/settings.ts`, so nothing falls back on save. A pair that matches no preset shows as a fourth state, Custom, and a disclosure keeps the two fields. No storage change: the presets write the same two keys |
+
+**Decision.**
+
+1. The theme switch lives in the manager's header (a radio group, or one cycling button below 600 px) and in the popup's header (one cycling button beside the gear). The Settings pane's Appearance card is removed. `src/ui/shared/theme-switch.ts` is the one implementation of both shapes.
+2. Restore speed is a segmented control of presets defined once, `RESTORE_SPEEDS` in `src/core/settings.ts`, with `restoreSpeedOf` deciding which one a stored pair is. Balanced is the default pair, so a fresh install and every untouched install read as Balanced.
+3. The shortcut list moves from About to Settings, as a row with a **Change in browser** button. The adapter's `openShortcutSettings` probes `commands.openShortcutSettings` first and otherwise opens the browser's own shortcuts page as a tab; where both fail it answers false and the row shows where the page is. No browser name is checked.
+4. Settings is one card of rows, label and description on the left and the control on the right, with reset in a card of its own that offers Undo for 10 seconds instead of asking first. DESIGN section 7.
+
+**Consequence.** ADR-028's count of widgets stays at one per setting, and its list of what Settings holds becomes: suspended tab recovery, restore speed, the keyboard shortcuts, a read only sync line, and reset. AMO's linter reports `commands.openShortcutSettings` as unsupported at the manifest's minimum Firefox, 115; it is a warning, the call is guarded by a probe, and a Firefox without it gets the one line hint.
