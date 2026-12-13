@@ -11,9 +11,8 @@
 
 .page-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
   flex-wrap: wrap;
 }
 
@@ -22,8 +21,50 @@
 }
 
 .page-trust {
+  flex: 1 1 200px;
+  text-align: right;
   font-size: var(--text-caption);
   color: var(--text-muted);
+}
+
+/*
+ * The theme, always in reach, ADR-054. Three labelled choices where there is
+ * room; one button that steps through them where there is not. Both are in the
+ * markup and the width decides, so a resize never needs a script.
+ */
+.theme-switch {
+  flex: none;
+}
+
+.theme-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme-switch svg {
+  flex: none;
+}
+
+.theme-cycle {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .page-trust {
+    order: 3;
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .theme-switch {
+    display: none;
+  }
+
+  .theme-cycle {
+    display: inline-flex;
+    margin-left: auto;
+  }
 }
 
 .card {
@@ -34,6 +75,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* The card's gap is the spacing; a paragraph's own margins would double it. */
+.card > p {
+  margin: 0;
 }
 
 .legend {
@@ -49,10 +95,14 @@
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: var(--space-3);
-  align-items: center;
+  align-items: start;
 }
 
+/* Level with the first line of what it labels, which is a 40px control. */
 .control-label {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
   font-size: var(--text-caption);
   color: var(--text-muted);
 }
@@ -85,7 +135,7 @@
 .actions .action {
   width: auto;
   min-width: 180px;
-  height: 36px;
+  height: var(--control-h-primary);
 }
 
 .actions .summary {
@@ -108,6 +158,86 @@
   }
 }
 
+/*
+ * A phone, 360px and down to 320. The four scopes become a two by two grid of
+ * full labels, because four pills in one row left "All wi..." of each. The
+ * Export and Restore buttons ride in a bar stuck to the bottom of the screen,
+ * so the action is in the thumb's reach however long the list above it is.
+ */
+@media (max-width: 600px) {
+  .segmented.scope {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+    max-width: none;
+    padding: var(--space-1);
+    border-radius: var(--radius-card);
+  }
+
+  .segmented.scope button {
+    height: 40px;
+    border-radius: var(--radius-control);
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 calc(var(--space-4) * -1);
+    padding: var(--space-2) var(--space-4);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-2);
+  }
+
+  .action-bar .action {
+    min-width: 0;
+    height: var(--control-h-bar);
+  }
+
+  .export-bar {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: var(--space-2);
+  }
+
+  .export-bar #copy {
+    height: var(--control-h-bar);
+  }
+
+  .export-bar .summary {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .restore-bar .action {
+    flex: 1 1 100%;
+  }
+
+  /* One primary action per row, full width; secondary ones share a row. */
+  .actions .action {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .actions > .btn-secondary,
+  .preview-actions > .btn {
+    flex: 1 1 0;
+  }
+
+  .support-reply {
+    display: block;
+    width: 100%;
+    max-width: none;
+  }
+
+  #support-reply-hint {
+    display: block;
+    margin-top: var(--space-1);
+  }
+}
+
 /* The rail ---------------------------------------------------------------- */
 .shell {
   display: grid;
@@ -124,16 +254,34 @@
   top: var(--space-5);
 }
 
+/*
+ * Three small labelled groups, T-721: what you do with your tabs, sync, and
+ * TabsPack itself. A label is not a tab and is hidden from assistive
+ * technology; it only gives the eye somewhere to start.
+ */
+.rail-label {
+  padding: var(--space-4) var(--space-3) var(--space-1);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.rail-label:first-child {
+  padding-top: 0;
+}
+
 .tab {
   appearance: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -145,37 +293,17 @@
 
 .tab svg {
   flex: none;
-  opacity: 0.85;
 }
 
 .tab:hover {
-  background: var(--surface-raised);
+  background: var(--surface);
   color: var(--text);
 }
 
 .tab[aria-selected="true"] {
-  border-left-color: var(--accent);
-  background: var(--surface-raised);
+  background: var(--accent-soft);
   color: var(--accent);
-}
-
-/*
- * Settings and About are not tasks, so they sit apart from the three that are.
- * A hairline rather than a heading, because a two item group does not need a
- * name, and a name inside a tab list is not a tab.
- */
-.rail .tab[data-group="second"] {
-  margin-top: var(--space-4);
-  position: relative;
-}
-
-.rail .tab[data-group="second"]::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  right: 0;
-  top: calc(var(--space-2) * -1 - 1px);
-  border-top: 1px solid var(--border);
+  font-weight: 600;
 }
 
 .panes {
@@ -193,21 +321,10 @@
 }
 
 /*
- * Settings labels are sentences rather than single words, so they get the room
- * the old settings page gave them instead of wrapping inside a 96px column.
- */
-#panel-settings .control-grid {
-  grid-template-columns: 160px minmax(0, 1fr);
-  align-items: start;
-}
-
-#panel-settings .control-label {
-  padding-top: 6px;
-}
-
-/*
  * Narrow, and at 200 percent zoom, which DESIGN section 6 commits to: the rail
- * becomes the strip this page used to have. Same markup, same keys, no script.
+ * becomes a row of chips that scrolls sideways. Same markup, same keys. The
+ * shadows at either end appear only while there is more to scroll to, so no
+ * destination is ever off screen without a sign that it is there.
  */
 @media (max-width: 900px) {
   .shell {
@@ -218,36 +335,34 @@
   .rail {
     position: static;
     flex-direction: row;
-    gap: var(--space-1);
+    gap: var(--space-2);
+    padding: 2px 2px var(--space-2);
     overflow-x: auto;
-    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+    background:
+      linear-gradient(to right, var(--bg) 30%, transparent) left / 32px 100% no-repeat local,
+      linear-gradient(to left, var(--bg) 30%, transparent) right / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--text) 22%, transparent), transparent) left / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 22%, transparent), transparent) right / 12px 100% no-repeat scroll;
+  }
+
+  .rail-label {
+    display: none;
   }
 
   .tab {
+    flex: none;
     width: auto;
-    border-left: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface-raised);
+    white-space: nowrap;
   }
 
   .tab[aria-selected="true"] {
-    border-left-color: transparent;
-    border-bottom-color: var(--accent);
-    background: transparent;
-  }
-
-  .rail .tab[data-group="second"] {
-    margin-top: 0;
-    margin-left: var(--space-3);
-  }
-
-  .rail .tab[data-group="second"]::before {
-    top: var(--space-2);
-    bottom: var(--space-2);
-    left: calc(var(--space-3) * -1);
-    right: auto;
-    border-top: 0;
-    border-left: 1px solid var(--border);
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 
@@ -289,8 +404,8 @@
 }
 
 .number {
-  width: 64px;
-  height: 24px;
+  width: 72px;
+  height: var(--control-h);
   padding: 0 var(--space-1);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
@@ -307,6 +422,7 @@
 
 /* Preview tree ---------------------------------------------------------- */
 .tree {
+  --tree-row-h: 40px;
   position: relative;
   height: 420px;
   overflow: auto;
@@ -332,7 +448,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 28px;
+  height: var(--tree-row-h);
   padding: 0 var(--space-2);
   font-size: var(--text-dense);
   white-space: nowrap;
@@ -367,7 +483,10 @@
 }
 
 .twisty {
-  width: 12px;
+  flex: none;
+  width: 20px;
+  line-height: var(--tree-row-h);
+  text-align: center;
   color: var(--text-muted);
   font-size: var(--text-micro);
   cursor: pointer;
@@ -397,10 +516,48 @@
 .group-dot[data-colour="cyan"] { background: #007b83; }
 .group-dot[data-colour="orange"] { background: #fa903e; }
 
+/* Side by side on a wide screen: the wrapper steps out of the layout. */
+.tree-text {
+  display: contents;
+}
+
 .tree-label {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 52%;
+}
+
+/*
+ * On a phone a tab is two lines, title over address, instead of a few
+ * characters of each side by side. The row height is read by the tree from
+ * this property, so the two stay in step.
+ */
+@media (max-width: 600px) {
+  .tree {
+    --tree-row-h: 52px;
+  }
+
+  .tree-text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .tree-label,
+  .tree-detail {
+    max-width: 100%;
+  }
+
+  .tree-row.kind-tab {
+    padding-left: var(--space-3);
+  }
+
+  .tree-row.kind-group {
+    padding-left: var(--space-2);
+  }
 }
 
 .tree-detail {
@@ -445,7 +602,7 @@
 /* Search and the exclude list ------------------------------------------- */
 .search {
   height: var(--control-h);
-  min-width: 220px;
+  min-width: min(220px, 100%);
   flex: 1 1 220px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-strong);
@@ -520,30 +677,53 @@
 }
 
 .snapshot {
-  display: grid;
-  grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) auto;
-  grid-template-areas:
-    "pick name tags actions"
-    "pick meta tags actions";
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
+/* The tick box, the name and its counts. */
+.snapshot-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.snapshot-pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 0 calc(var(--space-2) * -1);
+  cursor: pointer;
+}
+
+.snapshot-head {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .snapshot-name {
-  grid-area: name;
-  height: 26px;
+  width: 100%;
+  height: 40px;
   padding: 0 var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: var(--text-dense);
+  font-size: var(--text-body);
   font-weight: 600;
+  text-overflow: ellipsis;
 }
 
 .snapshot-name:hover,
@@ -553,35 +733,62 @@
 }
 
 .snapshot-meta {
-  grid-area: meta;
   margin: 0 0 0 var(--space-2);
   font-size: var(--text-caption);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.snapshot-tags {
-  grid-area: tags;
-  height: 26px;
-  padding: 0 var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
+/* Tags across the full width, with a label that is a word rather than a hint. */
+.snapshot-tags-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.snapshot-tags-label {
+  flex: none;
   font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.snapshot-tags {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-dense);
 }
 
 .snapshot-actions {
-  grid-area: actions;
   display: flex;
+  align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .snapshot-actions .btn {
-  height: 28px;
-  font-size: var(--text-caption);
+  font-size: var(--text-dense);
+}
+
+.snapshot-more svg {
+  flex: none;
+}
+
+.snapshot-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.snapshot-more-items {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .btn.danger[data-armed="true"] {
@@ -589,19 +796,18 @@
   color: var(--danger);
 }
 
-@media (max-width: 720px) {
-  .snapshot {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "pick name"
-      "pick meta"
-      "pick tags"
-      "pick actions";
+@media (max-width: 600px) {
+  .snapshot-actions > .btn {
+    flex: 1 1 0;
   }
-}
 
-.snapshot-select {
-  grid-area: pick;
+  .snapshot-more-items {
+    flex-basis: 100%;
+  }
+
+  .snapshot-more-items > .btn {
+    flex: 1 1 0;
+  }
 }
 
 .auto-chip {
@@ -644,10 +850,31 @@
 
 /* A row of the browser's recently closed list, or of recent sessions: no tick box, no tags. */
 .snapshot.recent {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "name actions"
     "meta actions";
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.snapshot.recent .snapshot-meta {
+  grid-area: meta;
+}
+
+.snapshot.recent .snapshot-actions {
+  grid-area: actions;
+}
+
+@media (max-width: 600px) {
+  .snapshot.recent {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "meta"
+      "actions";
+  }
 }
 
 .snapshot-title {
@@ -687,8 +914,7 @@
 }
 
 .analysis-close {
-  height: 28px;
-  font-size: var(--text-caption);
+  font-size: var(--text-dense);
 }
 
 .analysis-section {
@@ -718,15 +944,26 @@
   color: var(--warn);
 }
 
-/* Shortcuts, on About ----------------------------------------------------- */
+/* Shortcuts, a row of Settings ------------------------------------------- */
 .shortcut-list {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   font-size: var(--text-dense);
+}
+
+.shortcut-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.shortcut-list kbd {
+  flex: none;
 }
 
 .shortcut-list kbd {
@@ -795,7 +1032,7 @@
 
 .callout-actions .btn-primary {
   width: auto;
-  height: 36px;
+  height: var(--control-h-primary);
   font-size: var(--text-dense);
 }
 
@@ -829,8 +1066,8 @@
 }
 
 .intake-toggle {
-  height: 28px;
-  font-size: var(--text-caption);
+  flex: none;
+  font-size: var(--text-dense);
 }
 
 #intake-body {
@@ -928,6 +1165,9 @@
 }
 
 .maker-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--text-muted);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -966,6 +1206,8 @@
 }
 
 .output-details > summary {
+  min-height: 40px;
+  line-height: 40px;
   cursor: pointer;
   font-size: var(--text-dense);
   font-weight: 600;
@@ -984,10 +1226,164 @@
   color: var(--text-muted);
 }
 
+/* Settings, as rows -------------------------------------------------------- */
+
 /*
- * T-719. The Devices pane. Signed out: a short form, one step at a time.
- * Signed in: the devices on the left, the chosen one's tabs on the right,
- * stacking below 720px. Every target is at least 40px.
+ * The Settings pane is one card of rows, the pattern people know from their
+ * phone's own settings: what it is and one line of why on the left, the
+ * control on the right, a hairline between rows. T-721.
+ */
+.pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pane-title {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.pane-head .hint {
+  margin: 0;
+  font-size: var(--text-dense);
+}
+
+.card.rows {
+  gap: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  /* 18px, the one value off the 4px grid: the row rhythm the design asked for. */
+  padding: 18px 0;
+}
+
+.setting-row + .setting-row {
+  border-top: 1px solid var(--border);
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-label {
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.setting-desc {
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+/* Anything under the row's own line: the shortcut list, a report, Custom. */
+.setting-wide,
+.setting-more {
+  grid-column: 1 / -1;
+}
+
+.setting-row .report:empty {
+  display: none;
+}
+
+.setting-row .report .headline {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.report .undo {
+  margin-left: var(--space-2);
+}
+
+.segmented.speed {
+  justify-self: end;
+}
+
+/* Sized to their words where they sit beside text, never cut to "Gen...". */
+.segmented.speed button,
+.theme-switch button {
+  flex: 0 0 auto;
+}
+
+.setting-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  margin-left: calc(var(--space-2) * -1);
+  border-radius: var(--radius-control);
+  color: var(--accent);
+  font-size: var(--text-dense);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.setting-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.setting-more > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: var(--space-2);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.setting-more[open] > summary::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+.setting-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.setting-more-body .inline-field {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .setting-row {
+    gap: var(--space-3);
+  }
+
+  /* A choice of three, and the buttons, take the full width under the words. */
+  .segmented.speed,
+  .setting-row > .btn {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .segmented.speed button {
+    flex: 1 1 0;
+  }
+}
+
+/*
+ * T-719, T-720. The Devices pane. Signed out: a short form, one step at a
+ * time, then the number to match while this browser waits to be approved.
+ * Signed in: a banner per browser waiting to join, then the devices on the
+ * left and the chosen one's tabs on the right, stacking below 720px. Every
+ * target is at least 40px.
  */
 .sync-form {
   display: flex;
@@ -998,7 +1394,10 @@
 
 .sync-form[hidden],
 .sync-field[hidden],
-.sync-meter[hidden] {
+.sync-join[hidden],
+.sync-requests[hidden],
+.sync-wait[hidden],
+.sync-number[hidden] {
   display: none;
 }
 
@@ -1016,11 +1415,20 @@
   border-radius: var(--radius-control);
 }
 
-.sync-code {
-  max-width: 180px;
-  flex: 0 0 180px;
+/*
+ * The code field. Its size is set outright: inside the column form a flex
+ * basis is a height, which is what once made it a 180px square.
+ */
+.sync-input.sync-code {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 200px;
+  max-width: 100%;
+  height: 52px;
+  font-size: 24px;
+  letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.15em;
+  text-align: center;
 }
 
 .sync-form .sync-submit {
@@ -1051,55 +1459,135 @@
   overflow-wrap: anywhere;
 }
 
-.sync-meter {
+.sync-join {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 440px;
+}
+
+.sync-join .hint {
+  margin: 0;
+}
+
+.sync-number {
+  margin: 0;
+  min-width: 112px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sync-wait {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.sync-meter-bar {
-  flex: 0 0 120px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--border);
-  overflow: hidden;
-}
-
-.sync-meter-bar > span {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: var(--danger);
-}
-
-.sync-meter[data-score="1"] .sync-meter-bar > span {
-  width: 25%;
-  background: var(--danger);
-}
-
-.sync-meter[data-score="2"] .sync-meter-bar > span {
-  width: 50%;
-  background: var(--warn);
-}
-
-.sync-meter[data-score="3"] .sync-meter-bar > span {
-  width: 75%;
-  background: var(--warn);
-}
-
-.sync-meter[data-score="4"] .sync-meter-bar > span {
-  width: 100%;
-  background: var(--success);
-}
-
-.sync-warning {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--warn-edge);
-  border-radius: var(--radius-control);
-  background: var(--warn-soft);
-  font-size: var(--text-caption);
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+.sync-spinner {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sync-spinner {
+    animation: sync-spin 0.9s linear infinite;
+  }
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sync-join .sync-submit {
+  width: 100%;
+  min-height: 40px;
+}
+
+.sync-fresh {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+
+.sync-fresh > .hint,
+.sync-fresh > .sync-field,
+.sync-fresh > .sync-row {
+  margin: var(--space-2) 0 0;
+}
+
+.sync-fresh .sync-row .btn {
+  width: 100%;
+}
+
+.sync-requests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.sync-request {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-1);
+}
+
+.sync-request .sync-number {
+  min-width: 80px;
+  font-size: 32px;
+  padding: var(--space-1) var(--space-3);
+}
+
+.sync-request-words p {
+  margin: 0;
+}
+
+.sync-request-title {
+  font-size: var(--text-body);
+  font-weight: 600;
   color: var(--text);
+}
+
+.sync-request-hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-request-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sync-request-actions .btn {
+  min-height: 40px;
+  min-width: 96px;
 }
 
 .sync-bar {
@@ -1233,9 +1721,122 @@
   font-weight: 600;
 }
 
+/*
+ * T-720. Another device's tabs, like a browser's History page: the icon from
+ * the local cache or a letter, the title and host, and a muted line with when
+ * the tab was opened and last used. The row height is set by the tree; the
+ * exact last-used time shows only where there is room for it.
+ */
+.sync-detail .tree-row.rich {
+  align-items: center;
+  white-space: normal;
+}
+
+.tab-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tab-avatar.has-icon {
+  background: transparent;
+}
+
+.tab-avatar-img {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.sync-detail .tree-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sync-detail .tree-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.sync-detail .tree-line .tree-label {
+  max-width: 70%;
+}
+
+.tree-meta {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-meta-exact {
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .sync-detail .tree-line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .sync-detail .tree-line .tree-label {
+    max-width: 100%;
+  }
+
+  .tree-meta {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .tree-meta-exact {
+    display: none;
+  }
+
+  .sync-detail .tree-row.rich .tree-flag {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .sync-detail .tree-line .tree-detail {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 720px) {
   .sync-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sync-request {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sync-request-actions {
+    grid-column: 1 / -1;
+  }
+
+  .sync-request-actions .btn {
+    flex: 1 1 0;
   }
 
   .sync-bar .summary {

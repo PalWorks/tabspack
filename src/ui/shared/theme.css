@@ -47,9 +47,14 @@
   --text-body: 14px;
   --text-heading: 16px;
   --text-title: 20px;
+  /* A pane's own heading, such as Settings. */
+  --text-display: 22px;
 
-  --control-h: 32px;
+  /* Every target is at least 40px, on a phone and on a desktop: T-721. */
+  --control-h: 40px;
   --control-h-primary: 40px;
+  /* The sticky Export and Restore bars on a phone. */
+  --control-h-bar: 48px;
 
   --dur-fast: 120ms;
   --dur-slow: 200ms;

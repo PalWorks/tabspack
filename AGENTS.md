@@ -40,7 +40,7 @@ These fail review without discussion.
 
 Do exactly the task. Do not refactor adjacent code, rename things, reformat files, upgrade tooling or add abstractions "while you are in there". If you find a real problem outside your task, add it to Table R1 in [docs/ROADMAP.md](docs/ROADMAP.md) or to Table L3 in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) and carry on.
 
-Do not add features that are not in [PLAN.md](PLAN.md) section 7. The out of scope list is a decision, not an oversight. This includes anything AI shaped. Optional encrypted sync, with its email sign-in and passphrase encryption, is in scope under ADR-051 and its contract is [docs/SYNC.md](docs/SYNC.md); accounts and encryption for anything else stay out.
+Do not add features that are not in [PLAN.md](PLAN.md) section 7. The out of scope list is a decision, not an oversight. This includes anything AI shaped. Optional encrypted sync, with its email sign-in and end to end encryption approved on a device that already syncs (ADR-053), is in scope under ADR-051 and its contract is [docs/SYNC.md](docs/SYNC.md); accounts and encryption for anything else stay out.
 
 ## 5. Verification, and what you may claim
 

@@ -99,9 +99,10 @@ authenticate as the user anywhere.
   requested when the user signs in to optional sync. Each is gated by the
   browser's own permission prompt, and declining is fully supported.
 - Sync, optional and off until sign-in: sign in by an emailed 6 digit code;
-  tabs and device names are encrypted in the extension with a passphrase of at
-  least 12 characters (PBKDF2-SHA256, 600,000 iterations, AES-GCM), so the
-  server stores only what it cannot read. Private windows are never synced.
+  tabs and device names are encrypted in the extension with a random AES-GCM
+  key made by the first browser, with no passphrase; each further browser is
+  approved on one that already syncs, after both show the same 2 digit number,
+  so the server stores only what it cannot read. Private windows are never synced.
   Stored on Cloudflare; free during launch.
 - No content scripts are injected into any page, in any browser, ever.
 - No analytics, telemetry, crash reporting, install ping, advertising or

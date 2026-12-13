@@ -377,6 +377,18 @@ export const realAdapter: BrowserAdapter = {
   },
 
   /**
+   * Chromium serves its local favicon cache at `/_favicon/` inside the
+   * extension when the manifest holds the `favicon` permission. Probed by the
+   * permission, never by the browser's name: the Firefox manifest does not
+   * declare it, so Firefox gets null and the page draws a letter instead.
+   */
+  faviconUrl(pageUrl: string): string | null {
+    const permissions = (browser.runtime.getManifest() as { permissions?: string[] }).permissions ?? [];
+    if (!permissions.includes("favicon")) return null;
+    return browser.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=16`);
+  },
+
+  /**
    * An empty string means the key is missing from `_locales/en/messages.json`,
    * and the key itself is returned so a missing string is visible on screen
    * rather than being an invisible gap.
@@ -414,6 +426,29 @@ export const realAdapter: BrowserAdapter = {
    */
   async openOptions(): Promise<void> {
     await realAdapter.openExtensionPage("manager.html#settings");
+  },
+
+  /**
+   * Probed, not sniffed. Gecko has a call for its shortcut editor; Chromium
+   * has none, but lets an extension open its own shortcuts page as a tab, and
+   * Edge maps the address onto its own. A browser that refuses both answers
+   * false, and the Settings pane shows a one line hint instead.
+   */
+  async openShortcutSettings(): Promise<boolean> {
+    if (typeof browser.commands?.openShortcutSettings === "function") {
+      try {
+        await browser.commands.openShortcutSettings();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    try {
+      await browser.tabs.create({ url: "chrome://extensions/shortcuts" });
+      return true;
+    } catch {
+      return false;
+    }
   },
 
   async openExtensionPage(path: string): Promise<void> {
@@ -596,6 +631,17 @@ export const events = {
    * A tab closed because its window is closing is reported, with `closing`, so
    * a browser shutting down can be told apart from a person closing tabs.
    */
+  /** A tab created, with its id and address, for the opened-at note: ADR-055. */
+  onTabCreated(handler: (tab: { id: number; url: string }) => void): void {
+    browser.tabs.onCreated?.addListener((raw) => {
+      const tab = raw as { id?: number; url?: string; pendingUrl?: string };
+      if (typeof tab.id === "number") handler({ id: tab.id, url: tab.url || tab.pendingUrl || "" });
+    });
+  },
+  /** A tab removed, and whether its window was closing with it. */
+  onTabRemoved(handler: (tabId: number, windowClosing: boolean) => void): void {
+    browser.tabs.onRemoved?.addListener((id, info) => handler(id, Boolean(info?.isWindowClosing)));
+  },
   onTabsChanged(handler: (change: { closing: boolean }) => void): void {
     const tabs = browser.tabs;
     const changed = (): void => handler({ closing: false });

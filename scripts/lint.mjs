@@ -258,9 +258,14 @@ function visibleText(html) {
 async function ruleManifests() {
   // `alarms` since M9: the worker's only way to wake later, for the recovery
   // copy and automatic snapshots. It carries no install warning. ADR-048.
-  const required = ["tabs", "storage", "downloads", "alarms"];
+  const base = ["tabs", "storage", "downloads", "alarms"];
   const allowedOptional = ["tabGroups", "offscreen", "sessions"];
   for (const target of ["chrome", "firefox"]) {
+    // `favicon` on Chromium only, since T-720: it lets an extension page show
+    // the browser's own cached icon for a page from `/_favicon/`, a local
+    // address, so a tab list shows icons without any remote image. No install
+    // warning. Firefox has no such permission and would reject the key. ADR-055.
+    const required = target === "chrome" ? [...base, "favicon"] : base;
     const file = `manifest.${target}.json`;
     const manifest = JSON.parse(await readFile(path.join(root, file), "utf8"));
     if (manifest.manifest_version !== 3) fail(file, 1, "manifest", "manifest_version must be 3");

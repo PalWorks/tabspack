@@ -18,20 +18,36 @@ import { collectSession } from "../collect.js";
 import { signature } from "../compare.js";
 import { loadPack, type LoadResult } from "../import.js";
 import { stringify, toFile } from "../serialize.js";
+import { OFFER_KEY } from "../durability.js";
 import { countSession, type Session } from "../../types/session.js";
-import { createAccountKey, fromBase64Url, toBase64Url, unlockAccountKey } from "./crypto.js";
+import {
+  createDataKey,
+  createJoinKeyPair,
+  exportPublicKey,
+  fromBase64Url,
+  isPublicKeyBytes,
+  matchNumber,
+  openGrant,
+  sealGrant,
+  toBase64Url,
+} from "./crypto.js";
 import { open, seal } from "./envelope.js";
 import {
+  BADGE_KEY,
   CACHE_KEY,
   DATA_KEY_ID,
+  JOIN_PRIVATE_ID,
   STATE_KEY,
   TOKEN_KEY,
   forgetAll,
+  forgetJoin,
   loadCache,
   loadDataKey,
+  loadJoin,
   loadState,
   loadToken,
   patchState,
+  saveJoin,
   saveState,
   type CachedDevice,
   type DeviceLabel,
@@ -53,7 +69,8 @@ export const RETRY_MINUTES = 5;
 
 export type SyncStatus =
   | { kind: "signed_out"; reason: "never" | "unauthorized"; email: string }
-  | { kind: "needs_passphrase"; reason: "new" | "key_mismatch"; state: SyncState }
+  /** Signed in without the account key: make it, or ask a device that has it. */
+  | { kind: "needs_key"; reason: "new" | "key_mismatch"; state: SyncState }
   | { kind: "no_permission"; state: SyncState }
   | { kind: "ready"; state: SyncState };
 
@@ -69,7 +86,7 @@ export async function syncStatus(adapter: BrowserAdapter): Promise<SyncStatus> {
   }
   if (!(await adapter.hasOrigins([SYNC_PERMISSION]))) return { kind: "no_permission", state };
   if (!state.keyId || !(await loadDataKey(adapter, state))) {
-    return { kind: "needs_passphrase", reason: state.lastError?.code === "key_mismatch" ? "key_mismatch" : "new", state };
+    return { kind: "needs_key", reason: state.lastError?.code === "key_mismatch" ? "key_mismatch" : "new", state };
   }
   return { kind: "ready", state };
 }
@@ -118,7 +135,7 @@ function parseLabel(bytes: Uint8Array): DeviceLabel | null {
  * The two answers that change what this device is, wherever they turn up. A
  * 401 means the token is gone, so this device is signed out and says so. A key
  * mismatch means the account's key moved on without this device, so it stops
- * uploading and asks for the passphrase again.
+ * uploading and asks to be approved again.
  */
 async function absorb(adapter: BrowserAdapter, error: SyncError, now: number): Promise<void> {
   if (error.code === "unauthorized") {
@@ -197,7 +214,7 @@ export async function runSync(adapter: BrowserAdapter, transport: SyncTransport,
     return { decision: "deferred" };
   }
 
-  const text = stringify(toFile(session, { keepFavicons: false, exportedAt: new Date(now) }));
+  const text = stringify(toFile(withoutFavicons(session), { keepFavicons: false, exportedAt: new Date(now) }));
   const label = await deviceLabel(adapter, state.deviceName);
   let counter = state.counter + 1;
   let result = await upload(transport, token, state, key, state.keyId, counter, text, label);
@@ -227,6 +244,24 @@ export async function runSync(adapter: BrowserAdapter, transport: SyncTransport,
     if (error.code !== "too_large") await adapter.alarmCreate(ALARM_SYNC, { delayInMinutes: RETRY_MINUTES });
   }
   return { decision: "failed", error };
+}
+
+/**
+ * No icon address and no icon bytes in a sync record, ever (ADR-055): a
+ * remote icon address names the site even where the title does not, and the
+ * reading device draws icons from its own local cache instead.
+ */
+export function withoutFavicons(session: Session): Session {
+  return {
+    ...session,
+    windows: session.windows.map((win) => ({
+      ...win,
+      tabs: win.tabs.map((tab) => {
+        const { favIconUrl: _dropped, ...rest } = tab;
+        return rest;
+      }),
+    })),
+  };
 }
 
 async function upload(
@@ -436,14 +471,12 @@ export async function requestCode(transport: SyncTransport, email: string): Prom
 
 export interface VerifiedSignIn {
   isNew: boolean;
-  /** Whether the account already has a key: unlock it, or create one. */
-  hasKey: boolean;
 }
 
 /**
- * The code is right: this device now has a token and an account, and needs a
- * passphrase before it can read or write anything. A new device id each time,
- * because sign out deleted the old one on the server.
+ * The code is right: this device now has a token and an account, and needs
+ * the account key before it can read or write anything (`setUpKey`). A new
+ * device id each time, because sign out deleted the old one on the server.
  */
 export async function verifyCode(
   adapter: BrowserAdapter,
@@ -454,6 +487,7 @@ export async function verifyCode(
   const verified = await transport.authVerify(email, normaliseCode(input.code), input.deviceId);
   if (!verified.ok) return verified;
   await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
+  await forgetJoin(adapter);
   const state: SyncState = {
     accountId: verified.value.accountId,
     deviceId: input.deviceId,
@@ -468,85 +502,290 @@ export async function verifyCode(
   };
   await adapter.storageRemove([CACHE_KEY]);
   await adapter.storageSet({ [TOKEN_KEY]: verified.value.token, [STATE_KEY]: state });
-  const keys = await transport.getKeys(verified.value.token);
-  if (!keys.ok && keys.error.code !== "no_key") return keys;
-  return { ok: true, value: { isNew: verified.value.isNew, hasKey: keys.ok } };
+  return { ok: true, value: { isNew: verified.value.isNew } };
 }
 
+/* The account key, without a passphrase: ADR-053 ---------------------------------- */
+
 /**
- * Whether the account already has a key, so the passphrase step knows to ask
- * for the existing passphrase or to have one chosen. A device that was told
- * about a key mismatch, or that signed in on an earlier visit, asks here.
+ * Where getting the key stands. `ready` holds it (made here when `created`);
+ * `joining` waits for a device that has it, showing `number`; `denied` is a
+ * Not me from that device; `again` words it for a device that had the key
+ * before somebody pressed Start fresh elsewhere.
  */
-export async function accountHasKey(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<SyncResult<boolean>> {
-  const token = await loadToken(adapter);
-  if (!token) return { ok: false, error: { code: "unauthorized", status: 0 } };
+export type KeyStep =
+  | { kind: "ready"; created: boolean }
+  | { kind: "joining"; number: string; expiresAt: number; again: boolean }
+  | { kind: "denied"; again: boolean }
+  | { kind: "error"; error: SyncError };
+
+const NOT_SIGNED_IN: KeyStep = { kind: "error", error: { code: "unauthorized", status: 0 } };
+
+/**
+ * After sign in, and every time a page opens on a device without the key.
+ * docs/SYNC.md section 6: `no_key` makes the key here and registers it; a key
+ * matching the local one is ready; anything else is the join flow, which this
+ * also polls once, so opening a page is enough to pick up an approval.
+ */
+export async function setUpKey(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<KeyStep> {
+  const [state, token] = await Promise.all([loadState(adapter), loadToken(adapter)]);
+  if (!state || !token) return NOT_SIGNED_IN;
   const keys = await transport.getKeys(token);
-  if (keys.ok) return { ok: true, value: true };
-  if (keys.error.code === "no_key") return { ok: true, value: false };
-  await absorb(adapter, keys.error, now);
-  return keys;
+  if (!keys.ok && keys.error.code !== "no_key") {
+    await absorb(adapter, keys.error, now);
+    return { kind: "error", error: keys.error };
+  }
+  if (!keys.ok) {
+    const made = await createDataKey();
+    const put = await transport.putKeys(token, made.keyId, null);
+    if (put.ok) {
+      await adoptKey(adapter, made.key, made.keyId);
+      return { kind: "ready", created: true };
+    }
+    // Another device made the key in the same moment: ask it instead.
+    if (put.error.code !== "key_mismatch" && put.error.code !== "reauth_required") {
+      await absorb(adapter, put.error, now);
+      return { kind: "error", error: put.error };
+    }
+  } else {
+    const local = await loadDataKey(adapter, state);
+    if (local && state.keyId === keys.value.keyId) return { kind: "ready", created: false };
+    if (state.keyId) await absorb(adapter, { code: "key_mismatch", status: 200 }, now);
+  }
+  const join = await loadJoin(adapter);
+  if (join?.denied) return { kind: "denied", again: await isAgain(adapter) };
+  if (join && join.expiresAt > now && (await adapter.keyGet(JOIN_PRIVATE_ID))) return await pollJoin(adapter, transport, now);
+  return await askToJoin(adapter, transport, now);
 }
 
-export type PassphraseOutcome =
-  | { ok: true; created: boolean }
-  | { ok: false; reason: "wrong_passphrase" | "key_exists" | "not_signed_in" | "malformed" }
-  | { ok: false; reason: "transport"; error: SyncError };
+/**
+ * One look at this device's join request: every 3 s while a page shows the
+ * number. An approval is opened, kept and acted on here; a request the server
+ * no longer has (15 minutes passed) is replaced at once with a new number.
+ */
+export async function pollJoin(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<KeyStep> {
+  const [state, token, join] = await Promise.all([loadState(adapter), loadToken(adapter), loadJoin(adapter)]);
+  if (!state || !token) return NOT_SIGNED_IN;
+  if (!join) return await askToJoin(adapter, transport, now);
+  const again = await isAgain(adapter);
+  if (join.denied) return { kind: "denied", again };
+  const privateKey = await adapter.keyGet(JOIN_PRIVATE_ID);
+  if (!privateKey || join.expiresAt <= now) return await askToJoin(adapter, transport, now);
+  const got = await transport.getJoin(token, join.joinId);
+  if (!got.ok) {
+    if (got.error.code === "not_found") return await askToJoin(adapter, transport, now);
+    await absorb(adapter, got.error, now);
+    return { kind: "error", error: got.error };
+  }
+  const answer = got.value;
+  if (answer.status === "pending") return { kind: "joining", number: await numberOf(join.pub), expiresAt: join.expiresAt, again };
+  if (answer.status === "denied") {
+    await adapter.keyDelete(JOIN_PRIVATE_ID).catch(() => undefined);
+    await saveJoin(adapter, { ...join, denied: true });
+    return { kind: "denied", again };
+  }
+  const opened = await openGrant(answer.grant, privateKey, {
+    accountId: state.accountId,
+    joinerDeviceId: state.deviceId,
+    keyId: answer.keyId,
+  });
+  // A grant that does not open was not made for this device's key. The server
+  // has already let go of it, so the only way on is a new request.
+  if (!opened.ok) return await askToJoin(adapter, transport, now);
+  await adoptKey(adapter, opened.key, answer.keyId);
+  return { kind: "ready", created: false };
+}
+
+/** A new join request: a new key pair, a new number. Replaces any earlier one. */
+export async function askToJoin(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<KeyStep> {
+  const token = await loadToken(adapter);
+  if (!token) return NOT_SIGNED_IN;
+  await forgetJoin(adapter);
+  const pair = await createJoinKeyPair();
+  const pub = toBase64Url(await exportPublicKey(pair.publicKey));
+  await adapter.keyPut(JOIN_PRIVATE_ID, pair.privateKey);
+  const created = await transport.createJoin(token, pub);
+  if (!created.ok) {
+    await adapter.keyDelete(JOIN_PRIVATE_ID).catch(() => undefined);
+    await absorb(adapter, created.error, now);
+    return { kind: "error", error: created.error };
+  }
+  await saveJoin(adapter, { joinId: created.value.joinId, expiresAt: created.value.expiresAt, pub, denied: false });
+  return { kind: "joining", number: await numberOf(pub), expiresAt: created.value.expiresAt, again: await isAgain(adapter) };
+}
 
 /**
- * Unlocks the account's key with the passphrase, or creates the key when the
- * account has none (first device, or after Reset). A wrong passphrase stores
- * nothing. Another device creating a key in the same minute is `key_exists`,
- * and the interface asks for that passphrase instead.
+ * Start fresh, for a device with no other device to hand: the server copy and
+ * every join request go, and this device makes the new key. Other devices then
+ * ask to be approved again. Nothing durable is lost, because every device
+ * holds its own tabs and sends them again. Needs a fresh token: the sign in
+ * just done gives one for ten minutes, and `code` renews it after that.
  */
-export async function enterPassphrase(
+export async function startFresh(
   adapter: BrowserAdapter,
   transport: SyncTransport,
-  passphrase: string,
-  options: { deviceName?: string; iterations?: number; now?: number } = {},
-): Promise<PassphraseOutcome> {
-  const now = options.now ?? Date.now();
-  const [state, token] = await Promise.all([loadState(adapter), loadToken(adapter)]);
-  if (!state || !token) return { ok: false, reason: "not_signed_in" };
-
-  const keys = await transport.getKeys(token);
-  let key: CryptoKey;
-  let keyId: string;
-  let created = false;
-  if (keys.ok) {
-    const unlocked = await unlockAccountKey(passphrase, state.accountId, keys.value);
-    if (!unlocked.ok) return { ok: false, reason: unlocked.reason };
-    key = unlocked.key;
-    keyId = keys.value.keyId;
-  } else if (keys.error.code === "no_key") {
-    const made = await createAccountKey(passphrase, state.accountId, {
-      ...(options.iterations !== undefined ? { iterations: options.iterations } : {}),
-    });
-    const put = await transport.putKeys(token, made.record, null);
-    if (!put.ok) {
-      if (put.error.code === "key_mismatch" || put.error.code === "reauth_required") return { ok: false, reason: "key_exists" };
-      await absorb(adapter, put.error, now);
-      return { ok: false, reason: "transport", error: put.error };
+  code: string | null = null,
+  now = Date.now(),
+): Promise<SyncResult<null>> {
+  const token = await loadToken(adapter);
+  if (!token) return { ok: false, error: { code: "unauthorized", status: 0 } };
+  if (code !== null) {
+    const fresh = await transport.authReauth(token, normaliseCode(code));
+    if (!fresh.ok) {
+      await absorb(adapter, fresh.error, now);
+      return fresh;
     }
-    key = made.key;
-    keyId = made.record.keyId;
-    created = true;
-  } else {
-    await absorb(adapter, keys.error, now);
-    return { ok: false, reason: "transport", error: keys.error };
   }
+  const wiped = await transport.deleteAccountData(token);
+  if (!wiped.ok) {
+    await absorb(adapter, wiped.error, now);
+    return wiped;
+  }
+  await forgetJoin(adapter);
+  await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
+  await adapter.storageRemove([CACHE_KEY]);
+  await patchState(adapter, { keyId: null, seenCounters: {}, lastSignature: null, lastUploadAt: null, lastError: null });
+  const made = await createDataKey();
+  const put = await transport.putKeys(token, made.keyId, null);
+  if (!put.ok) {
+    await absorb(adapter, put.error, now);
+    return put;
+  }
+  await adoptKey(adapter, made.key, made.keyId);
+  return { ok: true, value: null };
+}
 
+/** The name the other devices show. Sent at once, so they see it without a tab change. */
+export async function renameDevice(adapter: BrowserAdapter, transport: SyncTransport, name: string): Promise<UploadOutcome> {
+  const state = await loadState(adapter);
+  if (!state) return { decision: "signed_out" };
+  if (name.trim() === "" || name.trim() === state.deviceName) return { decision: "unchanged" };
+  await saveState(adapter, { ...state, deviceName: name.trim(), lastSignature: null, lastUploadAt: null });
+  return await runSync(adapter, transport);
+}
+
+async function adoptKey(adapter: BrowserAdapter, key: CryptoKey, keyId: string): Promise<void> {
   await adapter.keyPut(DATA_KEY_ID, key);
-  await saveState(adapter, {
-    ...state,
-    keyId,
-    // Uploaded at once on the next pass, so the other devices see this one.
-    lastSignature: null,
-    lastUploadAt: null,
-    lastError: null,
-    deviceName: options.deviceName?.trim() || state.deviceName,
-  });
-  return { ok: true, created };
+  await forgetJoin(adapter);
+  // Uploaded at once on the next pass, so the other devices see this one.
+  await patchState(adapter, { keyId, lastSignature: null, lastUploadAt: null, lastError: null });
+}
+
+async function isAgain(adapter: BrowserAdapter): Promise<boolean> {
+  return (await loadState(adapter))?.lastError?.code === "key_mismatch";
+}
+
+async function numberOf(pub: string): Promise<string> {
+  const raw = fromBase64Url(pub);
+  return raw ? await matchNumber(raw) : "--";
+}
+
+/* Approving another device --------------------------------------------------------- */
+
+/** A browser asking to join, with the number it should be showing. */
+export interface PendingJoin {
+  joinId: string;
+  deviceId: string;
+  pub: string;
+  number: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+/**
+ * The account's waiting browsers, for the banners and the badge dot. Only a
+ * device that holds the key can approve, so any other answers an empty list
+ * without asking the server.
+ */
+export async function listJoinRequests(
+  adapter: BrowserAdapter,
+  transport: SyncTransport,
+  now = Date.now(),
+): Promise<SyncResult<PendingJoin[]>> {
+  const status = await syncStatus(adapter);
+  if (status.kind !== "ready") return { ok: true, value: [] };
+  const token = (await loadToken(adapter)) as string;
+  const got = await transport.listJoins(token);
+  if (!got.ok) {
+    await absorb(adapter, got.error, now);
+    return got;
+  }
+  const pending: PendingJoin[] = [];
+  for (const request of got.value) {
+    const raw = fromBase64Url(request.pub);
+    if (!isPublicKeyBytes(raw) || request.deviceId === status.state.deviceId || request.expiresAt <= now) continue;
+    pending.push({ ...request, number: await matchNumber(raw) });
+  }
+  await setJoinBadge(adapter, pending.length);
+  return { ok: true, value: pending };
+}
+
+/**
+ * Approve: the data key, sealed to the new browser's public key, bound to its
+ * device id and the key id. The server stores it for the new browser and can
+ * open none of it.
+ */
+export async function approveJoinRequest(
+  adapter: BrowserAdapter,
+  transport: SyncTransport,
+  request: PendingJoin,
+  now = Date.now(),
+): Promise<SyncResult<null>> {
+  const status = await syncStatus(adapter);
+  if (status.kind !== "ready") return { ok: false, error: { code: "key_mismatch", status: 0 } };
+  const token = (await loadToken(adapter)) as string;
+  const key = await loadDataKey(adapter, status.state);
+  const raw = fromBase64Url(request.pub);
+  if (!key || !key.extractable || !isPublicKeyBytes(raw)) return { ok: false, error: { code: "unexpected", status: 0 } };
+  const keyId = status.state.keyId as string;
+  const grant = await sealGrant(key, raw, { accountId: status.state.accountId, joinerDeviceId: request.deviceId, keyId });
+  const result = await transport.approveJoin(token, request.joinId, keyId, grant);
+  if (!result.ok) await absorb(adapter, result.error, now);
+  return result;
+}
+
+/** Not me: the request goes, and the new browser is told once. */
+export async function denyJoinRequest(
+  adapter: BrowserAdapter,
+  transport: SyncTransport,
+  joinId: string,
+  now = Date.now(),
+): Promise<SyncResult<null>> {
+  const token = await loadToken(adapter);
+  if (!token) return { ok: false, error: { code: "unauthorized", status: 0 } };
+  const result = await transport.deleteJoin(token, joinId);
+  if (!result.ok && result.error.code !== "not_found") {
+    await absorb(adapter, result.error, now);
+    return result;
+  }
+  return { ok: true, value: null };
+}
+
+/** The dot on the toolbar badge, and its tooltip. */
+export const JOIN_BADGE = "\u2022";
+
+/**
+ * A dot while browsers wait for approval, cleared when none do. The recovery
+ * offer of ADR-049 also uses the badge and matters more in the moment, so
+ * while it shows, sync leaves the badge alone, and it only ever clears a dot
+ * it put there itself.
+ */
+export async function setJoinBadge(adapter: BrowserAdapter, waiting: number): Promise<void> {
+  const stored = await adapter.storageGet({ [BADGE_KEY]: false as unknown, [OFFER_KEY]: null as unknown });
+  const offer = stored[OFFER_KEY] !== null && stored[OFFER_KEY] !== undefined;
+  const on = stored[BADGE_KEY] === true;
+  if (waiting > 0) {
+    if (offer) return;
+    await adapter.setBadge(JOIN_BADGE, 0, "working");
+    await adapter.setActionTitle(adapter.getMessage("syncJoinBadgeTitle"));
+    if (!on) await adapter.storageSet({ [BADGE_KEY]: true });
+    return;
+  }
+  if (!on) return;
+  await adapter.storageSet({ [BADGE_KEY]: false });
+  if (offer) return;
+  await adapter.setBadge("", 0);
+  await adapter.setActionTitle("");
 }
 
 /* Leaving -------------------------------------------------------------------------- */
@@ -600,33 +839,4 @@ export async function requestResetCode(adapter: BrowserAdapter, transport: SyncT
   const state = await loadState(adapter);
   if (!state) return { ok: false, error: { code: "unauthorized", status: 0 } };
   return await transport.authStart(state.email);
-}
-
-/**
- * Reset sync: the key and every record go from the server. Nothing local is
- * touched beyond sync's own state, so no tab, snapshot or setting is lost.
- * Devices stay signed in and are asked for a new passphrase.
- */
-export async function resetSync(
-  adapter: BrowserAdapter,
-  transport: SyncTransport,
-  code: string,
-  now = Date.now(),
-): Promise<SyncResult<null>> {
-  const token = await loadToken(adapter);
-  if (!token) return { ok: false, error: { code: "unauthorized", status: 0 } };
-  const fresh = await transport.authReauth(token, normaliseCode(code));
-  if (!fresh.ok) {
-    await absorb(adapter, fresh.error, now);
-    return fresh;
-  }
-  const wiped = await transport.deleteAccountData(token);
-  if (!wiped.ok) {
-    await absorb(adapter, wiped.error, now);
-    return wiped;
-  }
-  await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
-  await adapter.storageRemove([CACHE_KEY]);
-  await patchState(adapter, { keyId: null, seenCounters: {}, lastSignature: null, lastUploadAt: null, lastError: null });
-  return { ok: true, value: null };
 }

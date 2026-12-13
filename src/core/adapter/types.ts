@@ -252,12 +252,23 @@ export interface BrowserAdapter {
    */
   setActionTitle(title: string): Promise<void>;
   extensionUrl(path: string): string;
+  /**
+   * The browser's own cached icon for a page, as an address inside this
+   * extension, or null where the browser has no such cache (ADR-055). Never a
+   * remote address: AGENTS.md hard rule 3.
+   */
+  faviconUrl(pageUrl: string): string | null;
   /** A translated string. Synchronous, because the browser's own API is. */
   getMessage(key: string, subs?: string[]): string;
   /** The keyboard commands the browser knows about, with their current keys. */
   listCommands(): Promise<{ name: string; shortcut: string; description: string }[]>;
   /** Opens the extension's own options page, wherever the browser puts it. */
   openOptions(): Promise<void>;
+  /**
+   * Opens the browser's own page for changing extension keyboard shortcuts.
+   * Resolves false where no API reaches it, and the caller says where it is.
+   */
+  openShortcutSettings(): Promise<boolean>;
   /** A page of this extension, by its path inside the package. */
   openExtensionPage(path: string): Promise<void>;
   /**

@@ -91,6 +91,8 @@ export interface WebExtApi {
   commands?: {
     getAll(): Promise<unknown[]>;
     onCommand?: Listener<[string]>;
+    /** Gecko only, and only in recent versions: opens its own shortcut editor. Probed. */
+    openShortcutSettings?(): Promise<void>;
   };
   i18n?: {
     getMessage(key: string, subs?: string[]): string;

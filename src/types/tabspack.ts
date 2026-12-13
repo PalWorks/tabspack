@@ -81,6 +81,10 @@ export interface TabsPackTab {
   cookieStoreId?: string | null;
   /** ISO 8601 timestamp, advisory. */
   lastAccessed?: string;
+  /** ISO 8601 timestamp, advisory: when the tab was opened, as far as the writer knows. ADR-055. */
+  openedAt?: string;
+  /** False when `openedAt` is only the first time the writer saw the tab open: "at least". */
+  openedAtExact?: boolean;
   notes?: string;
   tags?: string[];
 }

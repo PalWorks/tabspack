@@ -111,6 +111,12 @@ function serializeTab(tab: SessionTab, options: SerializeOptions): TabsPackTab {
       : tab.lastAccessed !== null
         ? { lastAccessed: isoWithOffset(new Date(tab.lastAccessed)) }
         : {}),
+    ...(tab.openedAtText
+      ? { openedAt: tab.openedAtText }
+      : tab.openedAt !== undefined
+        ? { openedAt: isoWithOffset(new Date(tab.openedAt)) }
+        : {}),
+    ...(tab.openedAtExact !== undefined ? { openedAtExact: tab.openedAtExact } : {}),
     ...(tab.notes ? { notes: tab.notes } : {}),
     ...(tab.tags && tab.tags.length > 0 ? { tags: [...tab.tags] } : {}),
   };

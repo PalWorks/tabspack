@@ -502,6 +502,9 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     async setActionTitle(title: string) {
       adapter.actionTitles.push(title);
     },
+    faviconUrl() {
+      return null;
+    },
     extensionUrl(path: string) {
       return `chrome-extension://fake/${path}`;
     },
@@ -514,6 +517,10 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     async openOptions() {
       // Settings are a pane of the manager page now, not a page: ADR-028.
       adapter.opened.push("manager.html#settings");
+    },
+    async openShortcutSettings() {
+      adapter.opened.push("shortcuts");
+      return true;
     },
     async openExternal(url: string) {
       adapter.opened.push(url);

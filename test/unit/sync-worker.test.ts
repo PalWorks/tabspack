@@ -157,7 +157,7 @@ async function signIn(email: string, deviceId: string): Promise<Session> {
   return { ...body, deviceId };
 }
 
-const KEY = { keyId: "key-one", salt: "c2FsdHNhbHRzYWx0c2FsdA", wrapped: "d3JhcHBlZA", iterations: 600000 };
+const KEY = { keyId: "key-one" };
 
 async function setKey(session: Session): Promise<void> {
   const response = await call("PUT", "/v1/keys", { token: session.token, json: { ...KEY, replaces: null } });
@@ -491,7 +491,8 @@ test("keys: 404 no_key, then 201 on the first PUT, then the key back", { skip },
 
 test("keys: a malformed PUT is 400, and a first PUT naming a key to replace is 409 key_mismatch", { skip }, async () => {
   const a = await signIn("a@example.com", "dev-a");
-  await expectError(await call("PUT", "/v1/keys", { token: a.token, json: { keyId: "x" } }), 400, "bad_request");
+  await expectError(await call("PUT", "/v1/keys", { token: a.token, json: {} }), 400, "bad_request");
+  await expectError(await call("PUT", "/v1/keys", { token: a.token, json: { keyId: "x", replaces: 7 } }), 400, "bad_request");
   await expectError(
     await call("PUT", "/v1/keys", { token: a.token, json: { ...KEY, keyId: "not base64url!" } }),
     400,
@@ -813,4 +814,201 @@ test("every error is JSON, uncached, of the shape {error}", { skip }, async () =
   assert.equal(response.headers.get("content-type"), "application/json");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.deepEqual(Object.keys((await response.json()) as object), ["error"]);
+});
+
+/* Join requests, T-720 -------------------------------------------------------- */
+
+/** A raw uncompressed P-256 point is 65 bytes starting 0x04: 87 base64url characters starting "B". */
+const PUB = `B${"A".repeat(86)}`;
+const PUB2 = `B${"Q".repeat(86)}`;
+/** A grant is 125 bytes: 167 base64url characters. The worker never opens it. */
+const GRANT = "g".repeat(167);
+
+interface JoinBody {
+  joinId: string;
+  expiresAt: number;
+}
+
+async function createJoin(session: Session, pub = PUB): Promise<JoinBody> {
+  const response = await call("POST", "/v1/join", { token: session.token, json: { pub } });
+  assert.equal(response.status, 201);
+  return (await response.json()) as JoinBody;
+}
+
+async function listJoins(session: Session): Promise<{ joinId: string; deviceId: string; pub: string; createdAt: number; expiresAt: number }[]> {
+  const response = await call("GET", "/v1/join", { token: session.token });
+  assert.equal(response.status, 200);
+  return ((await response.json()) as { requests: { joinId: string; deviceId: string; pub: string; createdAt: number; expiresAt: number }[] }).requests;
+}
+
+/** Signs in several devices on one account, stepping past the five-codes-a-day limit. */
+async function signInMany(email: string, ids: string[]): Promise<Session[]> {
+  const out: Session[] = [];
+  for (const [index, id] of ids.entries()) {
+    if (index > 0 && index % 5 === 0) clock += DAY;
+    out.push(await signIn(email, id));
+  }
+  return out;
+}
+
+test("join: every route needs a token", { skip }, async () => {
+  for (const [method, path] of [
+    ["POST", "/v1/join"],
+    ["GET", "/v1/join"],
+    ["GET", "/v1/join/abc"],
+    ["DELETE", "/v1/join/abc"],
+    ["POST", "/v1/join/abc/approve"],
+  ] as const) {
+    await expectError(await call(method, path, method === "GET" ? {} : { json: {} }), 401, "unauthorized");
+  }
+});
+
+test("join: create is 201 with a 15 minute expiry, and the list shows it to other devices only", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  await expectError(await call("POST", "/v1/join", { token: b.token, json: { pub: "short" } }), 400, "bad_request");
+  await expectError(await call("POST", "/v1/join", { token: b.token, json: { pub: `C${"A".repeat(86)}` } }), 400, "bad_request");
+  const created = await createJoin(b);
+  assert.equal(created.expiresAt, clock + 15 * MINUTE);
+  assert.match(created.joinId, /^[A-Za-z0-9_-]+$/);
+  assert.deepEqual(await listJoins(a), [
+    { joinId: created.joinId, deviceId: "dev-b", pub: PUB, createdAt: clock, expiresAt: clock + 15 * MINUTE },
+  ]);
+  assert.deepEqual(await listJoins(b), [], "a device never sees its own request");
+  // Another account sees nothing.
+  const other = await signIn("other@example.com", "dev-x");
+  assert.deepEqual(await listJoins(other), []);
+});
+
+test("join: a new request from the same device replaces its old one", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  const first = await createJoin(b);
+  const second = await createJoin(b, PUB2);
+  const list = await listJoins(a);
+  assert.equal(list.length, 1);
+  assert.equal(list[0]?.joinId, second.joinId);
+  assert.equal(list[0]?.pub, PUB2);
+  await expectError(await call("GET", `/v1/join/${first.joinId}`, { token: b.token }), 404, "not_found");
+});
+
+test("join: approve needs another device of the account and the current keyId", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  const { joinId } = await createJoin(b);
+  // No key on the account yet.
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: GRANT } }), 409, "key_mismatch");
+  await setKey(a);
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: "short" } }), 400, "bad_request");
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: b.token, json: { keyId: KEY.keyId, grant: GRANT } }), 403, "same_device");
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: "old-key", grant: GRANT } }), 409, "key_mismatch");
+  const other = await signIn("other@example.com", "dev-x");
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: other.token, json: { keyId: KEY.keyId, grant: GRANT } }), 404, "not_found");
+  await expectError(await call("POST", `/v1/join/nope/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: GRANT } }), 404, "not_found");
+
+  assert.equal((await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: GRANT } })).status, 200);
+  assert.deepEqual(await listJoins(a), [], "an approved request is no longer pending");
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: GRANT } }), 404, "not_found");
+});
+
+test("join: only the requester reads its request, and an approved grant is served once", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  await setKey(a);
+  const { joinId } = await createJoin(b);
+  const pending = await call("GET", `/v1/join/${joinId}`, { token: b.token });
+  assert.deepEqual(await pending.json(), { status: "pending" });
+  await expectError(await call("GET", `/v1/join/${joinId}`, { token: a.token }), 404, "not_found");
+  await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: GRANT } });
+  const approved = await call("GET", `/v1/join/${joinId}`, { token: b.token });
+  assert.equal(approved.status, 200);
+  assert.deepEqual(await approved.json(), { status: "approved", keyId: KEY.keyId, grant: GRANT });
+  await expectError(await call("GET", `/v1/join/${joinId}`, { token: b.token }), 404, "not_found");
+  assert.equal(db.rows("SELECT * FROM joins").length, 0, "the grant is gone from the server");
+});
+
+test("join: Not me denies, the requester hears it once; the requester can cancel its own", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  const { joinId } = await createJoin(b);
+  assert.equal((await call("DELETE", `/v1/join/${joinId}`, { token: a.token })).status, 200);
+  assert.deepEqual(await listJoins(a), []);
+  assert.deepEqual(await (await call("GET", `/v1/join/${joinId}`, { token: b.token })).json(), { status: "denied" });
+  await expectError(await call("GET", `/v1/join/${joinId}`, { token: b.token }), 404, "not_found");
+
+  const again = await createJoin(b);
+  assert.equal((await call("DELETE", `/v1/join/${again.joinId}`, { token: b.token })).status, 200);
+  assert.equal(db.rows("SELECT * FROM joins").length, 0);
+  await expectError(await call("DELETE", `/v1/join/${again.joinId}`, { token: a.token }), 404, "not_found");
+});
+
+test("join: a request expires after 15 minutes", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  await setKey(a);
+  const { joinId } = await createJoin(b);
+  clock += 14 * MINUTE;
+  assert.equal((await listJoins(a)).length, 1);
+  clock += 2 * MINUTE;
+  assert.deepEqual(await listJoins(a), []);
+  await expectError(await call("POST", `/v1/join/${joinId}/approve`, { token: a.token, json: { keyId: KEY.keyId, grant: GRANT } }), 404, "not_found");
+  await expectError(await call("GET", `/v1/join/${joinId}`, { token: b.token }), 404, "not_found");
+});
+
+test("join: at most 5 pending per account from other devices, then 429 too_many_requests", { skip }, async () => {
+  const sessions = await signInMany("a@example.com", ["d1", "d2", "d3", "d4", "d5", "d6", "d7"]);
+  for (const session of sessions.slice(0, 5)) await createJoin(session);
+  await expectError(await call("POST", "/v1/join", { token: sessions[5]?.token, json: { pub: PUB } }), 429, "too_many_requests");
+  // A device that already has one may always ask again.
+  assert.equal((await call("POST", "/v1/join", { token: sessions[0]?.token, json: { pub: PUB2 } })).status, 201);
+  assert.equal((await listJoins(sessions[6] as Session)).length, 5);
+});
+
+test("join: at most 30 created per account per hour, then 429 rate_limited", { skip }, async () => {
+  const b = await signIn("a@example.com", "dev-b");
+  for (let i = 0; i < 30; i += 1) await createJoin(b);
+  const limited = await call("POST", "/v1/join", { token: b.token, json: { pub: PUB } });
+  assert.equal(limited.status, 429);
+  const body = (await limited.json()) as { error: string; retryAfter: number };
+  assert.equal(body.error, "rate_limited");
+  assert.ok(body.retryAfter > 0 && body.retryAfter <= 3600);
+  clock += 61 * MINUTE;
+  assert.equal((await call("POST", "/v1/join", { token: b.token, json: { pub: PUB } })).status, 201);
+});
+
+test("join: reset deletes every join request of the account", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  await setKey(a);
+  await createJoin(b);
+  clock += 11 * MINUTE;
+  await start("a@example.com");
+  await call("POST", "/v1/auth/reauth", { token: a.token, json: { code: lastCode("a@example.com") } });
+  assert.equal((await call("DELETE", "/v1/account/data", { token: a.token })).status, 200);
+  assert.equal(db.rows("SELECT * FROM joins").length, 0);
+});
+
+test("join: signing out or removing a device drops its request", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  await createJoin(b);
+  assert.equal((await call("DELETE", "/v1/devices/dev-b", { token: a.token })).status, 200);
+  assert.equal(db.rows("SELECT * FROM joins").length, 0);
+});
+
+test("join: the cron purges expired join requests and keeps live ones", { skip }, async () => {
+  const sessions = await signInMany("a@example.com", ["d1", "d2"]);
+  await createJoin(sessions[0] as Session);
+  clock += 20 * MINUTE;
+  await createJoin(sessions[1] as Session);
+  await purge(env);
+  assert.deepEqual(
+    db.rows<{ device_id: string }>("SELECT device_id FROM joins").map((row) => row.device_id),
+    ["d2"],
+  );
+});
+
+test("migration 0002 dropped the passphrase columns", { skip }, async () => {
+  const columns = db.rows<{ name: string }>("PRAGMA table_info(accounts)").map((row) => row.name);
+  assert.deepEqual(columns, ["id", "email", "created_at", "key_id", "key_updated_at"]);
 });

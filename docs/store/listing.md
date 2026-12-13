@@ -62,8 +62,8 @@ in today's meeting.
 - Keyboard shortcuts for exporting and for saving a snapshot.
 - Optional sync, free during launch. See the open tabs of your other browsers
   and computers and open them here through the same preview. Sign in with your
-  email and a code we send you; a passphrase only you know encrypts your tabs
-  before they leave, so our server cannot read them. Private windows are never
+  email and a code we send you; a key only your own devices hold encrypts your
+  tabs before they leave, with no passphrase to remember, so our server cannot read them. Private windows are never
   synced. Off until you sign in.
 
 **What it does not do**

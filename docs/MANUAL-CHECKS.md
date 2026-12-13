@@ -103,18 +103,20 @@ before recording it as a failure: a clash is a conflict, not a defect.
 The contrast is computed, the layout is measured at five widths and the strings
 all come from `_locales`. None of that says whether it is any good.
 
-Go through all five panes in both themes, in a window that is not maximised:
+Go through all seven panes in both themes, in a window that is not maximised.
+Switch the theme from the header and from the popup's theme button: every open
+page should follow, and its switch should show the new choice:
 
 - **Export.** Does the primary button say what it will do? Is the report a
   success when it succeeded? Untick a tab in **What will be exported** and
   export: the file must leave it out, and the report must say so. After the
-  export the settings should fold to one line, and **Change settings** should
+  export the settings should fold to one line, and **Options** should
   open them again. Unticked checkboxes must read as empty boxes in both themes,
   never as filled squares.
 - **Import.** Drop a file in. Is the preview readable at a glance with fifty
   rows in it?
 - **Snapshots.** With none saved, does the empty state tell you what to do?
-  Save a few, then try **Compare with previous**, **Tidy unchanged**, **Find
+  Save a few, then try **Compare with previous** (behind **More** on a row), **Tidy unchanged**, **Find
   repeated addresses** and **Combine selected**. Is each result clear about what
   it found, and does anything delete without asking first?
 - **Automatic protection**, on the Snapshots pane. The recovery copy should
@@ -126,11 +128,15 @@ Go through all five panes in both themes, in a window that is not maximised:
   Preview, Keep as snapshot, Export and Delete. Press **Show recently closed** and answer the browser's prompt: the
   list should appear, and **Reopen** should bring a window back with its
   history.
-- **Settings** and **About.** Is anything stated twice?
+- **Settings** and **About.** Is anything stated twice? Do the restore speed
+  presets read as plain choices, and does **Undo** after **Reset** put things
+  back?
 - **The popup**, which is the surface most people see most often.
 
 Then the one thing worth doing deliberately: **make the window narrow**, about
-a third of the screen, and look again. The automated check proves nothing
+a third of the screen, and look again, then as narrow as the browser allows:
+the rail should be a row of chips, the scope a two by two grid, and Export or
+Restore in a bar at the bottom. The automated check proves nothing
 overflows. It has no view on whether the result is usable.
 
 Note anything that looks wrong as a new row in the roadmap rather than fixing it
@@ -151,5 +157,6 @@ state of a check nobody has done.
 | 4 | A killed browser that did not restore its tabs is offered them, and the `sessions` prompt is answered | Chrome or Edge | not yet |
 | 5 | Retired by ADR-051 with the T-718 test; kept as history. Devices pane, T-718: the popup line opens it; the first Send shows the relay host prompt; declining opens the mail app and shows the founding link; granting sends and shows it | Chrome and Firefox | not yet |
 | 6 | Retired by ADR-051: the founding page has no Pay now button. After `npm run relay:deploy`: Pay now on the founding page lands on the thanks page, and `npm run relay:tally` shows one more `tabspack-demand/pay-click-site`. Click once from Firefox and once from Safari and note whether each lands in `pay-click-site` or `pay-click-site-u` | Chrome, Firefox, Safari | not yet |
-| 7 | Sync, T-719, added 2026-12-13T14:51:35+00:00. Against the deployed sync worker: Sign in shows the host prompt (Firefox: with `browsingActivity`); the emailed code arrives from the sync sender and signs in; a passphrase under 12 characters is refused; a second profile signed in to the same email with the same passphrase lists the first device within one popup open after its tabs change and the 5 minute window passes; Open here lands in the import preview; a private window's tabs never appear; sign out, remove device and reset sync each do what they say | Firefox, and Chrome or Edge as the second device | not yet |
+| 7 | Sync, T-719, rewritten for the approve flow under T-720 on 2026-12-13T18:52:46+00:00. Against the deployed sync worker, with migration 0002 applied. Device A: Sign in shows the host prompt (Firefox: with `browsingActivity`); the emailed code arrives from the sync sender and signs in; with no passphrase asked, A makes the key and syncs. Device B, a second profile or browser, signs in to the same email with a new code: it shows a 2 digit number and "Waiting for approval", and A's popup or manager shows a banner with the same number, and a dot appears on A's toolbar button. Approve on A: within a few seconds B shows A's tabs, and A lists B once B has uploaded (change a tab, wait the 5 minute window, open the popup). Open here lands in the import preview; a private window's tabs never appear. Not me path: a third sign in (or B signing in again) shows the banner; Not me on A makes B say it was denied, with a button to ask again. Start fresh path: on B, under "No other device to hand?", press Start fresh; B syncs with a new key, and A, on its next open, says "Approve this browser again" and is approved from B. Sign out and remove device each do what they say | Firefox, and Chrome or Edge as the second device | not yet |
 | 8 | The browser matrix rerun against the 1.3.0 build, headed with `--grant-groups --keys`, compared with the 1.1.0 totals in TESTING.md Table X2 | Chrome, Edge, Firefox | not yet |
+| 9 | Tab details on another device, T-720, ADR-055, added 2026-12-13T19:16:19+00:00. With two signed in profiles syncing: on Chrome and Edge, the Devices pane and the popup's device list show a site icon beside each tab of the other device, and with the network panel or a blocker open, no request is made for any icon (the icons load from `chrome-extension://<id>/_favicon/`); a tab with no stored icon shows a letter. On Firefox every tab shows a letter, and the `favicon` permission is absent from `about:debugging`. Each tab shows host, and a line such as "Opened 10:42 · open 3 days · last used 2 hours ago", with the full times on hover. Open a tab, wait, and see its time read sensibly. Quit and restart the browser: tabs that were open before the restart keep their opened time (or say "at least"), and a tab opened after the restart is stamped exactly. [Unverified] Whether Chrome or Edge show any permission warning for `favicon` on update; look at the update prompt and record it | Chrome, Edge and Firefox | not yet |

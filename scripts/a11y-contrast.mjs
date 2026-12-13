@@ -41,6 +41,8 @@ const PAIRS = [
   ["--text-muted", "--warn-soft", 4.5, "the second line of that callout"],
   ["--warn", "--warn-soft", 3, "the callout's own glyph"],
   ["--warn-edge", "--bg", 3, "the callout's border against the page"],
+  ["--accent", "--accent-soft", 4.5, "the current item in the side navigation, T-721"],
+  ["--danger", "--surface", 4.5, "the Reset button's label while hovered"],
 ];
 
 const THEMES = {

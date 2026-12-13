@@ -188,13 +188,10 @@
     "message": "A sleeping tab uses no memory until you click it. The tab you land on in each window loads."
   },
   "optionsRecoverLabel": {
-    "message": "Suspended tabs"
-  },
-  "optionsRecover": {
-    "message": "Recover the real address"
+    "message": "Recover suspended tabs"
   },
   "optionsRecoverHint": {
-    "message": "Some extensions park a tab on a page of their own to save memory. With this on, TabsPack finds the real address and tells you how many it found."
+    "message": "Finds the real address of a tab another extension parked to save memory."
   },
   "recoveredInFile": {
     "message": "$count$ recovered from a tab suspender",
@@ -293,9 +290,6 @@
   },
   "exportSettingsLegend": {
     "message": "Export settings"
-  },
-  "changeSettings": {
-    "message": "Change settings"
   },
   "exportPreviewLegend": {
     "message": "What will be exported"
@@ -915,7 +909,7 @@
     }
   },
   "snapshotTagsPlaceholder": {
-    "message": "Tags, separated by commas"
+    "message": "Separate tags with commas"
   },
   "snapshotTagsAria": {
     "message": "Tags for $name$",
@@ -1016,9 +1010,6 @@
   "optionsBatchHint": {
     "message": "Smaller batches and a longer pause keep the browser responsive on an older machine."
   },
-  "optionsAppearance": {
-    "message": "Appearance"
-  },
   "themeLabel": {
     "message": "Theme"
   },
@@ -1032,10 +1023,10 @@
     "message": "Dark"
   },
   "shortcutsLabel": {
-    "message": "Shortcuts"
+    "message": "Keyboard shortcuts"
   },
   "shortcutsHint": {
-    "message": "Change these on your browser's own extension shortcuts page."
+    "message": "Your browser owns these keys. Change them there."
   },
   "shortcutsNone": {
     "message": "This browser does not report keyboard shortcuts."
@@ -1055,7 +1046,7 @@
     "message": "No tracking. Your tabs leave this browser only when you export a file or turn on sync, and sync encrypts them here first, so we cannot read them. The only other thing TabsPack sends is a message you have written and pressed Send on."
   },
   "optionsReset": {
-    "message": "Reset every setting"
+    "message": "Reset"
   },
   "optionsResetDone": {
     "message": "Every setting is back to its default."
@@ -1084,19 +1075,15 @@
     "description": "Restore option: open the page listing addresses no extension may open."
   },
   "settingsLead": {
-    "message": "Export and restore options live on the Export and Import pages. What you pick there is saved.",
+    "message": "Changes save as you make them. Export and import options stay with those pages.",
     "description": "Line at the top of the settings pane, saying where the other settings are."
   },
   "optionsPace": {
     "message": "Restore speed",
     "description": "Heading for the batch size and pause settings."
   },
-  "optionsResetLegend": {
-    "message": "Start over",
-    "description": "Heading for the reset button."
-  },
   "optionsResetHint": {
-    "message": "Your snapshots and your files are not touched.",
+    "message": "Puts every option back to its default. Snapshots, files and sync are not touched. You can undo it.",
     "description": "Reassurance beside the reset button."
   },
   "groupsNeededExport": {
@@ -1730,9 +1717,6 @@
   "syncTurnOn": {
     "message": "Turn on sync"
   },
-  "syncEnterPassphraseAction": {
-    "message": "Enter passphrase"
-  },
   "syncAllowAction": {
     "message": "Allow access"
   },
@@ -1771,7 +1755,7 @@
     "message": "Can't read this device"
   },
   "syncCantReadHint": {
-    "message": "Its tabs were encrypted with another passphrase. Sign in on that device again with your current passphrase."
+    "message": "Its tabs were encrypted with an older key. They show again once that device is approved again and sends its tabs."
   },
   "syncRolledBack": {
     "message": "These tabs are older than the ones this browser last saw from that device, so they are not shown. They come back when that device sends again."
@@ -1851,10 +1835,10 @@
     "message": "Sync your tabs across browsers"
   },
   "syncSignInLead": {
-    "message": "See the open tabs of your other browsers and computers, and open them here. They are encrypted on this device with a passphrase only you know, so we cannot read them."
+    "message": "See the open tabs of your other browsers and computers, and open them here. They are encrypted on this device before they leave, so we cannot read them. There is no password to remember."
   },
   "syncStep": {
-    "message": "Step $step$ of 3",
+    "message": "Step $step$ of 2",
     "placeholders": {
       "step": {
         "content": "$1"
@@ -1890,53 +1874,11 @@
   "syncDifferentEmail": {
     "message": "Use a different email"
   },
-  "syncCreateTitle": {
-    "message": "Choose a passphrase"
-  },
-  "syncUnlockTitle": {
-    "message": "Enter your passphrase"
-  },
-  "syncCreateLead": {
-    "message": "It encrypts your tabs before they leave this browser. Use the same passphrase on every device."
-  },
-  "syncUnlockLead": {
-    "message": "The passphrase you chose on your first device."
-  },
-  "syncPassphraseLabel": {
-    "message": "Passphrase"
-  },
-  "syncConfirmLabel": {
-    "message": "Passphrase again"
-  },
-  "syncStrengthShort": {
-    "message": "At least 12 characters"
-  },
-  "syncStrengthWeak": {
-    "message": "Weak: add a few more words"
-  },
-  "syncStrengthFair": {
-    "message": "Fair: longer is stronger"
-  },
-  "syncStrengthStrong": {
-    "message": "Strong"
-  },
-  "syncConfirmDiffers": {
-    "message": "The two passphrases are different."
-  },
-  "syncForgetWarning": {
-    "message": "If you forget it, nobody can recover your synced tabs, not even us. Reset sync starts again, and loses nothing on this device."
-  },
   "syncDeviceNameLabel": {
     "message": "Device name"
   },
   "syncDeviceNameHint": {
-    "message": "Shown on your other devices. Only you can read it."
-  },
-  "syncCreateButton": {
-    "message": "Turn on sync"
-  },
-  "syncUnlockButton": {
-    "message": "Unlock"
+    "message": "Shown on your other devices. Only your devices can read it."
   },
   "syncNowOn": {
     "message": "Sync is on. Your other devices see this browser's tabs now, and again a few minutes after they change."
@@ -1962,16 +1904,16 @@
     "message": "Signed out. This browser's tabs were removed from sync."
   },
   "syncResetSummary": {
-    "message": "Reset sync"
+    "message": "Start fresh"
   },
   "syncResetLead": {
-    "message": "Deletes your synced tabs and your passphrase from the server. Nothing on this device changes: open tabs, snapshots and settings stay. Every device stays signed in and asks for a new passphrase. To confirm, we email you a code."
+    "message": "Deletes your synced tabs from the server and makes a new key on this browser. Nothing on this device changes: open tabs, snapshots and settings stay. Your other devices stay signed in and ask to be approved again. To confirm, we email you a code."
   },
   "syncResetButton": {
-    "message": "Reset sync"
+    "message": "Start fresh"
   },
   "syncResetDone": {
-    "message": "Sync was reset. Choose a new passphrase to start again."
+    "message": "Started fresh. When your other devices ask to be approved again, approve them here."
   },
   "syncCodeSent": {
     "message": "Code sent to $email$.",
@@ -2009,11 +1951,8 @@
       }
     }
   },
-  "syncErrWrongPassphrase": {
-    "message": "That passphrase does not open your synced tabs. Check it and try again."
-  },
   "syncErrKeyMismatch": {
-    "message": "Your passphrase changed on another device. Enter your passphrase to keep syncing."
+    "message": "Sync was started fresh on another device. Approve this browser again to keep syncing."
   },
   "syncErrRateLimited": {
     "message": "Too many codes asked for. Try again in $seconds$ seconds.",
@@ -2050,10 +1989,275 @@
   "syncErrSignOutOffline": {
     "message": "You are offline. Signing out needs a connection, so your tabs can be removed from the server."
   },
-  "syncErrKeyExists": {
-    "message": "Another device just chose a passphrase for this account. Enter that passphrase instead."
-  },
   "syncErrNotFound": {
     "message": "That device has not sent its tabs yet."
+  },
+  "syncCodeHint": {
+    "message": "Type or paste the 6 digits. You are signed in as soon as all six are there."
+  },
+  "syncFinishSetUp": {
+    "message": "Finish setting up"
+  },
+  "syncJoinTitle": {
+    "message": "Approve this browser"
+  },
+  "syncJoinTitleAgain": {
+    "message": "Approve this browser again"
+  },
+  "syncJoinLead": {
+    "message": "On a browser where TabsPack sync is already on, open TabsPack and press Approve if it shows this number."
+  },
+  "syncJoinLeadAgain": {
+    "message": "Sync was started fresh on another device. On a browser where sync is on, open TabsPack and press Approve if it shows this number."
+  },
+  "syncJoinWaiting": {
+    "message": "Waiting for approval"
+  },
+  "syncJoinDenied": {
+    "message": "The other device pressed Not me, so this browser was not added."
+  },
+  "syncJoinRetry": {
+    "message": "Ask again"
+  },
+  "syncJoinPreparing": {
+    "message": "Getting this browser ready"
+  },
+  "syncFreshSummary": {
+    "message": "No other device to hand?"
+  },
+  "syncFreshLead": {
+    "message": "Start fresh sets up sync again from this browser. Your other devices will ask to be approved again. Nothing is lost: every device keeps its own tabs and sends them again."
+  },
+  "syncFreshNeedsCode": {
+    "message": "To confirm, we emailed you a code. Enter it, then press Start fresh."
+  },
+  "syncDoneTitle": {
+    "message": "Sync is on"
+  },
+  "syncDoneCreatedLead": {
+    "message": "This browser now holds the key that encrypts your tabs. Turn on sync in another browser and approve it here."
+  },
+  "syncDoneJoinedLead": {
+    "message": "This browser was approved. Its tabs are encrypted with the same key as your other devices."
+  },
+  "syncDoneButton": {
+    "message": "Show my devices"
+  },
+  "syncRequestTitle": {
+    "message": "A new browser wants to sync"
+  },
+  "syncRequestHint": {
+    "message": "Approve only if the new device shows this number."
+  },
+  "syncRequestApprove": {
+    "message": "Approve"
+  },
+  "syncRequestDeny": {
+    "message": "Not me"
+  },
+  "syncRequestApproved": {
+    "message": "Approved. The new browser joins within a few seconds."
+  },
+  "syncRequestDenied": {
+    "message": "Done. That browser was not added."
+  },
+  "syncJoinBadgeTitle": {
+    "message": "TabsPack: a new browser wants to sync. Open TabsPack to approve it."
+  },
+  "syncErrTooManyRequests": {
+    "message": "Too many browsers are waiting to be approved. Approve or refuse them on a device where sync is on, then ask again."
+  },
+  "syncJoinNumberLabel": {
+    "message": "Number to match: $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "syncFreshButton": {
+    "message": "Start fresh"
+  },
+  "syncTabOpened": {
+    "message": "Opened $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec, 10:42"
+      }
+    }
+  },
+  "syncTabOpenFor": {
+    "message": "open $duration$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "3 days"
+      }
+    }
+  },
+  "syncTabOpenAtLeast": {
+    "message": "Open at least $duration$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "3 days"
+      }
+    }
+  },
+  "syncTabLastUsed": {
+    "message": "last used $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "2 hours ago"
+      }
+    }
+  },
+  "syncTabLastUsedFirst": {
+    "message": "Last used $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "2 hours ago"
+      }
+    }
+  },
+  "syncTabExactTime": {
+    "message": "($time$)",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "10:42"
+      }
+    }
+  },
+  "syncTabOpenedTitle": {
+    "message": "Opened: $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec 2026, 10:42"
+      }
+    }
+  },
+  "syncTabSeenSinceTitle": {
+    "message": "Open since at least: $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec 2026, 10:42"
+      }
+    }
+  },
+  "syncTabLastUsedTitle": {
+    "message": "Last used: $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec 2026, 10:42"
+      }
+    }
+  },
+  "settingsTitle": {
+    "message": "Settings",
+    "description": "Heading of the settings pane."
+  },
+  "themeCycleAria": {
+    "message": "Theme: $theme$. Change theme",
+    "description": "Label of the one button theme switch on narrow screens and in the popup.",
+    "placeholders": {
+      "theme": {
+        "content": "$1"
+      }
+    }
+  },
+  "navGroupTabs": {
+    "message": "Your tabs",
+    "description": "Small section label in the side navigation, above Export, Import and Snapshots."
+  },
+  "navGroupSync": {
+    "message": "Sync",
+    "description": "Small section label in the side navigation, above Devices."
+  },
+  "optionsPaceHint": {
+    "message": "How fast a restore opens tabs. Gentle suits an older machine."
+  },
+  "speedGentle": {
+    "message": "Gentle",
+    "description": "Restore speed preset: small batches, longer pauses."
+  },
+  "speedBalanced": {
+    "message": "Balanced",
+    "description": "Restore speed preset: the default."
+  },
+  "speedFast": {
+    "message": "Fast",
+    "description": "Restore speed preset: large batches, no pause."
+  },
+  "speedCustom": {
+    "message": "Custom",
+    "description": "Restore speed when the stored numbers match no preset, and the disclosure holding those numbers."
+  },
+  "shortcutsChange": {
+    "message": "Change in browser"
+  },
+  "shortcutsFallback": {
+    "message": "Open about:addons, choose the gear, then Manage Extension Shortcuts.",
+    "description": "Shown when the browser offers no way for an extension to open its shortcut page."
+  },
+  "settingsSyncLabel": {
+    "message": "Sync"
+  },
+  "settingsSyncOff": {
+    "message": "Off"
+  },
+  "settingsSyncOn": {
+    "message": "Signed in as $email$. $devices$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      },
+      "devices": {
+        "content": "$2"
+      }
+    }
+  },
+  "unit_devices_one": {
+    "message": "$count$ device",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_devices_other": {
+    "message": "$count$ devices",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "resetSettingsLabel": {
+    "message": "Reset settings"
+  },
+  "undoButton": {
+    "message": "Undo"
+  },
+  "optionsResetUndone": {
+    "message": "Your earlier settings are back."
+  },
+  "optionsToggle": {
+    "message": "Options",
+    "description": "Button that opens the folded export options."
+  },
+  "snapshotMore": {
+    "message": "More",
+    "description": "Button that shows the less common actions on a snapshot row."
+  },
+  "snapshotTagsLabel": {
+    "message": "Tags"
   }
 }

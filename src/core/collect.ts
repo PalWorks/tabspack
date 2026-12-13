@@ -16,6 +16,7 @@ import type {
   Scope,
 } from "../types/session.js";
 import { GROUP_COLORS, type GroupColor, type WindowState, type WindowType } from "../types/tabspack.js";
+import { loadOpened, type OpenedMap } from "./opened.js";
 
 export interface CollectOptions {
   scope: Scope;
@@ -31,6 +32,9 @@ export async function collectSession(
   const platform = await adapter.platform();
   const caps = await adapter.capabilities();
   const rawWindows = await gatherWindows(adapter, options.scope);
+  // When each tab was opened, from the worker's own note: ADR-055. Private
+  // windows are noted too, and leave only if their windows are collected.
+  const opened = await loadOpened(adapter);
 
   const windows: SessionWindow[] = [];
   for (const rawWindow of rawWindows) {
@@ -42,7 +46,7 @@ export async function collectSession(
     if (usable.length === 0) continue;
 
     const groups = caps.tabGroups ? await adapter.queryGroups(rawWindow.id) : [];
-    windows.push(buildWindow(rawWindow, usable, groups, windows.length + 1));
+    windows.push(buildWindow(rawWindow, usable, groups, windows.length + 1, opened));
   }
 
   return {
@@ -83,6 +87,7 @@ function buildWindow(
   rawTabs: RawTab[],
   rawGroups: RawGroup[],
   ordinal: number,
+  opened: OpenedMap = {},
 ): SessionWindow {
   const groupKeys = new Map<number, string>();
   const groups: SessionGroup[] = [];
@@ -133,6 +138,7 @@ function buildWindow(
       openerIndex: openerIndex === position ? null : openerIndex,
       cookieStoreId: rawTab.cookieStoreId ?? null,
       lastAccessed: typeof rawTab.lastAccessed === "number" ? rawTab.lastAccessed : null,
+      ...openedOf(opened, rawTab.id),
     });
   });
 
@@ -192,4 +198,9 @@ function hasBounds(raw: RawWindow): boolean {
 export function normaliseColor(color: string | undefined): GroupColor {
   if (color && (GROUP_COLORS as readonly string[]).includes(color)) return color as GroupColor;
   return "grey";
+}
+
+function openedOf(opened: OpenedMap, id: number | undefined): Pick<SessionTab, "openedAt" | "openedAtExact"> {
+  const entry = id === undefined ? undefined : opened[String(id)];
+  return entry ? { openedAt: entry.at, openedAtExact: entry.exact } : {};
 }

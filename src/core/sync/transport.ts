@@ -64,7 +64,9 @@ export type SyncErrorCode =
   | "too_large"
   | "account_quota"
   | "storage_unavailable"
-  | "not_found";
+  | "not_found"
+  | "too_many_requests"
+  | "same_device";
 
 export interface SyncError {
   code: SyncErrorCode;
@@ -93,15 +95,34 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<SyncErrorCode>([
   "account_quota",
   "storage_unavailable",
   "not_found",
+  "too_many_requests",
+  "same_device",
 ]);
 
-/** The account's wrapped data key, as `GET /v1/keys` returns it. All base64url. */
+/** The account's key id, as `GET /v1/keys` returns it. The key itself never travels. */
 export interface KeyRecord {
   keyId: string;
-  salt: string;
-  wrapped: string;
-  iterations: number;
 }
+
+/** A join request this device made: docs/SYNC.md Table S1, `POST /v1/join`. */
+export interface JoinCreated {
+  joinId: string;
+  expiresAt: number;
+}
+
+/** Another device asking to join, as `GET /v1/join` lists it. `pub` is base64url. */
+export interface JoinRequest {
+  joinId: string;
+  deviceId: string;
+  pub: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export type JoinStatus =
+  | { status: "pending" }
+  | { status: "approved"; keyId: string; grant: string }
+  | { status: "denied" };
 
 export interface VerifyResult {
   token: string;
@@ -156,7 +177,12 @@ export interface SyncTransport {
   authVerify(email: string, code: string, deviceId: string): Promise<SyncResult<VerifyResult>>;
   authReauth(token: string, code: string): Promise<SyncResult<null>>;
   getKeys(token: string): Promise<SyncResult<KeyRecord>>;
-  putKeys(token: string, key: KeyRecord, replaces: string | null): Promise<SyncResult<null>>;
+  putKeys(token: string, keyId: string, replaces: string | null): Promise<SyncResult<null>>;
+  createJoin(token: string, pub: string): Promise<SyncResult<JoinCreated>>;
+  listJoins(token: string): Promise<SyncResult<JoinRequest[]>>;
+  approveJoin(token: string, joinId: string, keyId: string, grant: string): Promise<SyncResult<null>>;
+  getJoin(token: string, joinId: string): Promise<SyncResult<JoinStatus>>;
+  deleteJoin(token: string, joinId: string): Promise<SyncResult<null>>;
   listDevices(token: string): Promise<SyncResult<DeviceList>>;
   putRecord(token: string, upload: RecordUpload): Promise<SyncResult<null>>;
   getRecord(token: string, deviceId: string): Promise<SyncResult<RemoteRecord>>;
@@ -246,12 +272,28 @@ export function createTransport(options: TransportOptions = {}): SyncTransport {
 
     getKeys: (token) => json({ method: "GET", path: "/v1/keys", token }, keyShape),
 
-    async putKeys(token, key, replaces) {
+    async putKeys(token, keyId, replaces) {
       // 201 for a first key, 200 for a replacement: both are success, and
       // neither body is needed beyond being an answer.
-      const answer = await request({ method: "PUT", path: "/v1/keys", token, json: { ...key, replaces } });
+      const answer = await request({ method: "PUT", path: "/v1/keys", token, json: { keyId, replaces } });
       return answer.ok ? { ok: true, value: null } : answer;
     },
+
+    createJoin: (token, pub) =>
+      json({ method: "POST", path: "/v1/join", token, json: { pub } }, (body) =>
+        isRecord(body) && isText(body["joinId"]) && typeof body["expiresAt"] === "number"
+          ? { joinId: body["joinId"], expiresAt: body["expiresAt"] }
+          : null,
+      ),
+
+    listJoins: (token) => json({ method: "GET", path: "/v1/join", token }, joinListShape),
+
+    approveJoin: (token, joinId, keyId, grant) =>
+      plain({ method: "POST", path: `/v1/join/${encodeURIComponent(joinId)}/approve`, token, json: { keyId, grant } }),
+
+    getJoin: (token, joinId) => json({ method: "GET", path: `/v1/join/${encodeURIComponent(joinId)}`, token }, joinStatusShape),
+
+    deleteJoin: (token, joinId) => plain({ method: "DELETE", path: `/v1/join/${encodeURIComponent(joinId)}`, token }),
 
     listDevices: (token) => json({ method: "GET", path: "/v1/devices", token }, deviceListShape),
 
@@ -329,11 +371,28 @@ function isText(value: unknown): value is string {
 }
 
 function keyShape(body: unknown): KeyRecord | null {
+  return isRecord(body) && isText(body["keyId"]) ? { keyId: body["keyId"] } : null;
+}
+
+function joinListShape(body: unknown): JoinRequest[] | null {
+  if (!isRecord(body) || !Array.isArray(body["requests"])) return null;
+  const out: JoinRequest[] = [];
+  for (const raw of body["requests"]) {
+    if (!isRecord(raw) || !isText(raw["joinId"]) || !isText(raw["deviceId"]) || !isText(raw["pub"])) return null;
+    if (typeof raw["createdAt"] !== "number" || typeof raw["expiresAt"] !== "number") return null;
+    out.push({ joinId: raw["joinId"], deviceId: raw["deviceId"], pub: raw["pub"], createdAt: raw["createdAt"], expiresAt: raw["expiresAt"] });
+  }
+  return out;
+}
+
+function joinStatusShape(body: unknown): JoinStatus | null {
   if (!isRecord(body)) return null;
-  const { keyId, salt, wrapped, iterations } = body;
-  if (!isText(keyId) || !isText(salt) || !isText(wrapped)) return null;
-  if (typeof iterations !== "number" || !Number.isSafeInteger(iterations) || iterations < 1) return null;
-  return { keyId, salt, wrapped, iterations };
+  if (body["status"] === "pending") return { status: "pending" };
+  if (body["status"] === "denied") return { status: "denied" };
+  if (body["status"] === "approved" && isText(body["keyId"]) && isText(body["grant"])) {
+    return { status: "approved", keyId: body["keyId"], grant: body["grant"] };
+  }
+  return null;
 }
 
 function deviceListShape(body: unknown): DeviceList | null {
