@@ -4,8 +4,8 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.6 |
-| Date | 2026-09-26 |
+| Version | 1.7 |
+| Date | 2026-12-13 (updated 2026-12-13T14:51:35+00:00: M11 sync, T-719) |
 | Scope and requirement ids | [../PLAN.md](../PLAN.md) |
 | Decisions behind these choices | [DECISIONS.md](DECISIONS.md) |
 | Procedures for doing the work | [PLAYBOOK.md](PLAYBOOK.md) |
@@ -60,7 +60,7 @@ goes up, which is the argument rather than the number. ADR-042.
 
 ### Table R1: Open work
 
-11 rows. Status values: `next` the immediate work, `todo` agreed
+12 rows. Status values: `next` the immediate work, `todo` agreed
 and queued, `doing` in progress, `for a person` blocked on a human rather than
 on effort, `parked` deliberately not now.
 
@@ -106,24 +106,26 @@ them and stays readable without scrolling.
 | 2 | T-509 | 2026-09-24 | Store submissions | M5 | Release | Medium | Critical | next | Three review queues with different rules and different turnaround | Submit to Chrome Web Store, Edge Add-ons and AMO, with a Gecko source archive and build instructions. **Staged 2026-09-26**: version at 1.0.0, four audited packages in `dist/artifacts/`, the Chrome credentials verified read only, and the exact upload call written down in [store/submission.md](store/submission.md) Table T6. Blocked on three things a person has to do: the maintainer's go for a public listing under their own account, an Edge account, and an AMO account. **2026-09-28**: Chrome 1.0.0, resubmitted after a keyword spam rejection (Yellow Argon, other products named in the description), is **live**, and its listing now drives the rating ask and the site's install buttons. 1.1.0 was uploaded through the API the same day, submitted from the dashboard, and is pending review. By the maintainer's decision the next release, 1.1.0, carries the export preview and M9 together, and is the first version Edge and AMO receive. The Firefox manifest now declares Mozilla's data consent, which AMO requires of new extensions |
 | 3 | B-204 | 2026-09-26 | Archive the stale tabs, then close them | v2 | Hygiene | Medium | High | todo | Seeing which tabs died is only half of it. The user still closes three hundred tabs by hand, which is the work they came to avoid, and the obvious shortcut is the one destructive thing TabsPack would ever do | Export the tabs the age filter selects, and only once the file is on disk, close exactly those. Needs a confirmation naming the count, a guarantee that no tab closes before its bytes are written, and an undo that is the file itself. Blocked on nothing but care. B-202, ADR-044 |
 | 4 | B-401 | 2026-09-24 | Pack rendered as a readable page | v4 | Sharing | Medium | High | todo | Sending a colleague a JSON file is not sharing, it is homework | Explored 2026-09-26: [proposals/web-surface.md](proposals/web-surface.md). Splits into a `/viewer/` on the site, which needs no store review and is also a free format converter, and an HTML export in the extension, which is the weaker half. The viewer reuses `src/core/` unchanged: one parser, two surfaces |
-| 5 | T-718 | 2026-11-30 | Cross-device demand test | M10 | Demand | Medium | High | doing | Nobody has asked for cross-device tabs, and building them means accounts, a backend and encryption | A Devices pane that asks, sent by the support route, and counted links to a founding plan on the site with a Pay now button that charges nothing. Acceptance criteria in Table R15. ADR-050 |
-| 6 | B-503 | 2026-09-24 | Specification site and adoption outreach | v5 | Ecosystem | Medium | Medium | todo | A format is a standard only when a second implementation exists | Explored 2026-09-26: [proposals/web-surface.md](proposals/web-surface.md). `/spec/` generated from `docs/SPEC.md` so the two cannot drift, plus a resolvable schema URL, the example corpus and the conformance fixtures. The outreach half waits until there is a published extension to point at |
+| 5 | B-503 | 2026-09-24 | Specification site and adoption outreach | v5 | Ecosystem | Medium | Medium | todo | A format is a standard only when a second implementation exists | Explored 2026-09-26: [proposals/web-surface.md](proposals/web-surface.md). `/spec/` generated from `docs/SPEC.md` so the two cannot drift, plus a resolvable schema URL, the example corpus and the conformance fixtures. The outreach half waits until there is a published extension to point at |
+| 6 | B-605 | 2026-12-13 | Send a tab to another device | v1.4 | Sync | Medium | Medium | todo | Seeing another device's tabs is a pull; there is no way to push a tab you have open here to the machine you are about to use | A per-device inbox on the sync server, encrypted like a record, read when that device's popup or manager opens, opened through the import preview. Its own pull request, after T-719 ships. Acceptance criteria to be written before it starts, sequencing rule 5. ADR-051 |
 | 7 | B-301 | 2026-09-24 | Workspaces | v3 | Workspaces | Large | Medium | todo | Power users run several projects at once and want to switch, not merge | Named sets of windows, one active at a time, switching by close and restore |
-| 8 | B-501 | 2026-09-24 | Validating CLI | v5 | Ecosystem | Medium | Low | todo | A specification nobody can validate against without installing a browser extension will not be adopted | Small node CLI to validate, convert and diff packs, published from the same types |
-| 9 | B-602 | 2026-09-24 | Safari support | Parked | Release | Extra large | Medium | parked | Safari users cannot migrate at all | Needs Xcode packaging and a paid Apple developer account. Revisit after v1 traction |
-| 10 | B-603 | 2026-09-24 | Encrypted and signed packs | Parked | Format | Large | Low | parked | A pack shared over an untrusted channel could be tampered with | Contradicts the human readable principle and adds key management. Only if a concrete user need appears |
+| 8 | B-606 | 2026-12-13 | Sync billing: a trial, then paid | v1.4 | Sync | Large | Medium | todo | Sync costs real money to run (storage, mail, a server) and is free during launch only | A trial, then a paid plan tied to the sync account's email. Stripe, with Creem as the fallback if Stripe cannot serve the account. Its own pull request, with its own ADR and a privacy policy update. Acceptance criteria to be written before it starts, sequencing rule 5 |
+| 9 | B-501 | 2026-09-24 | Validating CLI | v5 | Ecosystem | Medium | Low | todo | A specification nobody can validate against without installing a browser extension will not be adopted | Small node CLI to validate, convert and diff packs, published from the same types |
+| 10 | T-719 | 2026-12-13 | Cross-browser sync, first release | M11 | Sync | Extra large | High | doing | The tabs open on another computer or browser are out of reach without exporting a file there and importing it here, every time. B-604 declined sync and T-718 asked about it; the owner reversed the gate | Optional, end to end encrypted sync to `tabspack-sync.palworks.ai`: sign in by emailed code, a passphrase of at least 12 characters, each install uploads only its own encrypted copy of its open tabs at most every 5 minutes, other devices listed when the popup or manager opens and opened through the import preview. Free during launch. Contract [SYNC.md](SYNC.md), acceptance criteria in Table R16. ADR-051 |
+| 11 | B-602 | 2026-09-24 | Safari support | Parked | Release | Extra large | Medium | parked | Safari users cannot migrate at all | Needs Xcode packaging and a paid Apple developer account. Revisit after v1 traction |
+| 12 | B-603 | 2026-09-24 | Encrypted and signed packs | Parked | Format | Large | Low | parked | A pack shared over an untrusted channel could be tampered with | Contradicts the human readable principle and adds key management. Only if a concrete user need appears |
 
 ### Table R1b: Closed
 
-87 rows. `done` means the acceptance criteria were demonstrably
+90 rows. `done` means the acceptance criteria were demonstrably
 met; `declined` means decided against, with a record in
-[DECISIONS.md](DECISIONS.md).
+[DECISIONS.md](DECISIONS.md); `superseded` means a later decision reversed it, named in the row.
 
 | Rank | Id | Date raised | Task | Phase | Bucket | Effort | Impact | Status | Problem | Recommended solution |
 |---|---|---|---|---|---|---|---|---|---|---|
 | -- | B-202 | 2026-09-24 | Tab age and staleness report | M5 | Hygiene | -- | -- | done | Users keep hundreds of tabs because they cannot see which ones died months ago, and `lastAccessed` was collected, serialized and in the schema but read by nothing | Promoted from v2 into M5 under sequencing rule 5, keeping its id. `src/core/staleness.ts` bands the scope by last use, the export pane states them before anything is written, and one filter drops tabs outside a chosen window. Off by default. A pinned tab and a tab with no timestamp are never stale. ADR-044 |
 | -- | B-601 | 2026-09-24 | New tab page override | Parked | UI | -- | -- | declined | Competitors replace the new tab page to drive engagement | Declined for v1 per ADR-013. Revisit only if users ask, and always as an explicit opt in |
-| -- | B-604 | 2026-09-24 | Cloud sync and accounts | Parked | Format | -- | -- | declined | Users ask for sync because every competitor sells it | Declined by design. The file is the sync mechanism, and no account is a differentiator, not a gap. A demand test runs under T-718 |
+| -- | B-604 | 2026-09-24 | Cloud sync and accounts | Parked | Format | -- | -- | superseded | Users ask for sync because every competitor sells it | Declined by design on 2026-09-24: the file is the sync mechanism. A demand test ran under T-718. **Superseded by ADR-051 on 2026-12-13**: the owner reversed the gate, and optional encrypted sync is built under T-719. The file stays the way to move tabs with no account |
 | -- | T-001 | 2026-09-24 | Initialise the repository | M0 | Foundation | -- | -- | done | No version control, so no history, no branch protection and nothing for CI to trigger on | `git init` on `main`, commit the documentation set, `.gitignore` covering local reference material and build output |
 | -- | T-002 | 2026-09-24 | Build pipeline | M0 | Foundation | -- | -- | done | TypeScript cannot run in a browser and two engines need two outputs from one source | esbuild with a single config producing `dist/chrome` and `dist/firefox`, plus typecheck and lint scripts |
 | -- | T-003 | 2026-09-24 | Manifests for both engines | M0 | Foundation | -- | -- | done | Chromium and Gecko differ in manifest requirements, and a wrong permission set is a store rejection | Two manifests over one source tree. Three required permissions, `tabGroups` optional, `browser_specific_settings` id for Gecko, restrictive CSP |
@@ -204,6 +206,7 @@ met; `declined` means decided against, with a record in
 | -- | T-715 | 2026-09-26 | Send without a mail client | M7 | UI, Release | -- | -- | done | The Support pane's only route assumed a configured mail client, and a large share of people have none: pressing Send opened nothing | The relay in `server/support-worker/` holds the key; the extension asks for its host at the moment Send is pressed and falls back to the mail client on every failure. ADR-039 |
 | -- | T-716 | 2026-09-26 | A public site | M7 | Release, Design | -- | -- | done | Nowhere to link a store listing to, and the privacy policy and terms had no stable public address | Ten pages on GitHub Pages, rendered from one layout by `scripts/gen-site.mjs` and committed, with two checkers and no third party requests. ADR-040 |
 | -- | T-717 | 2026-09-26 | The format's canonical URL points nowhere | M5 | Format | -- | -- | done | `schema/tabspack.v1.schema.json` declared `$id: https://tabspack.dev/...` and tabspack.dev was never registered. A second implementer following the canonical address of the format found nothing, and anybody could have bought it | The `$id` is now `https://palworks.github.io/tabspack/schema/tabspack.v1.schema.json`, the site publishes the schema at exactly that path, and `ruleSchemaId` fails the build on any of three drifts. The Gecko id moved to `tabspack@palworks.ai` in the same change. ADR-043 |
+| -- | T-718 | 2026-11-30 | Cross-device demand test | M10 | Demand | Medium | High | done, retired | Nobody had asked for cross-device tabs, and building them means accounts, a backend and encryption | Shipped in 1.2.0 as a Devices pane that asked by the support route and counted links to a founding plan with a Pay now button that charged nothing. Table R15. **Retired by ADR-051 on 2026-12-13**, when the owner decided to build sync (T-719) without waiting on the test: the extension's founding link and devices-interest message are removed, the relay's `/v1/go/` route stays with nothing linking to it, and the founding page says sync is here and free during launch. ADR-050 |
 | -- | B-101 | 2026-09-24 | Scheduled automatic snapshots | M9 | Durability | Medium | High | done | A user who forgets to save loses the session, which is the failure the product exists to prevent | Interval based snapshot with a rolling limit, off by default, using alarms rather than a timer in a terminated worker. **Built 2026-09-28 in M9**, Table R14: off by default, hourly, four hourly or daily, an unchanged session writes nothing, and the newest N automatic snapshots are kept while older automatic ones are removed, ADR-047. Manual snapshots are never removed |
 | -- | B-102 | 2026-09-24 | Crash and last session recovery | M9 | Durability | Large | High | done | The moment of greatest need is right after a crash, when nothing was exported | Opt in use of the `sessions` API plus the most recent automatic snapshot, surfaced on the manager page. **Built 2026-09-28 in M9**, Table R14 and ADR-048: a rolling recovery copy, set aside on each browser start and compared with what came back once the browser's own restore settles. A real loss is offered on the toolbar, in the popup and on the manager, and opens the preview. Proved in the matrix against a killed and relaunched browser, both ways |
 | -- | B-103 | 2026-09-24 | Snapshot diff and pruning | M9 | Durability | Medium | Low | done | Fifty near identical automatic snapshots are noise, not safety | Show what changed between consecutive snapshots and prune the unchanged ones. **Built 2026-09-28 in M9**, Table R14: compare any snapshot with the one before, open the added or removed tabs in the preview, and tidy runs of unchanged snapshots after a confirmation that names them |
@@ -224,7 +227,9 @@ met; `declined` means decided against, with a record in
 | v3 | Workspaces | Named project sets and switching | B-301 |
 | v4 | Sharing | A pack as a readable page | B-401 |
 | v5 | Ecosystem | CLI, parser package, adoption of the format | B-501 to B-503 |
-| v1.2 | Demand test | Whether cross-device tabs are worth building | T-718 |
+| v1.2 | Demand test | Whether cross-device tabs are worth building. Retired by ADR-051 | T-718 |
+| v1.3 | Sync | Optional end to end encrypted sync of open tabs across browsers and devices, free during launch | T-719 |
+| v1.4 | Sync, continued | Send a tab to another device, and billing for sync | B-605, B-606 |
 
 ## 3. Phase detail
 
@@ -395,7 +400,8 @@ release, 1.1.0.
 ### Table R15: M10 Demand test
 
 Written 2026-11-30 from the T-718 specification and its engineering review. It
-ships as 1.2.0. ADR-050.
+ships as 1.2.0. ADR-050. Retired 2026-12-13 by ADR-051: these criteria describe
+1.2.0 and are kept as history; T-719 removes the extension's half of it.
 
 | # | Acceptance criterion | Proved by |
 |---|---|---|
@@ -412,6 +418,28 @@ ships as 1.2.0. ADR-050.
 | 11 | Neither manifest gains a permission or a host; only the version moves to 1.2.0 | `git diff main -- manifest.*.json` |
 | 12 | Every test names what it protects, what it rejects and what green does not prove | The headers of the test files |
 | 13 | The cross browser smoke runs are as green as on `main` | `npm run smoke`, `npm run smoke:firefox` |
+
+### Table R16: M11 Sync, first release
+
+Written 2026-12-13T14:51:35+00:00 from [SYNC.md](SYNC.md) and the engineering
+review the owner approved that day. It ships as 1.3.0. ADR-051.
+
+| # | Acceptance criterion | Proved by |
+|---|---|---|
+| 1 | A default install holds no sync host permission and makes no sync request. The first request happens only after Sign in is pressed and the browser's prompt is granted; on Firefox the same click asks for `browsingActivity`, retried without it on 115 to 139 | `npm run smoke`, `npm run smoke:firefox`; MANUAL-CHECKS Table M1 row 7 |
+| 2 | Sign in by email and a 6 digit code: one code per email per minute, 5 a day, 20 starts per IP an hour, codes valid 10 minutes with at most 5 attempts; the same answer for known and unknown emails | Sync worker unit tests |
+| 3 | A passphrase under 12 characters is refused before anything is derived. PBKDF2-SHA256 at 600,000 iterations wraps a random AES-GCM data key; a wrong passphrase is an unwrap failure that stores nothing | Sync crypto unit tests |
+| 4 | Every record and device label the server receives is ciphertext bound to account, device, key and counter; a swapped record fails to decrypt, and a lower counter than one seen is refused | Sync crypto and engine unit tests |
+| 5 | Upload cadence: a tab change arms an alarm 30 s later; nothing is sent when the tabs are unchanged; at most one upload every 5 minutes, with a trailing upload for the last change | Sync engine unit tests |
+| 6 | Private windows are never in a record, whatever the export setting says, and sync works with the recovery copy on or off | Sync engine unit tests |
+| 7 | Opening the popup or the manager shows the cached list at once, then refreshes it; Open here goes to the import preview with the same scheme filtering as a file, and nothing opens a tab without it | Unit tests; `npm run smoke`; MANUAL-CHECKS row 7 |
+| 8 | Every error state shows its next step: offline with "as of" time, signed out (401), a device that cannot be read, device cap, too large, wrong passphrase, key mismatch | Unit tests; `npm run smoke` |
+| 9 | Sign out deletes this device's record, row, token and local key; remove deletes another device's record, row and tokens; reset deletes every record and the key and needs a fresh code | Sync worker unit tests; MANUAL-CHECKS row 7 |
+| 10 | Limits hold: an 11th device is refused with `device_cap`, a record over 5 MB with `too_large`, an account over 50 MB with `account_quota`; devices unseen 180 days are purged by the daily cron | Sync worker unit tests |
+| 11 | `scripts/lint.mjs` allows `fetch` in exactly `src/core/relay.ts` and `src/core/sync/transport.ts`, each to its own origin; both manifests list exactly the two optional hosts; the sync worker's route names the sync host and its config holds placeholders only; any `/v1/go/` link in `src/` fails | `test/unit/lint-rules.test.ts`, `npm run lint` |
+| 12 | `PRIVACY.md` 1.6, the site privacy page, `SECURITY.md`, the README and the store texts say what sync sends, what the server cannot read, where it is stored and how to delete it, and that it is optional and free during launch | Review of the diff |
+| 13 | The browser matrix is as green as on `main`, and a two-device sync in real Chromium and Firefox works end to end | `npm run matrix`, `npm run matrix:firefox`; MANUAL-CHECKS rows 7 and 8 |
+| 14 | `npm run verify` passes | `npm run verify` |
 
 ## 4. Sequencing rules
 

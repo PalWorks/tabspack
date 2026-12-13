@@ -4,7 +4,7 @@ Status: describes the code as built through M2. When code and this document dive
 
 ## 1. Shape of the thing
 
-TabsPack is a browser extension with no runtime dependencies beyond one polyfill, and no network access except one request the user grants at the point of use: the Support pane's Send button, which posts to the relay in `server/support-worker/` and nothing else. ADR-039. All other state is local. There are four execution contexts and a rule about each.
+TabsPack is a browser extension with no runtime dependencies beyond one polyfill, and no network access except two requests the user grants at the point of use: the Support pane's Send button, which posts to the relay in `server/support-worker/` (ADR-039), and, only after the user signs in, optional encrypted sync with the server in `server/sync-worker/` (ADR-051, section 11). All other state is local. There are four execution contexts and a rule about each.
 
 ### Table A1: Execution contexts
 
@@ -14,7 +14,7 @@ TabsPack is a browser extension with no runtime dependencies beyond one polyfill
 | Popup | `src/ui/popup/` | While open, closes on focus loss | One click export, tab count, an import button that hands off to the manager page and a gear that opens settings. Never a file dialog, never a long task |
 | Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Import, preview, selection, restore, snapshot list. All file input and output. This is where the product actually lives |
 | Settings and About | `src/ui/manager/settings-panel.ts` | While open | Two panes of the manager page, not a page of their own: a setting that belongs to a task lives with that task, and these hold what belongs to none. Written the moment it changes, no Save button, because a settings page with one invents a state where what you see is not what is in force. ADR-028 |
-| Devices | `src/ui/manager/devices-panel.ts` | While open | A pane of the manager page, T-718. Asks whether cross-device tabs are worth building. Composes the answer in `core/support.ts`, shows it in full, and sends it exactly as Support does. After it has gone, shows the one counted link, to the founding plan: ADR-050 |
+| Devices | `src/ui/manager/devices-panel.ts` | While open | A pane of the manager page, added by T-718 to ask whether cross-device tabs were worth building (ADR-050). ADR-051 retires that question and its counted link; from T-719 the cross-device surface is sync, section 11 |
 | Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that can make a request, and only after the browser has granted the relay's host: ADR-035, ADR-039 |
 | Placeholder page | `src/ui/placeholder/` | Until the user closes the tab | Lists the addresses a restore could not open, as inert text. Opened by a restore, never by the user |
 
@@ -62,7 +62,9 @@ src/
     urls.ts               which addresses an extension may open, and why not
     rating.ts             when to ask for a rating, and when to stop: ADR-036
     restore.ts            Session to browser state, throttle and discard policy
-    relay.ts              the only file permitted to make a request: ADR-039
+    relay.ts              one of the two files permitted to make a request: ADR-039
+    sync/                 optional encrypted sync, contract in docs/SYNC.md: ADR-051
+      transport.ts        the other file permitted to make a request, to SYNC_ORIGIN only
     support.ts            composes the support message, and carries no tab data
     unsuspend.ts          a suspender's wrapper read back to the real page: ADR-023
     adapters/             foreign format readers, one file per source
@@ -271,13 +273,27 @@ No framework, no runtime bundler, no CSS preprocessor. Two manifests, one source
 tree. Output per target under `dist/chrome/` and `dist/firefox/`.
 
 Project rules are enforced by `scripts/lint.mjs` rather than an eslint plugin:
-the adapter boundary, no `innerHTML`, no network call or remote resource, no
-unexplained `any`, and the manifest permission set. See ADR-014.
+the adapter boundary, no `innerHTML`, no network call or remote resource outside
+the two fetch files, no unexplained `any`, and the manifest permission set. See
+ADR-014. The network rules live in `scripts/lib/lint-rules.mjs` so a unit test
+can feed them fixtures.
 
 Why TypeScript: the published JSON Schema is generated from `src/types/tabspack.ts`, so the types are the specification's machine readable source. Migrations between schema versions are the other place where types prevent silent data loss.
 
 ## 10. What is deliberately absent
 
-One server, `server/support-worker/`, which exists to hold a mail key the extension must not ship, receives only what a user typed into the Support pane, and stores nothing. No analytics. No message passing to other extensions. No content scripts, because nothing needs to run inside a page. No `<all_urls>`, and no host permission at all until a user grants one. No remote code, which is also a hard store policy requirement.
+Two servers. `server/support-worker/` exists to hold a mail key the extension must not ship, receives only what a user typed into the Support pane, and stores nothing. `server/sync-worker/` exists only for people who sign in to sync, and stores opaque encrypted records it cannot read (section 11). No analytics. No message passing to other extensions. No content scripts, because nothing needs to run inside a page. No `<all_urls>`, and no host permission at all until a user grants one. No remote code, which is also a hard store policy requirement.
 
-Exactly one file in `src/` may make a request, `src/core/relay.ts`, and only with `fetch`. `scripts/lint.mjs` fails the build on any transport anywhere else, and on `XMLHttpRequest`, `EventSource`, `WebSocket` or `importScripts` even there. The relay's address is written in four places, and a lint rule fails the build if they disagree.
+Exactly two files in `src/` may make a request, `src/core/relay.ts` and `src/core/sync/transport.ts`, each only with `fetch` and each only to its own origin. `scripts/lint.mjs` fails the build on any transport anywhere else, and on `XMLHttpRequest`, `EventSource`, `WebSocket` or `importScripts` even there. Each address is written in four places (its source constant, both manifests and its worker's route), and a lint rule fails the build if they disagree.
+
+## 11. Sync
+
+Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. The contract between the extension and the server, routes, limits, storage, encryption and client behaviour, is [SYNC.md](SYNC.md), and it is the authority: this section only places sync in the architecture.
+
+- **Where it lives.** `src/core/sync/` in the extension; `server/sync-worker/` on Cloudflare (D1 for the index, R2 for the records) at `tabspack-sync.palworks.ai`.
+- **One writer per record.** Each install uploads only its own encrypted copy of its open tabs and reads the others. The server never merges, parses or decrypts.
+- **Encryption is in the extension, with WebCrypto only.** PBKDF2-SHA256 at 600,000 iterations over a passphrase of at least 12 characters wraps a random AES-GCM data key, held as a non-extractable key in IndexedDB.
+- **Capture is its own.** The sync engine collects the session itself, excluding private windows, and never reads the recovery copy.
+- **When it talks.** Uploads ride the worker's alarm, at most every 5 minutes and only when the tabs changed. Reads happen when the popup or the manager opens.
+- **Opening tabs** goes through `loadPack` and the import preview, exactly like a file.
+- **Permission.** The sync origin is an optional host permission, asked for when the person presses Sign in; a default install makes no sync request.

@@ -8,7 +8,11 @@ Read this before "fixing" anything listed here. Every entry is either a browser 
 |---|---|---|
 | No cookies, tokens, form state or local storage in an export | An export file would become a credential. It is emailed, put in cloud storage and shared with colleagues | Exports carry URLs and structure only. Stated in `PRIVACY.md` and in the store listing |
 | No telemetry, so no in product metrics | ADR-005 | Quality is measured by issue reports and by the test matrix |
-| No cloud sync, no accounts | Offline first and no account principles | The export file is the sync mechanism |
+| No account for anything but sync, and sync is optional | Offline first and no account principles. ADR-051 made sync the one exception | The export file still moves tabs with no account. Sync is off until the person signs in |
+| A forgotten sync passphrase cannot be recovered | The server holds only data it cannot read, by design: ADR-051 | Reset sync deletes everything the server holds; each device then uploads again under a new passphrase. Nothing on the server is recoverable without the passphrase, by anyone |
+| Sync shows other devices' tabs; it does not merge them or send a tab to a device | Each install writes only its own record: [SYNC.md](SYNC.md). Send to device is B-605 | Open the tabs you want here through the import preview |
+| Sync uploads at most every 5 minutes, and the list refreshes when the popup or manager opens | Bounded cost on the server and the battery: ADR-051 | The list shows its "as of" time |
+| Private windows are never synced | Private browsing should not leave the machine, encrypted or not | Export a private window to a file if you mean to keep it |
 | Snapshots do not follow the user across machines | ADR-007, `storage.sync` cannot hold them | Export a file |
 | Plain text and flat JSON exports do not round trip | They carry no window, order or group information | The UI labels them as one way. `.tabspack.json` is the round trip format |
 | Incognito windows are excluded by default | Private browsing state should not silently land in a file | Opt in through settings, gated by the browser level incognito permission |

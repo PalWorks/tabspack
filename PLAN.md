@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.4 |
-| Date | 2026-09-26 |
-| Status | M0 to M9 built and verified. 1.0.0 live on the Chrome Web Store; 1.1.0, with the export preview, M9 durability and recent sessions, submitted there on 2026-09-28 and pending review |
+| Version | 0.5 |
+| Date | 2026-12-13 (updated 2026-12-13T14:51:35+00:00 for T-719, ADR-051) |
+| Status | M0 to M9 built and verified. 1.0.0 live on the Chrome Web Store; 1.1.0, with the export preview, M9 durability and recent sessions, submitted there on 2026-09-28 and pending review. 1.3.0, in progress, adds optional encrypted sync (M11, T-719, ADR-051) |
 | Supersedes | `docs/history/TabPack_BRD_PRD_v0.9.md` (BRD and PRD v0.9, 2026-07-14) |
 | Normative format spec | [docs/SPEC.md](docs/SPEC.md) |
 | Sequencing and exit tests | [docs/ROADMAP.md](docs/ROADMAP.md) |
@@ -47,13 +47,13 @@ A browser migration tool, a session exchange tool, a workspace packaging tool.
 
 ## 4. Design principles
 
-1. Offline first. No network call is made by the extension in v1.
+1. Offline first. Every core function works with no network. The extension makes no network call except the two optional ones the user starts: a support message (ADR-039) and, after sign-in, encrypted sync (ADR-051).
 2. Privacy first. No cookies, no tokens, no form data, no telemetry.
 3. Open specification, versioned and published.
 4. Human readable files. A person with a text editor can read and hand edit an export.
 5. Zero vendor lock in. Import from competitors, export to a format competitors can read.
 6. One codebase across browsers, with capability detection rather than browser sniffing.
-7. No account required, ever, for core function.
+7. No account required, ever, for core function. Sync is optional and the only thing that needs an account.
 
 ## 5. Browsers
 
@@ -87,7 +87,11 @@ US-5 and US-6 were absent from v0.9 and are now in scope. US-5 is the migration 
 
 In scope for v1: export current window, selected tabs or all windows. Export to `.tabspack.json`, plain text URL list, and clipboard. Import `.tabspack.json`, plain text, generic JSON, and the foreign formats in Table P4. Validate, preview, select, restore into the current window or new windows. Named snapshots stored locally. Settings, filters, keyboard shortcuts, light and dark theme, i18n scaffold with English shipped.
 
-Out of scope for v1, in roughly the order it might arrive later: automatic scheduled saves, crash and last session recovery, duplicate detection across snapshots, workspace management, sharing links, cloud sync, accounts, encryption, digital signatures, a native app, a CLI, editor and chat integrations, AI features of any kind.
+In scope since 1.3.0, under ADR-051 and [docs/SYNC.md](docs/SYNC.md): optional encrypted sync. Sign in by an emailed 6 digit code, a passphrase of at least 12 characters that encrypts tabs and device names end to end, each install uploading only its own encrypted copy of its open tabs (never private windows) at most every 5 minutes when they changed, other devices' tabs listed when the popup or manager opens and opened here through the import preview, and sign out, remove a device and reset sync. Free during launch. FR-501 to FR-510, NFR-010 to NFR-012.
+
+Agreed for later, each in its own pull request: send a tab to another device, and sync billing (a trial, then paid). Both are rows in [docs/ROADMAP.md](docs/ROADMAP.md) Table R1.
+
+Out of scope for v1, in roughly the order it might arrive later: automatic scheduled saves, crash and last session recovery, duplicate detection across snapshots, workspace management, sharing links, accounts and encryption for anything other than sync, digital signatures, a native app, a CLI, editor and chat integrations, AI features of any kind.
 
 Out of scope permanently: cookies, session tokens, form state, local storage or anything else that would make an export file a credential.
 
@@ -178,6 +182,23 @@ Requirement ids are stable and are referenced by task rows in `docs/ROADMAP.md` 
 | FR-405 | Light, dark and system theme |
 | FR-406 | i18n through `__MSG_*` with English complete, other locales community contributed |
 
+### Table P6b: Sync, ADR-051
+
+The contract is [docs/SYNC.md](docs/SYNC.md). Added 2026-12-13T14:51:35+00:00 for T-719.
+
+| Id | Requirement |
+|---|---|
+| FR-501 | Sign in with an email address and a 6 digit code sent to it. No password |
+| FR-502 | A passphrase of at least 12 characters encrypts every record and device name in the extension before upload. The server cannot read either |
+| FR-503 | Each install uploads only its own encrypted copy of its open tabs, never another device's, and never a private window |
+| FR-504 | Upload at most once every 5 minutes, and only when the tabs changed since the last upload. Independent of the recovery copy and its setting |
+| FR-505 | When the popup or the manager opens, list the other devices from the last cached list at once, then refresh it |
+| FR-506 | Open another device's tabs here only through the import preview, with the same URL scheme filtering as a file |
+| FR-507 | Every failure has a state with a next step: offline, signed out, a device that cannot be read, the device cap, a record too large, a wrong passphrase, a key mismatch |
+| FR-508 | Sign out, remove another device, and reset sync, which deletes every record and the key on the server |
+| FR-509 | Server limits: 10 devices per account, 5 MB per record, 50 MB per account, devices unseen for 180 days purged |
+| FR-510 | No sync request and no sync host permission before the person presses Sign in |
+
 ## 11. Non functional requirements
 
 Each is measurable and each becomes a test. The v0.9 targets for startup and memory were removed because an MV3 service worker has no meaningful startup time, it is event driven and terminated when idle, and extension memory is not assertable from inside the extension.
@@ -191,10 +212,13 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | NFR-003 | A 1000 tab file stays under 400 KB with favicons stripped | Byte size of the fixture export |
 | NFR-004 | Restore 200 tabs with no single UI block longer than 200 ms | Long task observation during restore, throttled creation plus discard enabled |
 | NFR-005 | The manager page opens a 5000 tab file without crashing | Fixture load and preview render |
-| NFR-006 | Zero network requests from the extension | Automated check that no fetch, XHR or remote resource appears in the built bundle, plus manual devtools verification |
-| NFR-007 | Zero host permissions at install, four required permissions (`alarms` added in M9, ADR-048) | Manifest assertion in CI |
+| NFR-006 | Zero network requests from the extension, except the two optional ones the user starts (support Send, ADR-039; sync after sign-in, ADR-051) | `scripts/lint.mjs` allows `fetch` in exactly `src/core/relay.ts` and `src/core/sync/transport.ts` and no other transport or remote resource anywhere, plus manual devtools verification |
+| NFR-007 | Zero host permissions at install, four required permissions (`alarms` added in M9, ADR-048), and exactly two optional hosts, the relay and the sync origin (ADR-051) | Manifest assertion in CI |
 | NFR-008 | Works fully offline | Airplane mode run of the full export and import path |
 | NFR-009 | No telemetry, no analytics, no remote logging | Code review gate, stated in `PRIVACY.md` |
+| NFR-010 | Sync keys come only from WebCrypto: PBKDF2-SHA256 at 600,000 iterations over a passphrase of at least 12 characters, wrapping a random AES-GCM 256 data key. No crypto library, no WebAssembly | Unit tests of the crypto module, and review of the manifest CSP, which stays `script-src 'self'` with no `'wasm-unsafe-eval'` |
+| NFR-011 | The server holds only ciphertext for tabs and device names | A unit test that the uploaded body and label contain no URL or title of the captured session |
+| NFR-012 | Every sync request uses `credentials: "omit"`, `referrerPolicy: "no-referrer"`, `cache: "no-store"` and a timeout | Unit tests of `src/core/sync/transport.ts` |
 
 ## 12. Permissions
 
@@ -209,7 +233,10 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | `tabGroups` | Optional, requested on first use | Chrome shows an update warning for newly added required permissions. Requesting at first use avoids it |
 | `offscreen` | Never | Not needed. The background writes a file through a data URL on Chromium and a blob URL on Gecko, and the clipboard is only ever written from a page: ADR-021 supersedes ADR-015 |
 | `sessions` | Optional, requested from the Show recently closed button, since 1.1.0 | The browser's recently closed list, and reopening an entry with its history |
-| Host permissions | None | Never needed. Export Tabs asking for `<all_urls>` is a review risk we will not repeat |
+| `https://tabspack-support.palworks.ai/*` | Optional host, requested when the user presses Send in the Support pane, since 1.0.0 | Delivers a support message the user wrote and read. ADR-039 |
+| `https://tabspack-sync.palworks.ai/*` | Optional host, requested when the user presses Sign in for sync, since 1.3.0 | Signs in by emailed code and stores this device's encrypted copy of its open tabs, and reads the other devices' encrypted copies. Nothing readable leaves the machine. ADR-051 |
+| Firefox data collection `browsingActivity` | Optional, asked in the same click as the sync host, since 1.3.0 | The encrypted tab copy counts as browsing activity under Mozilla's categories, even though the server cannot read it. Firefox 115 to 139 do not know the key and the request is retried without it. ADR-051 |
+| Required host permissions | None | Never needed. Export Tabs asking for `<all_urls>` is a review risk we will not repeat |
 
 ## 13. Capability matrix
 

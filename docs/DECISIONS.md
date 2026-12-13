@@ -955,3 +955,47 @@ Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry
 
 **Consequence.** `server/support-worker/worker.js` gains the route and `kindForSubject`, pinned by `test/unit/worker.test.ts`, which was written against the unchanged worker first. `scripts/check-site.mjs` fails when a redirect target page is missing. `npm run relay:tally` counts any period, since the dashboard reads 30 days. A count is a click, not a person, and anyone can replay one, which is why it is read alongside the people who wrote in.
 
+
+---
+
+## ADR-051: Optional encrypted sync, a second request to a second address
+
+Date 2026-12-13 (written 2026-12-13T14:51:35+00:00). Status accepted, approved by the owner in an engineering review on 2026-12-13. Implements T-719. Supersedes ADR-039 where it says one request, one address and one file. Amends ADR-005 (no telemetry), ADR-040 (the site) and ADR-050 (the painted door, now retired). Supersedes the decline of B-604.
+
+**Context.** B-604 declined sync by design: the file is the sync mechanism. ADR-050 put a painted door in front of the idea to learn whether anyone wanted it before building accounts, a backend and encryption. The owner has reversed that gate and decided to build the first release now, rather than wait for the door to answer. The problem it solves is the one the founding page described: the tabs open on another computer or another browser are out of reach without exporting a file there and carrying it here.
+
+Sync means TabsPack's network surface grows for the first time since ADR-039: a second address, a second file that may make a request, an account identity, and tab data leaving the machine. Every one of those has to be optional, encrypted where it carries tabs, and checkable by a reviewer in minutes.
+
+**Options considered.**
+
+| | Cost |
+|---|---|
+| Keep the file as the only way (status quo) | Nothing to run or secure. Leaves the cross-device problem to a manual export and import on every machine, every time |
+| Sign in by emailed code, with a passphrase for end to end encryption | **Chosen.** An email gives billing and support a stable identity and a recovery path for the account (never for the data). The passphrase keeps every tab unreadable to the server. Costs an account system, a mail sender, and one more thing to remember |
+| A pairing key shared between devices, with no email | No personal data at all, but no identity to attach a later subscription or a support request to, and a lost key strands every device. Rejected because billing and support need an email identity |
+| Argon2 for the passphrase instead of PBKDF2 | Stronger against offline guessing per unit of cost, but needs WebAssembly, so the extension CSP would have to allow `'wasm-unsafe-eval'`, and a runtime dependency (AGENTS.md hard rule 6). Rejected. PBKDF2-SHA256 is in WebCrypto with no dependency |
+
+**Decisions.** The contract is [SYNC.md](SYNC.md); this records why.
+
+1. **Sign in by a 6 digit code sent to an email address.** No password is stored anywhere. Codes are short lived, attempt limited and stored only as a peppered hash.
+2. **A passphrase of at least 12 characters encrypts everything.** PBKDF2-SHA256 with 600,000 iterations derives a key that wraps one random AES-GCM data key per account. Tabs and device names are encrypted with that data key in the extension. The server stores opaque blobs and can read neither.
+3. **Each install uploads only its own copy of its open tabs.** No merging, no shared record, nothing the server has to understand. Private windows are never synced.
+4. **Sync is independent of the recovery copy.** It takes its own capture and works whether the recovery copy is on or off.
+5. **Uploads at most every 5 minutes, and only when the tabs changed.** Other devices are fetched when the popup or the manager opens, not in the background.
+6. **Opening another device's tabs goes through the import preview**, exactly like a file. Nothing opens a tab without it (DOMAIN business rule 4).
+7. **Sign out, remove a device and reset sync** are all in the extension. Reset deletes every record and the key on the server.
+8. **Server limits:** 10 devices per account, 5 MB per record, 50 MB per account, and a device unseen for 180 days is purged.
+9. **Where it runs:** Cloudflare (D1 for the index, R2 for the records) at `tabspack-sync.palworks.ai`. Sign-in mail goes through Resend from a sender of its own, not the support sender.
+10. **The host is an optional permission, asked for when the person presses Sign in.** A default install holds no sync permission and makes no sync request. On Firefox the same click asks for the `browsingActivity` data collection category.
+11. **Exactly two files may make a request,** `src/core/relay.ts` and `src/core/sync/transport.ts`, each to its own fixed origin, and both origins are optional host permissions. `scripts/lint.mjs` enforces the two files, the two origins in both manifests, the sync worker's route, and placeholders in its committed config.
+12. **Free during launch.** Billing (a trial, then paid) and send-to-device come later, each in its own pull request and with its own decision where one is needed.
+13. **The painted door is retired.** The extension's founding link and the devices-interest message go. The relay keeps its `/v1/go/` route, and nothing links to it: the lint rule now fails any `/v1/go/` link in `src/`. The founding page on the site says sync is here and free during launch, and the thanks page stays, with honest text, because the relay still redirects to it.
+
+**What was given up.**
+
+- "Your tabs never leave your machine" in its absolute form. It now holds for everyone who does not sign in, and for everyone who does, the tabs leave only encrypted with a key the server never sees.
+- "No account, ever, for core function" still holds: sync is not core function, and nothing else needs an account.
+- A forgotten passphrase cannot be recovered. The only way back is Reset sync, which deletes what the server holds; each device then uploads again under a new passphrase.
+- Whoever holds the database can try to guess passphrases offline against the wrapped key. The 12 character minimum and the 600,000 iterations are the defence, and a weak passphrase is still weak.
+
+**Consequence.** `PRIVACY.md` goes to version 1.6 with a section on sync; `SECURITY.md` gains the account, token, email code and offline guessing surfaces; PLAN.md section 4 and Table P8 change; AGENTS.md hard rules 3 and 4 and section 4 change; the version moves to 1.3.0. The store listings describe sync and its permission plainly and say it is optional and free during launch.
