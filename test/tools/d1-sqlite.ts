@@ -13,7 +13,7 @@
  *
  * R2 is a map of bytes with switches to make a put or a delete fail.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type {
@@ -26,7 +26,7 @@ import type {
 
 export type DatabaseSyncClass = typeof DatabaseSync;
 
-const MIGRATION = path.resolve("server", "sync-worker", "migrations", "0001_init.sql");
+const MIGRATIONS = path.resolve("server", "sync-worker", "migrations");
 
 type Value = string | number | bigint | null | Uint8Array;
 
@@ -35,7 +35,10 @@ export class D1Sqlite implements D1DatabaseLike {
 
   constructor(Database: DatabaseSyncClass) {
     this.db = new Database(":memory:");
-    this.db.exec(readFileSync(MIGRATION, "utf8"));
+    // Every migration in order, as `wrangler d1 migrations apply` runs them.
+    for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
+      this.db.exec(readFileSync(path.join(MIGRATIONS, file), "utf8"));
+    }
   }
 
   prepare(sql: string): D1PreparedStatementLike {

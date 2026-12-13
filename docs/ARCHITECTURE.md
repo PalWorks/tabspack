@@ -292,7 +292,7 @@ Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. The contract between the ext
 
 - **Where it lives.** `src/core/sync/` in the extension; `server/sync-worker/` on Cloudflare (D1 for the index, R2 for the records) at `tabspack-sync.palworks.ai`.
 - **One writer per record.** Each install uploads only its own encrypted copy of its open tabs and reads the others. The server never merges, parses or decrypts.
-- **Encryption is in the extension, with WebCrypto only.** PBKDF2-SHA256 at 600,000 iterations over a passphrase of at least 12 characters wraps a random AES-GCM data key, held as a non-extractable key in IndexedDB.
+- **Encryption is in the extension, with WebCrypto only.** A random AES-GCM 256 data key, made by the first device and held in IndexedDB as an extractable key so it can be handed on, encrypts every record and label. A new device is approved on one that already syncs: it sends an ECDH P-256 public key, and the approving device returns the data key wrapped for it (ECDH, HKDF-SHA256, AES-GCM) after both show the same 2 digit number. There is no passphrase (ADR-053).
 - **Capture is its own.** The sync engine collects the session itself, excluding private windows, and never reads the recovery copy.
 - **When it talks.** Uploads ride the worker's alarm, at most every 5 minutes and only when the tabs changed. Reads happen when the popup or the manager opens.
 - **Opening tabs** goes through `loadPack` and the import preview, exactly like a file.

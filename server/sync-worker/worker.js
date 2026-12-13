@@ -43,8 +43,18 @@ const FRESH_MS = 10 * 60_000;
 const MAX_JSON_BYTES = 16_384;
 /** A label envelope holds four short strings; this is generous for that. */
 const MAX_LABEL_CHARS = 4_096;
-/** Bounds on the key material, all base64url text. */
+/** Bounds on ids, all base64url text. */
 const MAX_KEY_FIELD_CHARS = 1_024;
+
+/** Join requests, T-720: docs/SYNC.md Table S1 and the note under Table S2. */
+const JOIN_TTL_MS = 15 * 60_000;
+const JOIN_MAX_PENDING = 5;
+const JOIN_PER_HOUR = 30;
+/** A raw uncompressed P-256 public key, base64url: 65 bytes is 87 characters. */
+const JOIN_PUB_CHARS = 87;
+/** ephemeralPub(65) || iv(12) || sealed key (32) || tag (16) = 125 bytes, 167 characters. */
+const GRANT_CHARS = 167;
+const JOIN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Rate events older than this are no use to any limit above. */
 const RATE_EVENT_KEEP_MS = 2 * DAY_MS;
@@ -101,7 +111,10 @@ async function route(request, env, ctx) {
     (path === "/v1/keys" && (method === "GET" || method === "PUT")) ||
     (path === "/v1/devices" && method === "GET") ||
     (path.startsWith("/v1/devices/") && ["GET", "PUT", "DELETE"].includes(method)) ||
-    (path === "/v1/account/data" && method === "DELETE");
+    (path === "/v1/account/data" && method === "DELETE") ||
+    (path === "/v1/join" && (method === "GET" || method === "POST")) ||
+    (/^\/v1\/join\/[^/]+$/.test(path) && (method === "GET" || method === "DELETE")) ||
+    (/^\/v1\/join\/[^/]+\/approve$/.test(path) && method === "POST");
   if (!known) return error(404, "not_found");
 
   const auth = await authenticate(request, env);
@@ -111,6 +124,15 @@ async function route(request, env, ctx) {
   if (path === "/v1/keys") return method === "GET" ? getKey(env, auth) : putKey(request, env, auth);
   if (path === "/v1/devices") return listDevices(env, auth);
   if (path === "/v1/account/data") return resetAccount(env, auth);
+  if (path === "/v1/join") return method === "POST" ? createJoin(request, env, auth) : listJoins(env, auth);
+  if (path.startsWith("/v1/join/")) {
+    const rest = path.slice("/v1/join/".length);
+    const approving = rest.endsWith("/approve");
+    const joinId = approving ? rest.slice(0, -"/approve".length) : rest;
+    if (!JOIN_ID.test(joinId)) return error(404, "not_found");
+    if (approving) return approveJoin(request, env, auth, joinId);
+    return method === "GET" ? readJoin(env, auth, joinId) : deleteJoin(env, auth, joinId);
+  }
 
   let id;
   try {
@@ -312,23 +334,23 @@ async function authenticate(request, env) {
 /* Keys -------------------------------------------------------------------- */
 
 async function getKey(env, auth) {
-  const row = await env.DB.prepare("SELECT key_id, key_salt, key_wrapped, key_iterations FROM accounts WHERE id = ?")
-    .bind(auth.accountId)
-    .first();
-  if (row === null || row.key_id === null) return error(404, "no_key");
-  return json({ keyId: row.key_id, salt: row.key_salt, wrapped: row.key_wrapped, iterations: row.key_iterations }, 200);
+  const keyId = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
+  if (keyId === null || keyId === undefined) return error(404, "no_key");
+  return json({ keyId }, 200);
 }
 
+/**
+ * Registers the account's key id. The key itself never comes here: the first
+ * device makes it and hands it to the others through join grants (ADR-053).
+ */
 async function putKey(request, env, auth) {
   const body = await readJson(request);
-  const fields = body === null ? null : [body.keyId, body.salt, body.wrapped];
-  const iterations = body?.iterations;
+  const keyId = body?.keyId;
   const replaces = body?.replaces ?? null;
   if (
-    fields === null ||
-    !fields.every((value) => typeof value === "string" && value.length <= MAX_KEY_FIELD_CHARS && B64URL.test(value)) ||
-    !Number.isSafeInteger(iterations) ||
-    iterations < 1 ||
+    typeof keyId !== "string" ||
+    keyId.length > MAX_KEY_FIELD_CHARS ||
+    !B64URL.test(keyId) ||
     (replaces !== null && typeof replaces !== "string")
   ) {
     return error(400, "bad_request");
@@ -336,27 +358,165 @@ async function putKey(request, env, auth) {
 
   const current = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
   const t = now(env);
-  const set = "UPDATE accounts SET key_id = ?, key_salt = ?, key_wrapped = ?, key_iterations = ?, key_updated_at = ? ";
+  const set = "UPDATE accounts SET key_id = ?, key_updated_at = ? ";
 
   if (current === null || current === undefined) {
     // No key yet. A client that names one to replace thinks there is a key,
     // which means it missed a reset: refuse rather than guess.
     if (replaces !== null) return error(409, "key_mismatch");
-    const done = await env.DB.prepare(`${set}WHERE id = ? AND key_id IS NULL`)
-      .bind(body.keyId, body.salt, body.wrapped, iterations, t, auth.accountId)
-      .run();
+    const done = await env.DB.prepare(`${set}WHERE id = ? AND key_id IS NULL`).bind(keyId, t, auth.accountId).run();
     if (Number(done.meta?.changes ?? 0) === 0) return error(409, "key_mismatch");
     return json({ ok: true }, 201);
   }
 
-  // Replacing a key locks every other device out until it has the new
-  // passphrase, so it takes a code mailed within the last ten minutes.
+  // Replacing a key locks every other device out until it is approved again,
+  // so it takes a code mailed within the last ten minutes.
   if (!auth.fresh) return error(403, "reauth_required");
   if (replaces !== current) return error(409, "key_mismatch");
-  const done = await env.DB.prepare(`${set}WHERE id = ? AND key_id = ?`)
-    .bind(body.keyId, body.salt, body.wrapped, iterations, t, auth.accountId, current)
-    .run();
+  const done = await env.DB.prepare(`${set}WHERE id = ? AND key_id = ?`).bind(keyId, t, auth.accountId, current).run();
   if (Number(done.meta?.changes ?? 0) === 0) return error(409, "key_mismatch");
+  return json({ ok: true }, 200);
+}
+
+/* Join requests, T-720 ---------------------------------------------------- */
+
+/**
+ * A new device asks to be let in, with its public key. One request per
+ * device: a new one replaces its old one. The cap counts other devices'
+ * pending requests only, so a device can always ask again.
+ */
+async function createJoin(request, env, auth) {
+  const body = await readJson(request);
+  const pub = body?.pub;
+  if (typeof pub !== "string" || pub.length !== JOIN_PUB_CHARS || !B64URL.test(pub) || !pub.startsWith("B")) {
+    return error(400, "bad_request");
+  }
+  const t = now(env);
+  const bucket = `join:${await sha256(`${auth.accountId}:${env.CODE_PEPPER ?? ""}`)}`;
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(at) AS oldest FROM rate_events WHERE bucket = ? AND at > ?")
+    .bind(bucket, t - HOUR_MS)
+    .first();
+  if (Number(recent?.n ?? 0) >= JOIN_PER_HOUR) return limited(Number(recent.oldest) + HOUR_MS - t);
+  const pending = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM joins WHERE account_id = ? AND device_id != ? AND status = 'pending' AND expires_at > ?",
+  )
+    .bind(auth.accountId, auth.deviceId, t)
+    .first("n");
+  if (Number(pending ?? 0) >= JOIN_MAX_PENDING) return error(429, "too_many_requests");
+
+  const joinId = randomId(16);
+  const expiresAt = t + JOIN_TTL_MS;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM joins WHERE account_id = ? AND device_id = ?").bind(auth.accountId, auth.deviceId),
+    env.DB.prepare(
+      "INSERT INTO joins (id, account_id, device_id, pub, created_at, expires_at, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')",
+    ).bind(joinId, auth.accountId, auth.deviceId, pub, t, expiresAt),
+    env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(bucket, t),
+  ]);
+  return json({ joinId, expiresAt }, 201);
+}
+
+async function listJoins(env, auth) {
+  const { results } = await env.DB.prepare(
+    "SELECT id, device_id, pub, created_at, expires_at FROM joins " +
+      "WHERE account_id = ? AND device_id != ? AND status = 'pending' AND expires_at > ? ORDER BY created_at",
+  )
+    .bind(auth.accountId, auth.deviceId, now(env))
+    .all();
+  return json(
+    {
+      requests: results.map((row) => ({
+        joinId: row.id,
+        deviceId: row.device_id,
+        pub: row.pub,
+        createdAt: row.created_at,
+        expiresAt: row.expires_at,
+      })),
+    },
+    200,
+  );
+}
+
+/**
+ * Another device of the account lets the new one in. The grant is opaque
+ * here: the data key sealed to the new device's public key, which only the
+ * new device can open. The key id must be the account's current one, so an
+ * approval from a device left behind by Start fresh hands over nothing stale.
+ */
+async function approveJoin(request, env, auth, joinId) {
+  const body = await readJson(request);
+  const keyId = body?.keyId;
+  const grant = body?.grant;
+  if (
+    typeof keyId !== "string" ||
+    keyId.length > MAX_KEY_FIELD_CHARS ||
+    !B64URL.test(keyId) ||
+    typeof grant !== "string" ||
+    grant.length !== GRANT_CHARS ||
+    !B64URL.test(grant)
+  ) {
+    return error(400, "bad_request");
+  }
+  const t = now(env);
+  const row = await env.DB.prepare(
+    "SELECT device_id FROM joins WHERE id = ? AND account_id = ? AND status = 'pending' AND expires_at > ?",
+  )
+    .bind(joinId, auth.accountId, t)
+    .first();
+  if (row === null) return error(404, "not_found");
+  if (row.device_id === auth.deviceId) return error(403, "same_device");
+  const current = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
+  if (current === null || current === undefined || current !== keyId) return error(409, "key_mismatch");
+  const done = await env.DB.prepare(
+    "UPDATE joins SET status = 'approved', key_id = ?, grant_blob = ? WHERE id = ? AND account_id = ? AND status = 'pending'",
+  )
+    .bind(keyId, grant, joinId, auth.accountId)
+    .run();
+  if (Number(done.meta?.changes ?? 0) === 0) return error(404, "not_found");
+  return json({ ok: true }, 200);
+}
+
+/**
+ * The requesting device, and only it, reads its request. An approval or a
+ * denial is answered once and then the row goes, so a grant is never served
+ * twice.
+ */
+async function readJoin(env, auth, joinId) {
+  const t = now(env);
+  const row = await env.DB.prepare(
+    "SELECT status, key_id, grant_blob, expires_at FROM joins WHERE id = ? AND account_id = ? AND device_id = ?",
+  )
+    .bind(joinId, auth.accountId, auth.deviceId)
+    .first();
+  if (row === null) return error(404, "not_found");
+  if (row.status === "pending") {
+    if (Number(row.expires_at) <= t) {
+      await env.DB.prepare("DELETE FROM joins WHERE id = ?").bind(joinId).run();
+      return error(404, "not_found");
+    }
+    return json({ status: "pending" }, 200);
+  }
+  // Conditional, so two reads racing serve the grant once.
+  const gone = await env.DB.prepare("DELETE FROM joins WHERE id = ? AND status = ?").bind(joinId, row.status).run();
+  if (Number(gone.meta?.changes ?? 0) === 0) return error(404, "not_found");
+  if (row.status === "approved") return json({ status: "approved", keyId: row.key_id, grant: row.grant_blob }, 200);
+  return json({ status: "denied" }, 200);
+}
+
+/** The requester cancels its own request; any other device of the account denies it. */
+async function deleteJoin(env, auth, joinId) {
+  const row = await env.DB.prepare("SELECT device_id, status FROM joins WHERE id = ? AND account_id = ?")
+    .bind(joinId, auth.accountId)
+    .first();
+  if (row === null) return error(404, "not_found");
+  if (row.device_id === auth.deviceId) {
+    await env.DB.prepare("DELETE FROM joins WHERE id = ?").bind(joinId).run();
+    return json({ ok: true }, 200);
+  }
+  if (row.status !== "pending") return error(404, "not_found");
+  await env.DB.prepare("UPDATE joins SET status = 'denied', key_id = NULL, grant_blob = NULL WHERE id = ? AND status = 'pending'")
+    .bind(joinId)
+    .run();
   return json({ ok: true }, 200);
 }
 
@@ -487,8 +647,9 @@ async function removeDevice(env, auth, id) {
 }
 
 /**
- * Reset sync: the key and every record go. Tokens stay, so each device is
- * still signed in and asks for a new passphrase. Each signed-in device keeps a
+ * Reset sync, which Start fresh uses: the key, every record and every join
+ * request go. Tokens stay, so each device is still signed in and asks to be
+ * approved again. Each signed-in device keeps a
  * bare row, as after verify, so the device cap still counts it.
  */
 async function resetAccount(env, auth) {
@@ -500,9 +661,8 @@ async function resetAccount(env, auth) {
   if (keys.length > 0) await env.RECORDS.delete(keys);
 
   await env.DB.batch([
-    env.DB.prepare(
-      "UPDATE accounts SET key_id = NULL, key_salt = NULL, key_wrapped = NULL, key_iterations = NULL, key_updated_at = NULL WHERE id = ?",
-    ).bind(auth.accountId),
+    env.DB.prepare("UPDATE accounts SET key_id = NULL, key_updated_at = NULL WHERE id = ?").bind(auth.accountId),
+    env.DB.prepare("DELETE FROM joins WHERE account_id = ?").bind(auth.accountId),
     env.DB.prepare("DELETE FROM devices WHERE account_id = ?").bind(auth.accountId),
     env.DB.prepare(
       "INSERT INTO devices (account_id, device_id, last_seen_at) " +
@@ -519,14 +679,15 @@ async function deleteDevice(env, accountId, deviceId) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM devices WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
     env.DB.prepare("DELETE FROM tokens WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
+    env.DB.prepare("DELETE FROM joins WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
   ]);
 }
 
 /* Daily cron -------------------------------------------------------------- */
 
 /**
- * Devices unseen for STALE_DAYS (record, index row, tokens), expired codes and
- * rate events no limit still reads. Exported for the unit suite.
+ * Devices unseen for STALE_DAYS (record, index row, tokens, join requests),
+ * expired codes, expired join requests and rate events no limit still reads. Exported for the unit suite.
  */
 export async function purge(env) {
   const t = now(env);
@@ -545,6 +706,7 @@ export async function purge(env) {
   }
   await env.DB.batch([
     env.DB.prepare("DELETE FROM codes WHERE expires_at < ?").bind(t),
+    env.DB.prepare("DELETE FROM joins WHERE expires_at < ?").bind(t),
     env.DB.prepare("DELETE FROM rate_events WHERE at < ?").bind(t - RATE_EVENT_KEEP_MS),
     env.DB.prepare("DELETE FROM mail_daily WHERE day < ?").bind(utcDay(t - RATE_EVENT_KEEP_MS)),
   ]);

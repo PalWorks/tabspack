@@ -2,8 +2,9 @@
 /**
  * What sync remembers between wakes, task T-719, docs/SYNC.md section 6.
  *
- * Three keys in `storage.local`, read through the adapter, and one key object
- * in IndexedDB. The worker holds nothing in memory, because the browser
+ * Five keys in `storage.local`, read through the adapter, and up to two key
+ * objects in IndexedDB: the data key, and while joining, this device's ECDH
+ * private key (T-720). The worker holds nothing in memory, because the browser
  * terminates it when idle; every entry point reads these afresh.
  */
 import type { BrowserAdapter } from "../adapter/types.js";
@@ -12,12 +13,18 @@ import type { SyncErrorCode } from "./transport.js";
 export const STATE_KEY = "syncState";
 export const TOKEN_KEY = "syncToken";
 export const CACHE_KEY = "syncCache";
+/** This device's join request, while it waits to be approved: docs/SYNC.md section 6. */
+export const JOIN_KEY = "syncJoin";
+/** Whether the join dot is on the toolbar badge, so only sync ever clears it. */
+export const BADGE_KEY = "syncBadge";
 /** The id the data key is kept under in the IndexedDB store. One account, one key. */
 export const DATA_KEY_ID = "data";
+/** The id of this device's ECDH private key while a join request is open. */
+export const JOIN_PRIVATE_ID = "join";
 
 /** Why sync stopped, kept until the next thing that works clears it. */
 export interface SyncProblem {
-  code: SyncErrorCode | "wrong_passphrase";
+  code: SyncErrorCode;
   at: number;
   /** Tabs this device tried to send, on `too_large`. */
   tabs?: number;
@@ -29,7 +36,7 @@ export interface SyncState {
   accountId: string;
   deviceId: string;
   email: string;
-  /** The key this device holds. Null until a passphrase is entered, and after a key mismatch. */
+  /** The key this device holds. Null until it makes or receives one, and after a key mismatch. */
   keyId: string | null;
   lastUploadAt: number | null;
   lastSignature: string | null;
@@ -77,6 +84,37 @@ export interface SyncCache {
   self: string;
   cap: number;
   devices: CachedDevice[];
+}
+
+/**
+ * This device's join request. The private key lives in IndexedDB beside it;
+ * the public key is kept here in the clear, since it is public and the number
+ * is computed from it on every paint.
+ */
+export interface JoinRecord {
+  joinId: string;
+  expiresAt: number;
+  /** base64url raw public key. */
+  pub: string;
+  /** The other device pressed Not me. Kept until the person asks again. */
+  denied: boolean;
+}
+
+export async function loadJoin(adapter: BrowserAdapter): Promise<JoinRecord | null> {
+  const stored = await adapter.storageGet({ [JOIN_KEY]: null as unknown });
+  const value = stored[JOIN_KEY] as Partial<JoinRecord> | null;
+  if (!value || typeof value.joinId !== "string" || typeof value.pub !== "string" || typeof value.expiresAt !== "number") return null;
+  return { joinId: value.joinId, expiresAt: value.expiresAt, pub: value.pub, denied: value.denied === true };
+}
+
+export async function saveJoin(adapter: BrowserAdapter, join: JoinRecord): Promise<void> {
+  await adapter.storageSet({ [JOIN_KEY]: join });
+}
+
+/** The request and its private key, gone: approved, cancelled, or replaced. */
+export async function forgetJoin(adapter: BrowserAdapter): Promise<void> {
+  await adapter.storageRemove([JOIN_KEY]);
+  await adapter.keyDelete(JOIN_PRIVATE_ID).catch(() => undefined);
 }
 
 export async function loadState(adapter: BrowserAdapter): Promise<SyncState | null> {
@@ -141,4 +179,5 @@ export async function loadDataKey(adapter: BrowserAdapter, state: SyncState | nu
 export async function forgetAll(adapter: BrowserAdapter): Promise<void> {
   await adapter.storageRemove([STATE_KEY, TOKEN_KEY, CACHE_KEY]);
   await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
+  await forgetJoin(adapter);
 }

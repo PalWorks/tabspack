@@ -17,6 +17,7 @@ import { events, realAdapter } from "../core/adapter/index.js";
 import { capabilityNotices, describeCapabilities } from "../core/capabilities.js";
 import { runCommand } from "./commands.js";
 import * as durability from "./durability.js";
+import * as opened from "./opened.js";
 import * as sync from "./sync.js";
 
 events.onInstalled((reason) => {
@@ -29,10 +30,21 @@ events.onInstalled((reason) => {
     .onSettingsChanged(realAdapter)
     .then(() => durability.onStartup(realAdapter))
     .catch(logFailure("start"));
+  // ADR-055: tabs already open when TabsPack arrives are noted as "at least".
+  opened.onSession(realAdapter, false).catch(logFailure("opened note"));
 });
 
 events.onStartup(() => {
   durability.onStartup(realAdapter).catch(logFailure("startup"));
+  opened.onSession(realAdapter, true).catch(logFailure("opened note"));
+});
+
+events.onTabCreated((tab) => {
+  opened.onTabCreated(realAdapter, tab).catch(logFailure("opened note"));
+});
+
+events.onTabRemoved((tabId, windowClosing) => {
+  opened.onTabRemoved(realAdapter, tabId, windowClosing).catch(logFailure("opened note"));
 });
 
 events.onTabsChanged((change) => {
@@ -43,14 +55,18 @@ events.onTabsChanged((change) => {
 
 events.onAlarm((name) => {
   if (name === sync.ALARM_SYNC) {
-    sync
-      .onAlarm(realAdapter)
+    opened
+      .refresh(realAdapter)
+      .catch(() => undefined)
+      .then(() => sync.onAlarm(realAdapter))
       .then((detail) => console.info(`[TabsPack] ${detail}`))
       .catch(logFailure(name));
     return;
   }
-  durability
-    .onAlarm(realAdapter, name)
+  opened
+    .refresh(realAdapter)
+    .catch(() => undefined)
+    .then(() => durability.onAlarm(realAdapter, name))
     .then((detail) => console.info(`[TabsPack] ${detail}`))
     .catch(logFailure(name));
 });

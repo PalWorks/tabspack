@@ -985,9 +985,11 @@
 }
 
 /*
- * T-719. The Devices pane. Signed out: a short form, one step at a time.
- * Signed in: the devices on the left, the chosen one's tabs on the right,
- * stacking below 720px. Every target is at least 40px.
+ * T-719, T-720. The Devices pane. Signed out: a short form, one step at a
+ * time, then the number to match while this browser waits to be approved.
+ * Signed in: a banner per browser waiting to join, then the devices on the
+ * left and the chosen one's tabs on the right, stacking below 720px. Every
+ * target is at least 40px.
  */
 .sync-form {
   display: flex;
@@ -998,7 +1000,10 @@
 
 .sync-form[hidden],
 .sync-field[hidden],
-.sync-meter[hidden] {
+.sync-join[hidden],
+.sync-requests[hidden],
+.sync-wait[hidden],
+.sync-number[hidden] {
   display: none;
 }
 
@@ -1016,11 +1021,20 @@
   border-radius: var(--radius-control);
 }
 
-.sync-code {
-  max-width: 180px;
-  flex: 0 0 180px;
+/*
+ * The code field. Its size is set outright: inside the column form a flex
+ * basis is a height, which is what once made it a 180px square.
+ */
+.sync-input.sync-code {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 200px;
+  max-width: 100%;
+  height: 52px;
+  font-size: 24px;
+  letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.15em;
+  text-align: center;
 }
 
 .sync-form .sync-submit {
@@ -1051,55 +1065,135 @@
   overflow-wrap: anywhere;
 }
 
-.sync-meter {
+.sync-join {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 440px;
+}
+
+.sync-join .hint {
+  margin: 0;
+}
+
+.sync-number {
+  margin: 0;
+  min-width: 112px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sync-wait {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.sync-meter-bar {
-  flex: 0 0 120px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--border);
-  overflow: hidden;
-}
-
-.sync-meter-bar > span {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: var(--danger);
-}
-
-.sync-meter[data-score="1"] .sync-meter-bar > span {
-  width: 25%;
-  background: var(--danger);
-}
-
-.sync-meter[data-score="2"] .sync-meter-bar > span {
-  width: 50%;
-  background: var(--warn);
-}
-
-.sync-meter[data-score="3"] .sync-meter-bar > span {
-  width: 75%;
-  background: var(--warn);
-}
-
-.sync-meter[data-score="4"] .sync-meter-bar > span {
-  width: 100%;
-  background: var(--success);
-}
-
-.sync-warning {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--warn-edge);
-  border-radius: var(--radius-control);
-  background: var(--warn-soft);
-  font-size: var(--text-caption);
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+.sync-spinner {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sync-spinner {
+    animation: sync-spin 0.9s linear infinite;
+  }
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sync-join .sync-submit {
+  width: 100%;
+  min-height: 40px;
+}
+
+.sync-fresh {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+
+.sync-fresh > .hint,
+.sync-fresh > .sync-field,
+.sync-fresh > .sync-row {
+  margin: var(--space-2) 0 0;
+}
+
+.sync-fresh .sync-row .btn {
+  width: 100%;
+}
+
+.sync-requests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.sync-request {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-1);
+}
+
+.sync-request .sync-number {
+  min-width: 80px;
+  font-size: 32px;
+  padding: var(--space-1) var(--space-3);
+}
+
+.sync-request-words p {
+  margin: 0;
+}
+
+.sync-request-title {
+  font-size: var(--text-body);
+  font-weight: 600;
   color: var(--text);
+}
+
+.sync-request-hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-request-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sync-request-actions .btn {
+  min-height: 40px;
+  min-width: 96px;
 }
 
 .sync-bar {
@@ -1233,9 +1327,122 @@
   font-weight: 600;
 }
 
+/*
+ * T-720. Another device's tabs, like a browser's History page: the icon from
+ * the local cache or a letter, the title and host, and a muted line with when
+ * the tab was opened and last used. The row height is set by the tree; the
+ * exact last-used time shows only where there is room for it.
+ */
+.sync-detail .tree-row.rich {
+  align-items: center;
+  white-space: normal;
+}
+
+.tab-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tab-avatar.has-icon {
+  background: transparent;
+}
+
+.tab-avatar-img {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.sync-detail .tree-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sync-detail .tree-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.sync-detail .tree-line .tree-label {
+  max-width: 70%;
+}
+
+.tree-meta {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-meta-exact {
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .sync-detail .tree-line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .sync-detail .tree-line .tree-label {
+    max-width: 100%;
+  }
+
+  .tree-meta {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .tree-meta-exact {
+    display: none;
+  }
+
+  .sync-detail .tree-row.rich .tree-flag {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .sync-detail .tree-line .tree-detail {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 720px) {
   .sync-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sync-request {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sync-request-actions {
+    grid-column: 1 / -1;
+  }
+
+  .sync-request-actions .btn {
+    flex: 1 1 0;
   }
 
   .sync-bar .summary {

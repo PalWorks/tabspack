@@ -960,7 +960,7 @@ Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry
 
 ## ADR-051: Optional encrypted sync, a second request to a second address
 
-Date 2026-12-13 (written 2026-12-13T14:51:35+00:00). Status accepted, approved by the owner in an engineering review on 2026-12-13. Implements T-719. Supersedes ADR-039 where it says one request, one address and one file. Amends ADR-005 (no telemetry), ADR-040 (the site) and ADR-050 (the painted door, now retired). Supersedes the decline of B-604.
+Date 2026-12-13 (written 2026-12-13T14:51:35+00:00). Status accepted, approved by the owner in an engineering review on 2026-12-13. Decision 2 is superseded by ADR-053 (2026-12-13T18:52:46+00:00). Implements T-719. Supersedes ADR-039 where it says one request, one address and one file. Amends ADR-005 (no telemetry), ADR-040 (the site) and ADR-050 (the painted door, now retired). Supersedes the decline of B-604.
 
 **Context.** B-604 declined sync by design: the file is the sync mechanism. ADR-050 put a painted door in front of the idea to learn whether anyone wanted it before building accounts, a backend and encryption. The owner has reversed that gate and decided to build the first release now, rather than wait for the door to answer. The problem it solves is the one the founding page described: the tabs open on another computer or another browser are out of reach without exporting a file there and carrying it here.
 
@@ -978,7 +978,7 @@ Sync means TabsPack's network surface grows for the first time since ADR-039: a 
 **Decisions.** The contract is [SYNC.md](SYNC.md); this records why.
 
 1. **Sign in by a 6 digit code sent to an email address.** No password is stored anywhere. Codes are short lived, attempt limited and stored only as a peppered hash.
-2. **A passphrase of at least 12 characters encrypts everything.** PBKDF2-SHA256 with 600,000 iterations derives a key that wraps one random AES-GCM data key per account. Tabs and device names are encrypted with that data key in the extension. The server stores opaque blobs and can read neither.
+2. **A passphrase of at least 12 characters encrypts everything.** PBKDF2-SHA256 with 600,000 iterations derives a key that wraps one random AES-GCM data key per account. Tabs and device names are encrypted with that data key in the extension. The server stores opaque blobs and can read neither. *Superseded by ADR-053 (2026-12-13T18:52:46+00:00): the passphrase is gone and the data key is handed from device to device by an approval. The data key, its encryption in the extension and the opaque blobs are unchanged.*
 3. **Each install uploads only its own copy of its open tabs.** No merging, no shared record, nothing the server has to understand. Private windows are never synced.
 4. **Sync is independent of the recovery copy.** It takes its own capture and works whether the recovery copy is on or off.
 5. **Uploads at most every 5 minutes, and only when the tabs changed.** Other devices are fetched when the popup or the manager opens, not in the background.
@@ -1025,3 +1025,80 @@ Date 2026-12-13. Status accepted. Supersedes ADR-008.
 5. Versions released before 13 December 2026, including the `tabspack` npm package versions already published, stay under MIT. A licence already granted cannot be withdrawn.
 
 **Consequence.** The terms of use go to version 1.2 with a rewritten licence section. The site, the store listings and `llms.txt` say AGPL 3.0. Third party implementers who want to reuse our parser in closed code must write their own or buy a licence; the specification's promise that anyone can implement the format still holds. All 90 commits so far have a single author, so no other contributor's consent was needed.
+
+---
+
+## ADR-053: Sync without a passphrase, approved on a device that already syncs
+
+Date 2026-12-13 (written 2026-12-13T18:52:46+00:00). Status accepted, approved by the owner. Implements T-720. Supersedes ADR-051 decision 2 and the passphrase parts of [SYNC.md](SYNC.md), which is updated in the same change.
+
+**Context.** The owner forgot their own sync passphrase between two devices and could not get the second one in. The passphrase did what it was for, keeping tabs unreadable to the server, but it asked a person to invent, remember and type a secret that is used rarely and on a new device only. If the person who built the feature cannot keep it, a first time user will not. The synced data is only each device's current open tabs, and every device uploads its own again, so a lost key costs a re-upload and nothing durable.
+
+**Options considered.**
+
+| Option | Trade-off |
+|---|---|
+| (a) Email code only, the server holds a key it can read | Simplest: nothing to remember and no approval step. The server, or anyone who gets the database, could read every synced tab and title. Rejected: it gives up the one property ADR-051 was built to keep |
+| (b) Approve on a device that already syncs, with a matching number | **Chosen.** The first device makes the data key itself. Each further device is approved with one click on a device that already syncs, after both show the same 2 digit number. The server only relays the key, wrapped so it cannot open it. Nothing to remember. Costs a join flow, three small server routes and a second device being at hand |
+| (c) A generated key shown on the first device, copied by the person to the others | Still a secret to keep, copy and type on every new device, and the same forgetting problem with a longer string. Rejected |
+
+**Decisions.** The contract is [SYNC.md](SYNC.md) sections 3, 5, 6 and 7; this records why.
+
+1. **No passphrase.** Nobody types or remembers a secret to sync. Sign in is still an emailed 6 digit code, now in two steps.
+2. **The first device makes the data key.** A random AES-GCM 256 key, made in the extension when the account has none, and kept in IndexedDB as an extractable `CryptoKey`, so a device that syncs can hand it on. The server never receives it unencrypted.
+3. **Every further device is approved with one click.** The new device makes an ECDH P-256 key pair and sends the public key. A device that already syncs shows a banner with Approve and Not me. The approving device sends the data key wrapped for the new device (ECDH, HKDF-SHA256, AES-GCM), which the server stores and relays once. The server cannot open it.
+4. **A 2 digit match number defends the hand over.** Both devices show a number derived from the new device's public key, and the person approves only when they match. It catches a server that swaps in its own public key, except for a 1 in 100 chance per attempt, and every attempt is a visible request the person can refuse.
+5. **Join requests are small and short lived.** They last 15 minutes, at most 5 may be pending per account, and 30 may be created per account per hour. A grant is read once and deleted.
+6. **Start fresh is the way out when no device can approve.** Under "No other device to hand?", it deletes the server copy and makes a new key. Other devices then see a key mismatch and ask to be approved again. Nothing durable is lost, because each device uploads its own tabs again.
+7. **A dot on the toolbar badge shows a browser waiting for approval**, so a pending request is seen without opening anything.
+8. **Migration 0002 resets every existing account's key and records.** There were no real users yet, and the old keys were wrapped with passphrases that no longer exist.
+
+**What was given up.**
+
+- A new device needs another signed in device to hand the key on, or Start fresh. Someone with one device who loses it loses nothing durable, but cannot read the other device's old copy.
+- The data key is extractable inside the extension, which it has to be to be handed on. Script running in the extension's own origin could export it. That is the same trust boundary as the extension itself, which already holds the tabs.
+- A malicious server could stand in the middle of a join. The number check leaves a 1 in 100 chance per attempt.
+- The offline passphrase guessing risk is gone, because there is no passphrase and no key derived from one to guess.
+
+**Consequence.** `PRIVACY.md` goes to version 1.7 and its site page changes with it, adding the join public keys, join timestamps and grant ciphertext to what the server sees. `SECURITY.md` drops the passphrase surface and gains the extractable key, the join man in the middle and the join limits. PLAN.md FR-502, FR-507 and NFR-010, the README, the store texts, MANUAL-CHECKS row 7, LIMITATIONS and ARCHITECTURE change. Migration 0002 resets accounts. The sync contract in `docs/SYNC.md` is the source of truth for the client and the server.
+
+---
+
+## ADR-055: Local favicons and tab open times on the Devices pane
+
+Date 2026-12-13 (written 2026-12-13T19:16:19+00:00). Status accepted, requested by the owner. Part of T-720. Adds the required permission `favicon` on Chromium only (AGENTS.md hard rule 4) and two optional per-tab fields to the file format (PLAYBOOK section 4). Amends ADR-051 where it says the sync record carries a tab's `favIconUrl`. ADR-054 is reserved by another change.
+
+**Context.** The Devices pane lists another device's tabs as bare titles and addresses. The owner wants to tell tabs apart at a glance, with an icon, the host, and when a tab was opened and last used. Two constraints hold. The extension may not fetch an icon from the network (hard rule 3: exactly two files make a request, each to its own fixed origin), and a synced record should carry no more than it needs. Browsers do not expose when a tab was opened.
+
+**Options for the icon.**
+
+| Option | Trade-off |
+|---|---|
+| Chrome and Edge `favicon` permission, loading the browser's own local cache from the extension's own address `chrome-extension://<id>/_favicon/?pageUrl=<url>&size=16` | **Chosen for Chromium.** No network request, because the browser serves the icon it already holds. Costs a new required permission. [Unverified] I believe `favicon` shows no install or update warning in Chrome, but it has not been measured the way `alarms` was in ADR-048 |
+| Fetch each tab's `favIconUrl` | Rejected by hard rule 3. It would contact every site in the list, and tell each one that the person has the page open on another device |
+| Letter avatars only: the first letter of the host on a tinted circle | **Kept as the Firefox path and the fallback.** No permission, no network. Firefox has no equivalent of the `favicon` permission. Less recognisable than an icon |
+
+**Options for the opened time.**
+
+| Option | Trade-off |
+|---|---|
+| A local note kept by the background worker | **Chosen.** The only way to know, since no browser API gives the opening time. Costs a small record in `storage.local`, and the answer is only as good as the time TabsPack has been running |
+| Show only the last used time | Nothing to store, and the browser already supplies `lastAccessed`. Does not answer "how long has this been open", the thing the owner asked for |
+
+**Decisions.**
+
+1. **`favicon` is a required permission in `manifest.chrome.json` only.** The Firefox manifest does not declare it. The page decides by whether the manifest holds the permission, not by the browser's name.
+2. **Icons come only from the browser's local cache,** at the extension's own address, built in the adapter. Where the cache returns its generic globe, and on Firefox always, a letter avatar is shown. No icon address is fetched, and none is requested from a site.
+3. **No favicon address or icon bytes go into a sync record any more.** Remote `favIconUrl` values other than `data:` ones are stripped before the record is encrypted. Before this, they were included in the encrypted record.
+4. **Two optional per-tab format fields.** `openedAt`, an ISO 8601 string, advisory: when the tab was opened as far as the writer knows. `openedAtExact`, a boolean, false when `openedAt` is only the first time the writer saw the tab already open ("at least"). Absence means unknown, never old. Additive, so `schemaVersion` stays 1. A reader keeps the `openedAt` text as found, like `lastAccessed`. They are written in exports, snapshots, the recovery copy and sync records whenever known.
+5. **How `openedAt` is known.** The background worker keeps a local note in `storage.local` key `tabOpened` (tab id to {at, exact, url}), and a short lived key `tabOpenedCarry` for 3 minutes after a browser start. A tab created while TabsPack runs is stamped exactly. Tabs already open at install or update are stamped then and marked inexact. At a browser start the note is carried over by address, oldest first, because tab ids restart. Closing a tab by hand drops its entry; a window closing, which is also what shutdown looks like, does not. The note is rebuilt to exactly the open tabs and capped at 3000 entries.
+6. **What the pane shows.** A 16px icon, the title, the host, and a muted line such as "Opened 10:42 · open 3 days · last used 2 hours ago", with "Open at least 3 days" when inexact. Full times are in a tooltip, and the exact last used time is visible on wide screens.
+
+**What was given up.**
+
+- A new required permission on Chrome and Edge. Existing Chromium users receive it with the update. [Unverified] whether Chrome shows a warning for it.
+- The opened time is known only while TabsPack runs. Tabs open before install or update, and tabs opened while the browser was running without the extension, say "at least".
+- Firefox gets letters, not icons.
+- The local note holds the address of each open tab, as well as its time, in extension storage on that machine. It does not leave the device except as the `openedAt` fields inside the person's own exports and snapshots, and the encrypted sync record.
+
+**Consequence.** `manifest.chrome.json` adds `favicon`. PLAN.md Table P8 gains the row and NFR-007 says five required permissions on Chromium. `docs/SPEC.md` gains two rows. The schema is regenerated. PRIVACY.md 1.7 and its site page, SECURITY.md, the store permission justifications, MANUAL-CHECKS row 9 and the CHANGELOG change with it. Lint and the manifest assertions expect the permission on Chromium only.

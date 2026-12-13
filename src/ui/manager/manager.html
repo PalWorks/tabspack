@@ -488,9 +488,11 @@
           </div>
 
           <div id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" class="panel" hidden>
+            <div id="sync-requests" class="sync-requests" aria-live="polite" hidden></div>
+
             <section id="sync-signin" class="card" aria-labelledby="sync-signin-legend" hidden>
               <h2 class="legend" id="sync-signin-legend" data-i18n="syncSignInLegend">Sync your tabs across browsers</h2>
-              <p class="hint" data-i18n="syncSignInLead">See the open tabs of your other browsers and computers, and open them here.</p>
+              <p id="sync-signin-lead" class="hint" data-i18n="syncSignInLead">See the open tabs of your other browsers and computers, and open them here.</p>
               <p id="sync-step" class="summary"></p>
 
               <form id="sync-email-form" class="sync-form" novalidate>
@@ -503,7 +505,8 @@
               <form id="sync-code-form" class="sync-form" novalidate hidden>
                 <p id="sync-code-sent" class="hint"></p>
                 <label class="control-label" for="sync-code" data-i18n="syncCodeLabel">Code</label>
-                <input id="sync-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" spellcheck="false" required />
+                <input id="sync-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" required aria-describedby="sync-code-hint" />
+                <span id="sync-code-hint" class="hint" data-i18n="syncCodeHint">Type or paste the 6 digits.</span>
                 <button id="sync-code-submit" class="btn btn-primary action sync-submit" type="submit" disabled data-i18n="syncSignIn">Sign in</button>
                 <div class="sync-row">
                   <button id="sync-code-resend" class="btn btn-secondary" type="button" data-i18n="syncResendCode">Send a new code</button>
@@ -511,25 +514,35 @@
                 </div>
               </form>
 
-              <form id="sync-pass-form" class="sync-form" novalidate hidden>
-                <h3 id="sync-pass-title" class="sync-subhead"></h3>
-                <p id="sync-pass-lead" class="hint"></p>
-                <label class="control-label" for="sync-pass" data-i18n="syncPassphraseLabel">Passphrase</label>
-                <input id="sync-pass" class="search sync-input" type="password" autocomplete="new-password" spellcheck="false" required />
-                <div id="sync-meter" class="sync-meter" data-score="0">
-                  <span class="sync-meter-bar" aria-hidden="true"><span></span></span>
-                  <span id="sync-meter-text" class="hint" aria-live="polite"></span>
-                </div>
-                <div id="sync-confirm-row" class="sync-field">
-                  <label class="control-label" for="sync-pass-confirm" data-i18n="syncConfirmLabel">Passphrase again</label>
-                  <input id="sync-pass-confirm" class="search sync-input" type="password" autocomplete="new-password" spellcheck="false" />
-                  <span id="sync-confirm-hint" class="hint" data-tone="warn"></span>
-                </div>
-                <p id="sync-warning" class="sync-warning" data-i18n="syncForgetWarning">If you forget it, nobody can recover your synced tabs.</p>
+              <div id="sync-join" class="sync-join" hidden>
+                <h3 id="sync-join-title" class="sync-subhead"></h3>
+                <p id="sync-join-lead" class="hint"></p>
+                <p id="sync-join-number" class="sync-number" role="img"></p>
+                <p id="sync-join-status" class="sync-wait" aria-live="polite">
+                  <span class="sync-spinner" aria-hidden="true"></span>
+                  <span id="sync-join-status-text"></span>
+                </p>
+                <button id="sync-join-retry" class="btn btn-primary action sync-submit" type="button" hidden data-i18n="syncJoinRetry">Ask again</button>
+                <details id="sync-fresh" class="sync-fresh">
+                  <summary class="sync-reset-summary" data-i18n="syncFreshSummary">No other device to hand?</summary>
+                  <p class="hint" data-i18n="syncFreshLead">Start fresh sets up sync again from this browser.</p>
+                  <div id="sync-fresh-code-row" class="sync-field" hidden>
+                    <label class="control-label" for="sync-fresh-code" data-i18n="syncCodeLabel">Code</label>
+                    <input id="sync-fresh-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" />
+                  </div>
+                  <div class="sync-row">
+                    <button id="sync-fresh-start" class="btn btn-secondary danger" data-armed="true" type="button" data-i18n="syncFreshButton">Start fresh</button>
+                  </div>
+                </details>
+              </div>
+
+              <form id="sync-done-form" class="sync-form" novalidate hidden>
+                <h3 class="sync-subhead" data-i18n="syncDoneTitle">Sync is on</h3>
+                <p id="sync-done-lead" class="hint"></p>
                 <label class="control-label" for="sync-device-name" data-i18n="syncDeviceNameLabel">Device name</label>
-                <input id="sync-device-name" class="search sync-input" type="text" autocomplete="off" maxlength="60" spellcheck="false" />
-                <span class="hint" data-i18n="syncDeviceNameHint">Shown on your other devices.</span>
-                <button id="sync-pass-submit" class="btn btn-primary action sync-submit" type="submit" disabled></button>
+                <input id="sync-device-name" class="search sync-input" type="text" autocomplete="off" maxlength="60" spellcheck="false" aria-describedby="sync-device-name-hint" />
+                <span id="sync-device-name-hint" class="hint" data-i18n="syncDeviceNameHint">Shown on your other devices.</span>
+                <button id="sync-done-submit" class="btn btn-primary action sync-submit" type="submit" data-i18n="syncDoneButton">Show my devices</button>
               </form>
 
               <div id="sync-signin-report" class="report" role="status" aria-live="polite"></div>
@@ -579,15 +592,15 @@
                 <button id="sync-signout" class="btn btn-secondary" type="button" data-i18n="syncSignOut">Sign out</button>
               </div>
               <details id="sync-reset" class="support-context">
-                <summary class="sync-reset-summary" data-i18n="syncResetSummary">Reset sync</summary>
-                <p class="hint" data-i18n="syncResetLead">Deletes your synced tabs and your passphrase from the server.</p>
+                <summary class="sync-reset-summary" data-i18n="syncResetSummary">Start fresh</summary>
+                <p class="hint" data-i18n="syncResetLead">Deletes your synced tabs from the server and makes a new key on this browser.</p>
                 <div class="sync-row">
                   <button id="sync-reset-send" class="btn btn-secondary" type="button" data-i18n="syncEmailSend">Email me a code</button>
                 </div>
                 <label class="control-label" for="sync-reset-code" data-i18n="syncCodeLabel">Code</label>
                 <div class="sync-row">
-                  <input id="sync-reset-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" spellcheck="false" />
-                  <button id="sync-reset-confirm" class="btn btn-secondary danger" data-armed="true" type="button" disabled data-i18n="syncResetButton">Reset sync</button>
+                  <input id="sync-reset-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" />
+                  <button id="sync-reset-confirm" class="btn btn-secondary danger" data-armed="true" type="button" disabled data-i18n="syncResetButton">Start fresh</button>
                 </div>
               </details>
               <div id="sync-account-report" class="report" role="status" aria-live="polite"></div>

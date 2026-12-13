@@ -141,6 +141,8 @@ That URL resolves: the site publishes the same bytes as the repository, and the 
 | `openerIndex` | integer or null | No | `index` of the opener tab within the same window, for tab tree reconstruction. Null or absent means no opener |
 | `cookieStoreId` | string or null | No | Gecko container identity. Ignored on Chromium |
 | `lastAccessed` | string | No | ISO 8601, advisory. The reference implementation reports tab age from it, in bands. **Absence means unknown, never old**: a reader must not treat a missing `lastAccessed` as an old one, because not every browser supplies the value and most foreign formats carry none. ADR-044 |
+| `openedAt` | string | No | ISO 8601, advisory. When the tab was opened, as far as the writer knows. Browsers do not expose it, so the reference implementation notes it while it runs. **Absence means unknown**, never new or old. Additive, no `schemaVersion` change. ADR-055 |
+| `openedAtExact` | boolean | No | `false` when `openedAt` is only the first time the writer saw the tab already open, so the tab was opened at that time or earlier ("at least"). Absent or `true` means `openedAt` is the moment of opening. Meaningful only with `openedAt` |
 | `notes` | string | No | Free text carried through untouched |
 | `tags` | array of string | No | User labels carried through untouched |
 
@@ -177,7 +179,7 @@ The schema describes what a writer must emit. A reader survives more than that, 
 | More than one tab marked `active` in a window | Accepted | The first wins, per section 5 |
 | `openerIndex` naming a tab that is not in the window | Accepted | Reference dropped, tab kept |
 
-Two rewrite behaviours follow from section 7 and are worth stating plainly. A reader keeps the text of `exportedAt` and `lastAccessed` exactly as it found it, rather than reformatting the same instant into its own timezone. And the `group` title shorthand in section 5 is resolved into a real group object on rewrite, which is the one case where a rewritten file is deliberately not byte identical to its input.
+Two rewrite behaviours follow from section 7 and are worth stating plainly. A reader keeps the text of `exportedAt`, `lastAccessed` and `openedAt` exactly as it found it, rather than reformatting the same instant into its own timezone. And the `group` title shorthand in section 5 is resolved into a real group object on rewrite, which is the one case where a rewritten file is deliberately not byte identical to its input.
 
 ## 8. URLs that cannot be restored
 

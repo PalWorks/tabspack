@@ -28,7 +28,7 @@ after a crash or after a tab suspender extension is removed.
 - Privacy: requests no host permission at install, so it cannot reach any
   address on the internet. It makes a request only when the user asks: a
   support message the user writes and presses Send on, or, after the user signs
-  in, optional sync, which sends tabs end to end encrypted with a passphrase the
+  in, optional sync, which sends tabs end to end encrypted with a key the
   server never sees. Each is gated by the browser's optional-permission prompt.
 - No content scripts, no remote code, no analytics, no telemetry. No account
   except for optional sync.
