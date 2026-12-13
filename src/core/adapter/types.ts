@@ -252,6 +252,12 @@ export interface BrowserAdapter {
    */
   setActionTitle(title: string): Promise<void>;
   extensionUrl(path: string): string;
+  /**
+   * The browser's own cached icon for a page, as an address inside this
+   * extension, or null where the browser has no such cache (ADR-055). Never a
+   * remote address: AGENTS.md hard rule 3.
+   */
+  faviconUrl(pageUrl: string): string | null;
   /** A translated string. Synchronous, because the browser's own API is. */
   getMessage(key: string, subs?: string[]): string;
   /** The keyboard commands the browser knows about, with their current keys. */

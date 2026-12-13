@@ -2091,5 +2091,86 @@
   },
   "syncFreshButton": {
     "message": "Start fresh"
+  },
+  "syncTabOpened": {
+    "message": "Opened $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec, 10:42"
+      }
+    }
+  },
+  "syncTabOpenFor": {
+    "message": "open $duration$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "3 days"
+      }
+    }
+  },
+  "syncTabOpenAtLeast": {
+    "message": "Open at least $duration$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "3 days"
+      }
+    }
+  },
+  "syncTabLastUsed": {
+    "message": "last used $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "2 hours ago"
+      }
+    }
+  },
+  "syncTabLastUsedFirst": {
+    "message": "Last used $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "2 hours ago"
+      }
+    }
+  },
+  "syncTabExactTime": {
+    "message": "($time$)",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "10:42"
+      }
+    }
+  },
+  "syncTabOpenedTitle": {
+    "message": "Opened: $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec 2026, 10:42"
+      }
+    }
+  },
+  "syncTabSeenSinceTitle": {
+    "message": "Open since at least: $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec 2026, 10:42"
+      }
+    }
+  },
+  "syncTabLastUsedTitle": {
+    "message": "Last used: $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "13 Dec 2026, 10:42"
+      }
+    }
   }
 }

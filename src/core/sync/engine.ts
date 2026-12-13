@@ -214,7 +214,7 @@ export async function runSync(adapter: BrowserAdapter, transport: SyncTransport,
     return { decision: "deferred" };
   }
 
-  const text = stringify(toFile(session, { keepFavicons: false, exportedAt: new Date(now) }));
+  const text = stringify(toFile(withoutFavicons(session), { keepFavicons: false, exportedAt: new Date(now) }));
   const label = await deviceLabel(adapter, state.deviceName);
   let counter = state.counter + 1;
   let result = await upload(transport, token, state, key, state.keyId, counter, text, label);
@@ -244,6 +244,24 @@ export async function runSync(adapter: BrowserAdapter, transport: SyncTransport,
     if (error.code !== "too_large") await adapter.alarmCreate(ALARM_SYNC, { delayInMinutes: RETRY_MINUTES });
   }
   return { decision: "failed", error };
+}
+
+/**
+ * No icon address and no icon bytes in a sync record, ever (ADR-055): a
+ * remote icon address names the site even where the title does not, and the
+ * reading device draws icons from its own local cache instead.
+ */
+export function withoutFavicons(session: Session): Session {
+  return {
+    ...session,
+    windows: session.windows.map((win) => ({
+      ...win,
+      tabs: win.tabs.map((tab) => {
+        const { favIconUrl: _dropped, ...rest } = tab;
+        return rest;
+      }),
+    })),
+  };
 }
 
 async function upload(

@@ -39,6 +39,12 @@ export interface SessionTab {
    * restamped with the reader's offset.
    */
   lastAccessedText?: string;
+  /** Epoch milliseconds the tab was opened, when known. ADR-055. */
+  openedAt?: number;
+  /** As `lastAccessedText`, for `openedAt`. */
+  openedAtText?: string;
+  /** False when `openedAt` is the first sighting rather than the opening. */
+  openedAtExact?: boolean;
   notes?: string;
   tags?: string[];
   /** Fields carried in from a file that this version does not understand. */

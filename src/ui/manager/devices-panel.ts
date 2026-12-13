@@ -45,6 +45,7 @@ import {
 import { randomId } from "../../core/sync/crypto.js";
 import { loadCache, type CachedDevice, type SyncCache } from "../../core/sync/state.js";
 import { SYNC_DATA_COLLECTION, SYNC_PERMISSION, createTransport, type SyncError } from "../../core/sync/transport.js";
+import { formatDuration } from "../../core/opened.js";
 import { judgeUrl } from "../../core/urls.js";
 import type { Settings } from "../../core/settings.js";
 import type { Session, SessionWindow } from "../../types/session.js";
@@ -57,7 +58,11 @@ import {
   deviceMeta,
   deviceName,
   errorText,
+  hostOf,
   joinWords,
+  tabAvatar,
+  tabTimes,
+  tabTimesLine,
   renderJoinRequests,
   wireCodeInput,
 } from "../shared/sync-view.js";
@@ -147,7 +152,24 @@ export function initDevicesPanel(
     window: (ordinal) => t("windowOrdinal", String(ordinal)),
     unnamedGroup: t("unnamedGroup"),
   };
-  const tree = new PreviewTree(ui.tree, { onSelectionChange: () => paintSelection(), idPrefix: "d-" });
+  // T-720: each tab with its icon, its host, and when it was opened and last
+  // used. Taller rows on a phone, where the times wrap under the host.
+  const narrow = window.matchMedia("(max-width: 600px)");
+  const tree = new PreviewTree(ui.tree, {
+    onSelectionChange: () => paintSelection(),
+    idPrefix: "d-",
+    rowHeight: () => (narrow.matches ? 88 : 52),
+    decorateTab: (tab) => {
+      const times = tabTimes(tab, (ms) => formatDuration(ms));
+      return {
+        lead: tabAvatar(tab.url, (url) => adapter.faviconUrl(url)),
+        meta: tabTimesLine(times, "tree-meta"),
+        title: times.title,
+        detail: hostOf(tab.url),
+      };
+    },
+  });
+  narrow.addEventListener("change", () => tree.relayout());
 
   /** The sign in in progress. Held in the page, because nothing about it is worth keeping. */
   let pendingEmail = "";

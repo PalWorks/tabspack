@@ -1061,3 +1061,44 @@ Date 2026-12-13 (written 2026-12-13T18:52:46+00:00). Status accepted, approved b
 - The offline passphrase guessing risk is gone, because there is no passphrase and no key derived from one to guess.
 
 **Consequence.** `PRIVACY.md` goes to version 1.7 and its site page changes with it, adding the join public keys, join timestamps and grant ciphertext to what the server sees. `SECURITY.md` drops the passphrase surface and gains the extractable key, the join man in the middle and the join limits. PLAN.md FR-502, FR-507 and NFR-010, the README, the store texts, MANUAL-CHECKS row 7, LIMITATIONS and ARCHITECTURE change. Migration 0002 resets accounts. The sync contract in `docs/SYNC.md` is the source of truth for the client and the server.
+
+---
+
+## ADR-055: Local favicons and tab open times on the Devices pane
+
+Date 2026-12-13 (written 2026-12-13T19:16:19+00:00). Status accepted, requested by the owner. Part of T-720. Adds the required permission `favicon` on Chromium only (AGENTS.md hard rule 4) and two optional per-tab fields to the file format (PLAYBOOK section 4). Amends ADR-051 where it says the sync record carries a tab's `favIconUrl`. ADR-054 is reserved by another change.
+
+**Context.** The Devices pane lists another device's tabs as bare titles and addresses. The owner wants to tell tabs apart at a glance, with an icon, the host, and when a tab was opened and last used. Two constraints hold. The extension may not fetch an icon from the network (hard rule 3: exactly two files make a request, each to its own fixed origin), and a synced record should carry no more than it needs. Browsers do not expose when a tab was opened.
+
+**Options for the icon.**
+
+| Option | Trade-off |
+|---|---|
+| Chrome and Edge `favicon` permission, loading the browser's own local cache from the extension's own address `chrome-extension://<id>/_favicon/?pageUrl=<url>&size=16` | **Chosen for Chromium.** No network request, because the browser serves the icon it already holds. Costs a new required permission. [Unverified] I believe `favicon` shows no install or update warning in Chrome, but it has not been measured the way `alarms` was in ADR-048 |
+| Fetch each tab's `favIconUrl` | Rejected by hard rule 3. It would contact every site in the list, and tell each one that the person has the page open on another device |
+| Letter avatars only: the first letter of the host on a tinted circle | **Kept as the Firefox path and the fallback.** No permission, no network. Firefox has no equivalent of the `favicon` permission. Less recognisable than an icon |
+
+**Options for the opened time.**
+
+| Option | Trade-off |
+|---|---|
+| A local note kept by the background worker | **Chosen.** The only way to know, since no browser API gives the opening time. Costs a small record in `storage.local`, and the answer is only as good as the time TabsPack has been running |
+| Show only the last used time | Nothing to store, and the browser already supplies `lastAccessed`. Does not answer "how long has this been open", the thing the owner asked for |
+
+**Decisions.**
+
+1. **`favicon` is a required permission in `manifest.chrome.json` only.** The Firefox manifest does not declare it. The page decides by whether the manifest holds the permission, not by the browser's name.
+2. **Icons come only from the browser's local cache,** at the extension's own address, built in the adapter. Where the cache returns its generic globe, and on Firefox always, a letter avatar is shown. No icon address is fetched, and none is requested from a site.
+3. **No favicon address or icon bytes go into a sync record any more.** Remote `favIconUrl` values other than `data:` ones are stripped before the record is encrypted. Before this, they were included in the encrypted record.
+4. **Two optional per-tab format fields.** `openedAt`, an ISO 8601 string, advisory: when the tab was opened as far as the writer knows. `openedAtExact`, a boolean, false when `openedAt` is only the first time the writer saw the tab already open ("at least"). Absence means unknown, never old. Additive, so `schemaVersion` stays 1. A reader keeps the `openedAt` text as found, like `lastAccessed`. They are written in exports, snapshots, the recovery copy and sync records whenever known.
+5. **How `openedAt` is known.** The background worker keeps a local note in `storage.local` key `tabOpened` (tab id to {at, exact, url}), and a short lived key `tabOpenedCarry` for 3 minutes after a browser start. A tab created while TabsPack runs is stamped exactly. Tabs already open at install or update are stamped then and marked inexact. At a browser start the note is carried over by address, oldest first, because tab ids restart. Closing a tab by hand drops its entry; a window closing, which is also what shutdown looks like, does not. The note is rebuilt to exactly the open tabs and capped at 3000 entries.
+6. **What the pane shows.** A 16px icon, the title, the host, and a muted line such as "Opened 10:42 · open 3 days · last used 2 hours ago", with "Open at least 3 days" when inexact. Full times are in a tooltip, and the exact last used time is visible on wide screens.
+
+**What was given up.**
+
+- A new required permission on Chrome and Edge. Existing Chromium users receive it with the update. [Unverified] whether Chrome shows a warning for it.
+- The opened time is known only while TabsPack runs. Tabs open before install or update, and tabs opened while the browser was running without the extension, say "at least".
+- Firefox gets letters, not icons.
+- The local note holds the address of each open tab, as well as its time, in extension storage on that machine. It does not leave the device except as the `openedAt` fields inside the person's own exports and snapshots, and the encrypted sync record.
+
+**Consequence.** `manifest.chrome.json` adds `favicon`. PLAN.md Table P8 gains the row and NFR-007 says five required permissions on Chromium. `docs/SPEC.md` gains two rows. The schema is regenerated. PRIVACY.md 1.7 and its site page, SECURITY.md, the store permission justifications, MANUAL-CHECKS row 9 and the CHANGELOG change with it. Lint and the manifest assertions expect the permission on Chromium only.

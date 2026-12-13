@@ -502,6 +502,9 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     async setActionTitle(title: string) {
       adapter.actionTitles.push(title);
     },
+    faviconUrl() {
+      return null;
+    },
     extensionUrl(path: string) {
       return `chrome-extension://fake/${path}`;
     },

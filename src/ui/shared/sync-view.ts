@@ -147,3 +147,124 @@ export function joinWords(again: boolean): { title: string; lead: string } {
     ? { title: t("syncJoinTitleAgain"), lead: t("syncJoinLeadAgain") }
     : { title: t("syncJoinTitle"), lead: t("syncJoinLead") };
 }
+
+/* A tab row on another device: icon, and when it was opened and last used ----- */
+
+/** The host name a person recognises, without "www.". */
+export function hostOf(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    return host || url;
+  } catch {
+    return url;
+  }
+}
+
+/** A full local date and time, for tooltips. */
+function longTime(when: number): string {
+  return new Date(when).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+export interface TabTimes {
+  /** The muted line under the title. */
+  line: string;
+  /** The exact local time it was last used, shown beside the line on wide screens. */
+  lastUsedAt: string;
+  /** Every time in full, for the row's tooltip. */
+  title: string;
+}
+
+/**
+ * "Opened 10:42 · open 3 days · last used 2 hours ago", or "Open at least 3
+ * days · ..." when TabsPack only saw the tab already open (ADR-055). Empty
+ * when the record carries neither time, which older records and other
+ * formats do not.
+ */
+export function tabTimes(
+  tab: { openedAt?: number; openedAtExact?: boolean; lastAccessed: number | null },
+  formatDuration: (ms: number) => string,
+  now = Date.now(),
+): TabTimes {
+  const parts: string[] = [];
+  const titles: string[] = [];
+  if (tab.openedAt !== undefined && tab.openedAt <= now) {
+    const duration = formatDuration(now - tab.openedAt);
+    if (tab.openedAtExact === false) {
+      parts.push(t("syncTabOpenAtLeast", duration));
+      titles.push(t("syncTabSeenSinceTitle", longTime(tab.openedAt)));
+    } else {
+      parts.push(t("syncTabOpened", clock(tab.openedAt, now)), t("syncTabOpenFor", duration));
+      titles.push(t("syncTabOpenedTitle", longTime(tab.openedAt)));
+    }
+  }
+  let lastUsedAt = "";
+  if (tab.lastAccessed !== null) {
+    parts.push(t(parts.length === 0 ? "syncTabLastUsedFirst" : "syncTabLastUsed", ago(tab.lastAccessed, now)));
+    titles.push(t("syncTabLastUsedTitle", longTime(tab.lastAccessed)));
+    lastUsedAt = t("syncTabExactTime", clock(tab.lastAccessed, now));
+  }
+  return { line: parts.join(" · "), lastUsedAt, title: titles.join("\n") };
+}
+
+/** The meta line as an element: the times, then the exact last-used time for wide screens. */
+export function tabTimesLine(times: TabTimes, className: string): HTMLElement {
+  const line = el("span", { class: className, text: times.line });
+  if (times.lastUsedAt) line.appendChild(el("span", { class: `${className}-exact`, text: ` ${times.lastUsedAt}` }));
+  return line;
+}
+
+/*
+ * Icons. Only ever from the browser's own local favicon cache, through an
+ * address inside the extension (ADR-055), never from the web. Where there is
+ * no cache, or the cache only has its generic globe for a page, a letter on a
+ * tinted circle stands in: a column of identical globes says nothing.
+ */
+let globe: Promise<Uint8ClampedArray | null> | null = null;
+
+function pixels(src: string): Promise<Uint8ClampedArray | null> {
+  return new Promise((resolve) => {
+    const image = new Image(16, 16);
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 16;
+        canvas.height = 16;
+        const context = canvas.getContext("2d");
+        if (!context) return resolve(null);
+        context.drawImage(image, 0, 0, 16, 16);
+        resolve(context.getImageData(0, 0, 16, 16).data);
+      } catch {
+        resolve(null);
+      }
+    };
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+}
+
+function same(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/**
+ * A 16px icon for a tab: the letter at once, replaced by the cached icon if
+ * the browser has a real one. `faviconUrl` is the adapter's, null on Firefox.
+ */
+export function tabAvatar(url: string, faviconUrl: (pageUrl: string) => string | null): HTMLElement {
+  const host = hostOf(url);
+  const letter = (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  const avatar = el("span", { class: "tab-avatar", text: letter, attrs: { "aria-hidden": "true" } });
+  const src = /^https?:/.test(url) ? faviconUrl(url) : null;
+  if (!src) return avatar;
+  // A page no browser has an icon for, so the answer is the generic one.
+  globe ??= pixels(faviconUrl("about:blank") ?? "");
+  void Promise.all([pixels(src), globe]).then(([icon, generic]) => {
+    if (!icon || (generic && same(icon, generic))) return;
+    const image = el("img", { class: "tab-avatar-img", attrs: { src, width: "16", height: "16", alt: "" } });
+    avatar.replaceChildren(image);
+    avatar.classList.add("has-icon");
+  });
+  return avatar;
+}

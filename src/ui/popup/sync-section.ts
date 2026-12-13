@@ -37,7 +37,19 @@ import { createTransport } from "../../core/sync/transport.js";
 import type { Session } from "../../types/session.js";
 import { clear, el, must } from "../shared/dom.js";
 import { t } from "../shared/i18n.js";
-import { clock, deviceMeta, deviceName, errorText, joinWords, renderJoinRequests } from "../shared/sync-view.js";
+import {
+  clock,
+  deviceMeta,
+  deviceName,
+  errorText,
+  hostOf,
+  joinWords,
+  renderJoinRequests,
+  tabAvatar,
+  tabTimes,
+  tabTimesLine,
+} from "../shared/sync-view.js";
+import { formatDuration } from "../../core/opened.js";
 import { shortUrl } from "../manager/preview-tree.js";
 
 /** Tabs shown before "Show N more", so a device with 300 tabs does not become the popup. */
@@ -274,9 +286,15 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     const list = el("ul", { class: "sync-tab-list" });
     const add = (from: number, to: number): void => {
       for (const tab of tabs.slice(from, to)) {
+        const times = tabTimes(tab, (ms) => formatDuration(ms));
         const line = el("li", { class: "sync-tab" });
-        line.appendChild(el("span", { class: "sync-tab-title", text: tab.title || shortUrl(tab.url) }));
-        line.appendChild(el("span", { class: "sync-tab-url", text: shortUrl(tab.url) }));
+        if (times.title) line.title = times.title;
+        line.appendChild(tabAvatar(tab.url, (url) => adapter.faviconUrl(url)));
+        const words = el("span", { class: "sync-tab-words" });
+        words.appendChild(el("span", { class: "sync-tab-title", text: tab.title || shortUrl(tab.url) }));
+        words.appendChild(el("span", { class: "sync-tab-url", text: hostOf(tab.url) }));
+        if (times.line) words.appendChild(tabTimesLine(times, "sync-tab-meta"));
+        line.appendChild(words);
         list.appendChild(line);
       }
     };

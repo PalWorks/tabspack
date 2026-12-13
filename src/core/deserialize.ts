@@ -77,6 +77,8 @@ const TAB_KEYS = new Set([
   "openerIndex",
   "cookieStoreId",
   "lastAccessed",
+  "openedAt",
+  "openedAtExact",
   "notes",
   "tags",
 ]);
@@ -333,6 +335,11 @@ function readTab(tab: TabsPackTab, path: string, position: number, issues: Issue
     );
   }
 
+  // Advisory like lastAccessed, but newer and optional: an unreadable one is
+  // dropped from the session without a warning, and kept in the text.
+  const openedAtText = typeof raw["openedAt"] === "string" ? raw["openedAt"] : undefined;
+  const openedAt = openedAtText ? Date.parse(openedAtText) : Number.NaN;
+
   const bag = bagOf(raw, TAB_KEYS);
   return {
     index: position,
@@ -349,6 +356,9 @@ function readTab(tab: TabsPackTab, path: string, position: number, issues: Issue
     cookieStoreId: typeof raw["cookieStoreId"] === "string" ? raw["cookieStoreId"] : null,
     lastAccessed: Number.isNaN(lastAccessed) ? null : lastAccessed,
     ...(lastAccessedText ? { lastAccessedText } : {}),
+    ...(Number.isNaN(openedAt) ? {} : { openedAt }),
+    ...(openedAtText ? { openedAtText } : {}),
+    ...(typeof raw["openedAtExact"] === "boolean" ? { openedAtExact: raw["openedAtExact"] } : {}),
     ...(typeof raw["notes"] === "string" && raw["notes"] !== "" ? { notes: raw["notes"] } : {}),
     ...(isStringArray(raw["tags"]) ? { tags: [...(raw["tags"] as string[])] } : {}),
     ...(bag ? { unknown: bag } : {}),

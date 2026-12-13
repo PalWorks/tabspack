@@ -87,7 +87,7 @@ US-5 and US-6 were absent from v0.9 and are now in scope. US-5 is the migration 
 
 In scope for v1: export current window, selected tabs or all windows. Export to `.tabspack.json`, plain text URL list, and clipboard. Import `.tabspack.json`, plain text, generic JSON, and the foreign formats in Table P4. Validate, preview, select, restore into the current window or new windows. Named snapshots stored locally. Settings, filters, keyboard shortcuts, light and dark theme, i18n scaffold with English shipped.
 
-In scope since 1.3.0, under ADR-051 and [docs/SYNC.md](docs/SYNC.md): optional encrypted sync. Sign in by an emailed 6 digit code, a random key made by the first device that encrypts tabs and device names end to end and is handed to each further device when it is approved on one that already syncs (ADR-053), with no passphrase, each install uploading only its own encrypted copy of its open tabs (never private windows) at most every 5 minutes when they changed, other devices' tabs listed when the popup or manager opens and opened here through the import preview, and sign out, remove a device and Start fresh. Free during launch. FR-501 to FR-510, NFR-010 to NFR-012.
+In scope since 1.3.0, under ADR-051 and [docs/SYNC.md](docs/SYNC.md): optional encrypted sync. Sign in by an emailed 6 digit code, a random key made by the first device that encrypts tabs and device names end to end and is handed to each further device when it is approved on one that already syncs (ADR-053), with no passphrase, each install uploading only its own encrypted copy of its open tabs (never private windows) at most every 5 minutes when they changed, other devices' tabs listed when the popup or manager opens and opened here through the import preview, and sign out, remove a device and Start fresh. Free during launch. FR-501 to FR-512, NFR-010 to NFR-013.
 
 Agreed for later, each in its own pull request: send a tab to another device, and sync billing (a trial, then paid). Both are rows in [docs/ROADMAP.md](docs/ROADMAP.md) Table R1.
 
@@ -198,6 +198,8 @@ The contract is [docs/SYNC.md](docs/SYNC.md). Added 2026-12-13T14:51:35+00:00 fo
 | FR-508 | Sign out, remove another device, and Start fresh, which deletes every record, the key id and every join request on the server and makes a new key |
 | FR-509 | Server limits: 10 devices per account, 5 MB per record, 50 MB per account, devices unseen for 180 days purged |
 | FR-510 | No sync request and no sync host permission before the person presses Sign in |
+| FR-511 | The Devices pane and the popup's device list show, for each tab of another device, an icon, the title, the host and a muted line with when it was opened, how long it has been open and when it was last used, with "at least" when the opened time is inexact. Full times in a tooltip |
+| FR-512 | The icon comes only from the browser's local favicon cache (Chrome and Edge, `favicon` permission) or is a letter avatar (Firefox, and where the cache has only its generic icon). No icon address is fetched, and none goes into a sync record |
 
 ## 11. Non functional requirements
 
@@ -213,12 +215,13 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | NFR-004 | Restore 200 tabs with no single UI block longer than 200 ms | Long task observation during restore, throttled creation plus discard enabled |
 | NFR-005 | The manager page opens a 5000 tab file without crashing | Fixture load and preview render |
 | NFR-006 | Zero network requests from the extension, except the two optional ones the user starts (support Send, ADR-039; sync after sign-in, ADR-051) | `scripts/lint.mjs` allows `fetch` in exactly `src/core/relay.ts` and `src/core/sync/transport.ts` and no other transport or remote resource anywhere, plus manual devtools verification |
-| NFR-007 | Zero host permissions at install, four required permissions (`alarms` added in M9, ADR-048), and exactly two optional hosts, the relay and the sync origin (ADR-051) | Manifest assertion in CI |
+| NFR-007 | Zero host permissions at install, four required permissions on Firefox and five on Chrome and Edge (`alarms` added in M9, ADR-048; `favicon` on Chromium only, ADR-055), and exactly two optional hosts, the relay and the sync origin (ADR-051) | Manifest assertion in CI |
 | NFR-008 | Works fully offline | Airplane mode run of the full export and import path |
 | NFR-009 | No telemetry, no analytics, no remote logging | Code review gate, stated in `PRIVACY.md` |
 | NFR-010 | Sync keys come only from WebCrypto: a random AES-GCM 256 data key, handed to a new device wrapped with ECDH P-256, HKDF-SHA256 and AES-GCM. No passphrase, no crypto library, no WebAssembly | Unit tests of the crypto module, and review of the manifest CSP, which stays `script-src 'self'` with no `'wasm-unsafe-eval'` |
 | NFR-011 | The server holds only ciphertext for tabs and device names | A unit test that the uploaded body and label contain no URL or title of the captured session |
 | NFR-012 | Every sync request uses `credentials: "omit"`, `referrerPolicy: "no-referrer"`, `cache: "no-store"` and a timeout | Unit tests of `src/core/sync/transport.ts` |
+| NFR-013 | No icon is fetched from the network, and no `favIconUrl` other than a `data:` one is in a sync record | Unit test of the record builder; lint on the manifests (`favicon` in the Chrome manifest only) |
 
 ## 12. Permissions
 
@@ -229,6 +232,7 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | `tabs` | Required | Read the url and title of open tabs. Without it the product cannot function |
 | `storage` | Required | Settings, snapshots, and, when turned on, automatic snapshots and the recovery copy |
 | `alarms` | Required since 1.1.0 | Wakes the worker for the recovery copy and automatic snapshots, only when the user turned them on. No install warning: ADR-048 |
+| `favicon` | Required on Chrome and Edge only, since 1.3.x (Unreleased). Not declared on Firefox | Lets the Devices pane show a tab's icon from the browser's own local cache, at the extension's own address, with no network request. Firefox shows letter avatars instead. [Unverified] No install or update warning is believed to be shown; to be measured as `alarms` was. ADR-055 |
 | `downloads` | Required | Write the export file |
 | `tabGroups` | Optional, requested on first use | Chrome shows an update warning for newly added required permissions. Requesting at first use avoids it |
 | `offscreen` | Never | Not needed. The background writes a file through a data URL on Chromium and a blob URL on Gecko, and the clipboard is only ever written from a page: ADR-021 supersedes ADR-015 |

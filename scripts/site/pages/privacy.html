@@ -87,7 +87,9 @@
                 <tr><th scope="row">Window position, size and state</th><td>To restore your layout</td><td>The same</td></tr>
                 <tr><th scope="row">Tab group title, colour and collapsed state</th><td>To restore your groups</td><td>The same</td></tr>
                 <tr><th scope="row">When you last looked at a tab, if your browser supplies it</th><td>To restore the same detail, and to show you which tabs you have not opened in months</td><td>The same. It is read on your machine and shown on your screen, and it is never sent anywhere</td></tr>
-                <tr><th scope="row">Favicon address, optional and off by default</th><td>Shown in the preview</td><td>The same. Imported favicon addresses are never fetched</td></tr>
+                <tr><th scope="row">Favicon address, optional and off by default</th><td>Shown in the preview</td><td>The same. Imported favicon addresses are never fetched. Favicon addresses are no longer put in the sync copy of your tabs</td></tr>
+                <tr><th scope="row">When each open tab was opened, as far as TabsPack knows. Browsers do not say, so the extension keeps a small note in its local storage while it runs: for each open tab, the time it first saw it, whether that is exact, and its address. A tab already open when TabsPack was installed or updated is marked "at least"</th><td>To show how long a tab has been open, on the Devices pane and in the popup's device list</td><td>The note stays on this machine. The time (not the note) is also written into the files you export, your snapshots, the recovery copy and, encrypted, the sync copy of your tabs</td></tr>
+                <tr><th scope="row">The icon of a tab on another device, on Chrome and Edge</th><td>Shown next to the tab on the Devices pane</td><td>Read from the browser's own local icon cache, through the <code>favicon</code> permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead</td></tr>
                 <tr><th scope="row">Your settings and snapshots</th><td>To remember your preferences and saved sessions</td><td>Your browser's local extension storage, on this machine only</td></tr>
                 <tr><th scope="row">The recovery copy and your recent sessions, on from install and you can turn them off; automatic snapshots, only if you turn them on</th><td>So your tabs can be brought back after a crash, from one of your last five browser sessions, or from earlier in the day</td><td>Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced when your tabs change. Recent sessions are that copy as it stood when each of your last five browser sessions ended; the oldest goes when a new one arrives. Automatic snapshots keep the newest ones and remove older automatic ones; a snapshot you saved or renamed is never removed</td></tr>
                 <tr><th scope="row">The browser's recently closed list, only when you open it</th><td>To show you what you closed and reopen what you pick</td><td>Read on demand, never stored</td></tr>
@@ -134,6 +136,7 @@
                 <tr><th scope="row"><code>tabs</code></th><td>To read the address and title of your open tabs. The extension cannot work without it</td></tr>
                 <tr><th scope="row"><code>storage</code></th><td>To save your settings, your snapshots, the recovery copy and your recent sessions, and, if you turn them on, automatic snapshots, on this machine</td></tr>
                 <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, and to take automatic snapshots on schedule when you have turned them on. With both off, nothing is scheduled</td></tr>
+                <tr><th scope="row"><code>favicon</code>, Chrome and Edge only</th><td>To show a tab's icon on the Devices pane from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead</td></tr>
                 <tr><th scope="row"><code>downloads</code></th><td>To write the export file you asked for</td></tr>
                 <tr><th scope="row"><code>tabGroups</code>, optional</th><td>Requested the first time you use a feature involving tab groups, and only then</td></tr>
                 <tr><th scope="row"><code>sessions</code>, optional</th><td>Requested only when you press Show recently closed, to read and reopen the browser's own list of what you closed</td></tr>
@@ -185,14 +188,14 @@
           <h2 id="sync">Sync</h2>
           <p>
             Sync is optional, and off until you sign in. It lets you see the open tabs of your other browsers and
-            devices and open them here. Added in version 1.3.0 of the extension and version 1.6 of this policy; changed in version 1.7.
+            devices and open them here. Added in version 1.3.0 of the extension and version 1.6 of this policy; changed in version 1.7, which also says what the copy of your tabs contains.
           </p>
           <div class="table-scroll">
             <table>
               <thead><tr><th scope="col">What is sent</th><th scope="col">Readable by our server?</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Your email address, to send you a 6 digit sign-in code and to identify your sync account</th><td>Yes</td></tr>
-                <tr><th scope="row">An encrypted copy of this browser's open tabs (addresses, titles, windows and groups), replaced each time it uploads</th><td>No. Encrypted on your device</td></tr>
+                <tr><th scope="row">An encrypted copy of this browser's open tabs (addresses, titles, windows, groups, and when each tab was opened and last used, if known; no icon addresses), replaced each time it uploads</th><td>No. Encrypted on your device</td></tr>
                 <tr><th scope="row">An encrypted label for this device (the name you see, the browser, the operating system and the TabsPack version)</th><td>No. Encrypted on your device</td></tr>
                 <tr><th scope="row">While a browser is being added: its public key, the public key of the device that approves it, and the data key encrypted for the new browser (an encrypted hand over, read once and deleted)</th><td>The public keys, yes. The encrypted hand over, no. Only the new browser can open it</td></tr>
                 <tr><th scope="row">Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved</th><td>Yes</td></tr>
@@ -339,8 +342,11 @@
             key itself, and each further browser is approved on one that already syncs. Our server now also holds,
             for up to 15 minutes while a browser is being added, that browser's public key, the approving browser's
             public key, the times, and the encrypted hand over of the key, which only the new browser can open. The
-            offline passphrase guessing risk is gone with the passphrase. No tab data is newly sent. Decision record
-            ADR-053.
+            offline passphrase guessing risk is gone with the passphrase. Version 1.7 also adds the required permission <code>favicon</code> on Chrome and Edge only, to show tab icons from
+            the browser's local cache with no network request, and a local note of when each open tab was opened, which
+            appears as <code>openedAt</code> in exports, snapshots, the recovery copy and the encrypted sync copy. Favicon
+            addresses are no longer included in the sync copy. The sync copy gains no new kind of data beyond those
+            times. Decision records ADR-053 and ADR-055.
           </p>
 
           <h2 id="contact">Contact</h2>
