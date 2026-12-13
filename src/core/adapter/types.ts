@@ -280,4 +280,14 @@ export interface BrowserAdapter {
   /** Null when the list cannot be read, which without the permission it cannot. */
   recentlyClosed(): Promise<ClosedItem[] | null>;
   restoreClosed(sessionId: string): Promise<void>;
+  /**
+   * The sync data key, T-719. A non-extractable `CryptoKey` kept in IndexedDB
+   * (database `tabspack-sync`, store `keys`), because `storage.local` can only
+   * hold what JSON can, and a key that could be serialised could be read back
+   * out as bytes. The raw key never exists outside WebCrypto: docs/SYNC.md
+   * section 5. Null when nothing is stored under the id.
+   */
+  keyGet(id: string): Promise<CryptoKey | null>;
+  keyPut(id: string, key: CryptoKey): Promise<void>;
+  keyDelete(id: string): Promise<void>;
 }

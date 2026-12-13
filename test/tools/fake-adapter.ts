@@ -93,6 +93,8 @@ export interface FakeAdapter extends BrowserAdapter {
   sessionStore: Record<string, unknown>;
   /** What each origin request said it would send, in Firefox's consent vocabulary. */
   dataCollectionAsked: string[];
+  /** The IndexedDB key store, T-719. Holds real WebCrypto keys. */
+  keys: Map<string, CryptoKey>;
   state: FakeState;
 }
 
@@ -175,6 +177,7 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     restoredClosed: [],
     dataCollectionAsked: [],
     sessionStore: {},
+    keys: new Map(),
 
     async platform() {
       return { ...DEFAULT_PLATFORM, ...(state.platform ?? {}) };
@@ -478,6 +481,15 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     },
     async restoreClosed(sessionId: string) {
       adapter.restoredClosed.push(sessionId);
+    },
+    async keyGet(id: string) {
+      return adapter.keys.get(id) ?? null;
+    },
+    async keyPut(id: string, key: CryptoKey) {
+      adapter.keys.set(id, key);
+    },
+    async keyDelete(id: string) {
+      adapter.keys.delete(id);
     },
     async storageBytesInUse() {
       if (state.storageBytesInUse === null) return null;
