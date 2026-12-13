@@ -9,6 +9,14 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { files as walkFiles } from "./lib/walk.mjs";
+import {
+  countedLinkFindings,
+  hostPermissionFindings,
+  lineOf,
+  networkFindings,
+  stripComments,
+  wranglerFindings,
+} from "./lib/lint-rules.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const failures = [];
@@ -16,12 +24,22 @@ const failures = [];
 /**
  * The support relay's address, read from the one file that declares it rather
  * than written here a second time. It also appears in both manifests and in
- * the worker's own route, and `ruleRelayOrigin` below fails the build if any
+ * the worker's own route, and `ruleNoDeployIds` below fails the build if any
  * of them disagree: a Send button pointing at a host nobody deployed is a
  * silent failure, and the only cheap defence is to refuse to build. ADR-039.
  */
 const RELAY_ORIGIN = (
   /RELAY_ORIGIN = "([^"]+)"/.exec(await readFile(path.join(root, "src/core/relay.ts"), "utf8")) ?? []
+)[1];
+
+/**
+ * The sync server's address, ADR-051, read the same way from the second and
+ * last file allowed to make a request. It must exist: a missing transport is
+ * a failure with a message, not a crash and not a silent pass.
+ */
+const SYNC_FILE = "src/core/sync/transport.ts";
+const SYNC_ORIGIN = (
+  /SYNC_ORIGIN = "([^"]+)"/.exec((await readFile(path.join(root, SYNC_FILE), "utf8").catch(() => "")) ?? "") ?? []
 )[1];
 
 function fail(file, line, rule, detail) {
@@ -32,19 +50,8 @@ async function files(pattern) {
   return await walkFiles(pattern, root);
 }
 
-/** Comments are stripped before scanning so prose never trips a rule. */
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, " "))
-    .replace(/(^|[^:])\/\/[^\n]*/g, (match, prefix) => prefix + " ".repeat(match.length - prefix.length));
-}
-
 function lines(source) {
   return source.split("\n");
-}
-
-function lineOf(source, index) {
-  return source.slice(0, index).split("\n").length;
 }
 
 const ADAPTER_DIR = "src/core/adapter/";
@@ -88,57 +95,39 @@ const NETWORK_ALLOWLIST = [
   // The support relay, which is the one request the extension can make, and
   // only after the user presses Send and grants the host: ADR-039.
   RELAY_ORIGIN,
-];
+  // The sync server, the second and last address, reached only after the user
+  // signs in and grants the host: ADR-051.
+  SYNC_ORIGIN,
+].filter(Boolean);
 
 /**
- * The only file allowed to make a request, so "TabsPack talks to exactly one
- * address, from exactly one place" is a fact a reviewer can check in a minute
- * rather than a claim they have to take on trust: ADR-039.
+ * The only two files allowed to make a request, each to its own one origin,
+ * so "TabsPack talks to exactly two addresses, from exactly two places, and
+ * both are optional" is a fact a reviewer can check in a minute rather than a
+ * claim they have to take on trust: ADR-039, ADR-051.
  */
 const NETWORK_FILE = "src/core/relay.ts";
+const FETCH_FILES = { [NETWORK_FILE]: RELAY_ORIGIN, [SYNC_FILE]: SYNC_ORIGIN };
 
 async function ruleNoNetwork() {
-  const banned = /\b(fetch|XMLHttpRequest|EventSource|WebSocket|importScripts)\s*\(/g;
   for (const file of await files("src/**/*.{ts,html,css}")) {
     const raw = await readFile(path.join(root, file), "utf8");
-    const source = file.endsWith(".ts") ? stripComments(raw) : raw;
-    const isRelay = file.replaceAll("\\", "/") === NETWORK_FILE;
-    for (const match of source.matchAll(banned)) {
-      // `fetch` in the relay is the point of the relay. Everything else, and
-      // every other transport even there, is still forbidden.
-      if (isRelay && match[1] === "fetch") continue;
-      fail(file, lineOf(source, match.index), "no-network", `${match[1]} is forbidden: NFR-006`);
-    }
-    for (const match of source.matchAll(/https?:\/\/[^\s"'`)]+/g)) {
-      if (NETWORK_ALLOWLIST.includes(match[0])) continue;
-      // `https://${host}` is a scheme being put in front of a value, not a
-      // hardcoded remote resource. Anything with a host spelled out still fails.
-      if (/^https?:\/\/\$\{/.test(match[0])) continue;
-      fail(file, lineOf(source, match.index), "no-remote-resource", `remote URL ${match[0]}`);
+    for (const finding of networkFindings(file, raw, { fetchFiles: FETCH_FILES, allowlist: NETWORK_ALLOWLIST })) {
+      fail(file, finding.line, finding.rule, finding.detail);
     }
   }
 }
 
 /**
- * Counted links, T-718 and ADR-050. The relay counts a followed link by event,
- * source and time, so every counted link the extension can show is a claim the
- * privacy policy makes. There is exactly one: the founding plan, from
- * `src/core/relay.ts`. A second `/v1/go/` anywhere in `src/` fails the build,
- * because adding one is an ADR, not an edit.
+ * Counted links, T-718 and ADR-050, retired by ADR-051. The relay still has
+ * the `/v1/go/` route, and the extension links none: any `/v1/go/` anywhere
+ * in `src/` fails the build, because linking one again is an ADR, not an edit.
  */
-const COUNTED_LINK = "/v1/go/founding?src=ext";
-
 async function ruleCountedLinks() {
-  let seen = 0;
   for (const file of await files("src/**/*.{ts,html,css}")) {
     const source = await readFile(path.join(root, file), "utf8");
-    for (const match of source.matchAll(/\/v1\/go\/[^\s"'`)]*/g)) {
-      const allowed = file.replaceAll("\\", "/") === NETWORK_FILE && match[0] === COUNTED_LINK;
-      if (allowed) seen += 1;
-      else fail(file, lineOf(source, match.index), "counted-link", `${match[0]} is not the one counted link: ADR-050`);
-    }
+    for (const finding of countedLinkFindings(file, source)) fail(file, finding.line, finding.rule, finding.detail);
   }
-  if (seen !== 1) fail(NETWORK_FILE, 1, "counted-link", `expected the founding link once, found it ${seen} times`);
 }
 
 async function ruleNoUnexplainedAny() {
@@ -283,15 +272,14 @@ async function ruleManifests() {
         fail(file, 1, "manifest", `optional permission ${optional} is not in the agreed set`);
       }
     }
-    if (manifest.host_permissions) fail(file, 1, "manifest", "a required host permission is never allowed");
-    const optionalHosts = manifest.optional_host_permissions ?? [];
-    if (optionalHosts.length !== 1 || optionalHosts[0] !== `${RELAY_ORIGIN}/*`) {
-      fail(
-        file,
-        1,
-        "manifest",
-        `optional_host_permissions must be exactly ["${RELAY_ORIGIN}/*"], found ${optionalHosts.join(", ") || "none"}`,
-      );
+    // Exactly two optional hosts, the relay and the sync server, and never a
+    // required one: ADR-039, ADR-051.
+    // Without SYNC_ORIGIN there is nothing to compare against, and
+    // `ruleSyncOrigin` already fails the build saying why.
+    if (SYNC_ORIGIN) {
+      for (const finding of hostPermissionFindings(manifest, [RELAY_ORIGIN, SYNC_ORIGIN])) {
+        fail(file, finding.line, finding.rule, finding.detail);
+      }
     }
     if (manifest.content_scripts) fail(file, 1, "manifest", "content scripts are never allowed");
     const csp = manifest.content_security_policy?.extension_pages ?? "";
@@ -317,31 +305,40 @@ async function ruleManifests() {
 async function ruleNoDeployIds() {
   const file = "server/support-worker/wrangler.toml";
   const toml = await readFile(path.join(root, file), "utf8");
-  for (const match of toml.matchAll(/\b[0-9a-f]{32}\b/g)) {
-    fail(
-      file,
-      lineOf(toml, match.index),
-      "no-deploy-ids",
-      `an account scoped id is committed here: move it to .env and use a __PLACEHOLDER__`,
-    );
-  }
-  for (const key of ["__CLOUDFLARE_ACCOUNT_ID__", "__COUNTERS_KV_ID__", "__FEEDBACK_LOG_KV_ID__"]) {
-    if (!toml.includes(key)) fail(file, 1, "no-deploy-ids", `${key} is missing, so nothing will be filled in`);
-  }
-}
-
-async function ruleRelayOrigin() {
-  const file = "server/support-worker/wrangler.toml";
   if (!RELAY_ORIGIN) {
     fail("src/core/relay.ts", 1, "relay-origin", "RELAY_ORIGIN could not be read");
     return;
   }
-  const host = new URL(RELAY_ORIGIN).host;
-  const toml = await readFile(path.join(root, file), "utf8");
-  const route = /pattern\s*=\s*"([^"]+)"/.exec(toml)?.[1];
-  if (route !== host) {
-    fail(file, 1, "relay-origin", `route is ${route ?? "missing"} but src/core/relay.ts says ${host}`);
+  const findings = wranglerFindings(toml, {
+    host: new URL(RELAY_ORIGIN).host,
+    placeholders: ["__CLOUDFLARE_ACCOUNT_ID__", "__COUNTERS_KV_ID__", "__FEEDBACK_LOG_KV_ID__"],
+    rule: "relay-origin",
+  });
+  for (const finding of findings) fail(file, finding.line, finding.rule, finding.detail);
+}
+
+/**
+ * The same two checks for the sync worker, ADR-051: its route is the host
+ * `SYNC_ORIGIN` names, and its committed config holds placeholders, never an
+ * account, database or bucket id.
+ */
+async function ruleSyncOrigin() {
+  const file = "server/sync-worker/wrangler.toml";
+  if (!SYNC_ORIGIN) {
+    fail(SYNC_FILE, 1, "sync-origin", `SYNC_ORIGIN could not be read: ${SYNC_FILE} must declare export const SYNC_ORIGIN = "https://..."`);
+    return;
   }
+  const toml = await readFile(path.join(root, file), "utf8").catch(() => null);
+  if (toml === null) {
+    fail(file, 1, "sync-origin", `${file} is missing, so nothing deploys the host ${SYNC_FILE} names`);
+    return;
+  }
+  const findings = wranglerFindings(toml, {
+    host: new URL(SYNC_ORIGIN).host,
+    placeholders: ["__CLOUDFLARE_ACCOUNT_ID__"],
+    rule: "sync-origin",
+  });
+  for (const finding of findings) fail(file, finding.line, finding.rule, finding.detail);
 }
 
 /**
@@ -422,8 +419,8 @@ await ruleCountedLinks();
 await ruleNoUnexplainedAny();
 await ruleI18n();
 await ruleManifests();
-await ruleRelayOrigin();
 await ruleNoDeployIds();
+await ruleSyncOrigin();
 await ruleSchemaId();
 
 if (failures.length === 0) {
