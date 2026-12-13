@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-203. The tree's shape is decided by a pure function, so the ordering rules
  * can be tested without a browser: groups appear where their first tab appeared,

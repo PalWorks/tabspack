@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-719. The sync transport, against docs/SYNC.md Table S1.
  *

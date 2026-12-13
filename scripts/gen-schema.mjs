@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Generates schema/tabspack.v1.schema.json from src/types/tabspack.ts.
  *

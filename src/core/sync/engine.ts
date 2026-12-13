@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The sync engine, task T-719, docs/SYNC.md section 6.
  *

@@ -8,7 +8,7 @@ Publisher: palworks.ai (https://palworks.ai)
 Site: https://palworks.github.io/tabspack/
 Source: https://github.com/PalWorks/tabspack
 Support: support@palworks.ai
-Licence: MIT
+Licence: AGPL-3.0-only, with a commercial licence available
 
 ## Summary
 
@@ -206,8 +206,8 @@ and enables the corresponding option inside TabsPack. Two deliberate steps.
 ## Pricing
 
 Free. No account, no advertising, no data collection and no upsell for
-everything the extension does on the user's machine. Published under the MIT
-licence. Optional encrypted sync is free during launch, and will later be a
+everything the extension does on the user's machine. Published under the GNU
+AGPL 3.0. Optional encrypted sync is free during launch, and will later be a
 paid plan with a free trial, because it is the one part with a server to run.
 
 ## Distribution

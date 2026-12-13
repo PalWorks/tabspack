@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-202. Reading a file is where a reader either keeps the user's data or quietly
  * loses part of it. Every recovery in here is reported, because an adjustment the

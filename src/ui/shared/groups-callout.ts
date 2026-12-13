@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The tab groups permission, asked for from wherever it is about to matter.
  *

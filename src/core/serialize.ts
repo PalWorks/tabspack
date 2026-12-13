@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * `Session` to `TabsPackFile`, and the file to text.
  *

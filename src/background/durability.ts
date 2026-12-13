@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The worker's half of durability, M9: what happens when a tab changes, when
  * the browser starts, when an alarm fires, and when a setting changes.

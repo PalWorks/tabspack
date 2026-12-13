@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The support message, composed here so that what is sent can be tested and,
  * more to the point, shown to the user before it goes anywhere.

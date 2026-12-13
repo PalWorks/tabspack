@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-719, ADR-051. The network rules of `scripts/lint.mjs`, fed fixtures.
  *

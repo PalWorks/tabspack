@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Every icon candidate at the sizes a toolbar and a store actually use, in
  * both treatments and on both backgrounds.

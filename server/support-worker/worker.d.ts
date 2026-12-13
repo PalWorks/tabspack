@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Types for `worker.js`, so the unit suite can import the deployed worker as it
  * is. The worker itself stays plain JavaScript, which is what Cloudflare runs.

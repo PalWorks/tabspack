@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The restore engine, task T-204. The part that has to be right.
  *

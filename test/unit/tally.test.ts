@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-718. The demand test's counter, as `npm run relay:tally` uses it. Pure: the
  * wrangler call that lists the keys is not under test here, and is checked by

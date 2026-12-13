@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The icon set and the store artwork, tasks T-504 and T-713.
  *

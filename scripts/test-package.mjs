@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Proves the `tabspack` package works where a stranger would use it.
  *

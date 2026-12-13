@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Segmented control behaviour. A radio group, so a screen reader announces
  * "All windows, selected, 1 of 3", and arrow keys move the selection the way

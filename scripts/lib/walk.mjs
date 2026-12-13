@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Listing files by a small glob, without `fs.promises.glob`.
  *

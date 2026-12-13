@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The archives each store wants, and the one a person can actually install.
  *

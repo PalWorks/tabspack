@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-201. Every malformed fixture must fail with a message a person could act on,
  * and no two failures may be the same message: a distinct code per cause is what

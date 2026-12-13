@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Cloudflare D1 and R2, as far as the sync worker uses them, in node. T-719.
  *

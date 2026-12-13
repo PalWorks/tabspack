@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Report objects. Returned values, never log lines, because rule 4 of the design
  * principles is that nothing the product drops is silent.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The sync envelope, task T-719, docs/SYNC.md section 5. Records and labels are
  * both sealed in it:

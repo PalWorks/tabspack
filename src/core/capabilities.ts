@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Capability reporting. Pure: it formats what the adapter probed and decides
  * which notices the user needs. No browser access, no browser names.

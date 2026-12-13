@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Counting the demand test's keys, T-718. Pure, so the unit suite can check it
  * without Cloudflare. A key is `<product>/<kind>/<ISO time>/<random>`, written

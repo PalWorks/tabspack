@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * B-202. Tab age, the bands, and the two exemptions that matter more than the
  * feature: a tab with no timestamp and a pinned tab are never called stale.

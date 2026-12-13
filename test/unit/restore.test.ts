@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-204 to T-207. The restore engine against the writable fake browser, which
  * models the browser semantics that make this the highest risk code in the

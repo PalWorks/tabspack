@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The worker's half of sync, task T-719: a tab change schedules the upload
  * decision for 30 seconds later, and the alarm runs it. docs/SYNC.md section 6.

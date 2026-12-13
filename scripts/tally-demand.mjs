@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Totals for the cross-device demand test, T-718, over any period. The ops
  * dashboard reads the shared feedback log over 30 days only; this reads every

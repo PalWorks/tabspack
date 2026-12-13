@@ -3,7 +3,7 @@
 **Export, move, share and restore browser tabs across browsers, using an open, offline first format.**
 
 [![Status](https://img.shields.io/badge/status-1.0.0%20in%20review%2C%201.1.0%20built-yellow)](docs/ROADMAP.md)
-[![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Licence](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
 [![Spec](https://img.shields.io/badge/format-tabspack%20v1%20draft-lightgrey)](docs/SPEC.md)
 [![Browsers](https://img.shields.io/badge/browsers-Chrome%20%7C%20Edge%20%7C%20Firefox-informational)](PLAN.md#5-browsers)
 
@@ -90,7 +90,7 @@ A `.tabspack.json` file is UTF-8 JSON that a person can read and hand edit. Only
 }
 ```
 
-Two rules make it durable: a reader ignores fields it does not understand, and preserves them when it rewrites the file. The full normative description is in [docs/SPEC.md](docs/SPEC.md). It is MIT licensed and third party implementations are encouraged.
+Two rules make it durable: a reader ignores fields it does not understand, and preserves them when it rewrites the file. The full normative description is in [docs/SPEC.md](docs/SPEC.md). Third party implementations are encouraged: writing your own reader or writer from the specification needs no licence from us.
 
 The JSON Schema has a canonical address, and it resolves:
 
@@ -254,7 +254,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Vulnerability reports go through [SECURI
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The specification is covered by the same licence, deliberately, so that anyone can implement it.
+TabsPack is dual licensed.
+
+- **AGPL 3.0.** The code is free software under the GNU Affero General Public License, version 3 only. See [LICENSE](LICENSE). Using the extension, at home or at work, places no obligation on you. If you modify it and distribute it, or run a modified version as a network service, you must publish your changes under the same licence.
+- **Commercial licence.** If you want to build TabsPack code into a product without the AGPL's obligations, a paid commercial licence is available. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+The file format is open to everyone. Implementing `.tabspack.json` in your own code from [docs/SPEC.md](docs/SPEC.md) and the JSON Schema needs no licence from us; copying this repository's code into yours brings the AGPL with it, unless you hold a commercial licence.
+
+Versions published before 13 December 2026 remain available under the MIT licence they were released with.
 
 ## Acknowledgements
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The manager page: the whole of TabsPack outside the popup. Five destinations on
  * one rail, Export, Import, Snapshots, Settings and About, because a settings

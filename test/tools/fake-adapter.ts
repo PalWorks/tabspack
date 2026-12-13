@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A browser that only exists in node. Everything in `src/core/` takes the
  * adapter as a parameter, so the whole export pipeline is testable without a

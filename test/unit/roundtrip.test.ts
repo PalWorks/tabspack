@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-209, and the exit test for M2. Export, import, restore, export again, compare.
  * If this suite is green the product's central claim holds for the code path; the

@@ -6,7 +6,7 @@
   "homepage": "https://palworks.github.io/tabspack/",
   "repository": { "type": "git", "url": "git+https://github.com/PalWorks/tabspack.git", "directory": "packages/tabspack" },
   "bugs": { "url": "https://github.com/PalWorks/tabspack/issues" },
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "author": "palworks.ai (https://palworks.ai)",
   "type": "module",
   "sideEffects": false,

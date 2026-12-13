@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Renders a report into a live region. Tone is carried by a data attribute so
  * colour is never the only signal: the glyph and the wording change too.

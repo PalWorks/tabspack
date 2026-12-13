@@ -106,7 +106,7 @@ Date 2026-09-24. Status accepted.
 
 ## ADR-008: MIT licence, public repository
 
-Date 2026-09-24. Status accepted.
+Date 2026-09-24. Status superseded by ADR-052 on 2026-12-13.
 
 **Context.** The specification only becomes a standard if other implementers can read it and copy the parser without friction. All three reference extensions studied are permissively licensed or public.
 
@@ -999,3 +999,29 @@ Sync means TabsPack's network surface grows for the first time since ADR-039: a 
 - Whoever holds the database can try to guess passphrases offline against the wrapped key. The 12 character minimum and the 600,000 iterations are the defence, and a weak passphrase is still weak.
 
 **Consequence.** `PRIVACY.md` goes to version 1.6 with a section on sync; `SECURITY.md` gains the account, token, email code and offline guessing surfaces; PLAN.md section 4 and Table P8 change; AGENTS.md hard rules 3 and 4 and section 4 change; the version moves to 1.3.0. The store listings describe sync and its permission plainly and say it is optional and free during launch.
+
+---
+
+## ADR-052: AGPL 3.0 with a paid commercial licence, replacing MIT
+
+Date 2026-12-13. Status accepted. Supersedes ADR-008.
+
+**Context.** ADR-008 chose MIT so that other implementers could copy the parser without friction. Since then TabsPack has gained a server and a paid plan on the way (ADR-051, sync), and the maintainer's projects follow one licensing policy: every public repository is either AGPL 3.0 with a paid commercial licence, or PolyForm Noncommercial. MIT lets anyone ship the code inside a closed product, or run the sync server as a closed service, and give nothing back.
+
+**Options.**
+
+| Option | Trade-off |
+|---|---|
+| Keep MIT | Easiest for other implementers. Anyone can close the code and compete with the paid plan using it. Breaks the maintainer's policy |
+| AGPL 3.0 plus a commercial licence | **Chosen.** Still free and open source, still fine for any person or business that only uses it. Anyone who ships or hosts a modified version must publish it, or buy a commercial licence. Copying the reference parser into closed code now needs a commercial licence |
+| PolyForm Noncommercial 1.0.0 | Forbids business use outright, which would contradict the pricing page's promise that teams may deploy it freely. Not open source, so store reviewers and contributors read it as a step back |
+
+**Decision.**
+
+1. `LICENSE` holds the unmodified AGPL 3.0 text. Every source file carries `SPDX-License-Identifier: AGPL-3.0-only`. Both `package.json` files say `AGPL-3.0-only`.
+2. [COMMERCIAL-LICENSE.md](../COMMERCIAL-LICENSE.md) offers a paid licence for use without the AGPL's obligations. Enquiries go through a GitHub issue, so no personal email or phone is published.
+3. The file format stays open. Implementing `.tabspack.json` from the specification and the JSON Schema needs no licence; only copying this repository's code carries the AGPL.
+4. Contributions are accepted under AGPL 3.0 with a grant to palworks.ai to relicense them, written into CONTRIBUTING.md, so the commercial licence can cover the whole codebase.
+5. Versions released before 13 December 2026, including the `tabspack` npm package versions already published, stay under MIT. A licence already granted cannot be withdrawn.
+
+**Consequence.** The terms of use go to version 1.2 with a rewritten licence section. The site, the store listings and `llms.txt` say AGPL 3.0. Third party implementers who want to reuse our parser in closed code must write their own or buy a licence; the specification's promise that anyone can implement the format still holds. All 90 commits so far have a single author, so no other contributor's consent was needed.

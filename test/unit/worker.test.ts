@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-718. The support relay in `server/support-worker/worker.js`, run in node
  * against fakes of the three Cloudflare bindings and of Resend.

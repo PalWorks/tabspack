@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The polyfill ships without typings. It is declared as `unknown` here and
  * narrowed once, in `src/core/adapter/webext.ts`, to the small API surface

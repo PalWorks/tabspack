@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-302 to T-308 and T-310. One suite over every foreign format: the real file
  * imports without losing an address or a title, the malformed sibling fails with
