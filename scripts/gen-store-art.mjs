@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The Chrome Web Store artwork: five screenshots, the marquee and the small
  * promo tile, plus a padded store icon.

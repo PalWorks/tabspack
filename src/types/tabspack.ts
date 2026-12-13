@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The TabsPack wire format. This file is the single source of truth for
  * `schema/tabspack.v1.schema.json`, which is generated from these types.

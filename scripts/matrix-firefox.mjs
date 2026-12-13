@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The Firefox half of the cross browser matrix, TESTING.md Table X2, task T-507.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The popup is a launcher: counts, a scope, one primary action. Anything that
  * needs thought lives on the manager page, per docs/DESIGN.md section 1.

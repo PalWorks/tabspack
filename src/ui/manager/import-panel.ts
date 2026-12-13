@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The import half of the manager page: tasks T-203, T-205, T-206, T-207.
  *

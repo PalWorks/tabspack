@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Snapshots on the manager page, tasks T-402, T-403 and T-405.
  *

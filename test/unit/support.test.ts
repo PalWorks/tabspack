@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-710. The support message, and the one promise that makes a form acceptable
  * in a product whose headline is that nothing leaves your device: what is sent

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Bundles a TypeScript entry point and runs it in node. Used by the fixture
  * generator and the performance harness, which both need the real source

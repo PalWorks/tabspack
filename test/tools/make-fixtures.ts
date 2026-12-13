@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Writes the generated fixtures. They are produced by the real pipeline rather
  * than hand written, so a fixture can never drift from what the product emits.

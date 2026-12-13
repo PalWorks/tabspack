@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * M9: comparing sessions. The thresholds are tested on both sides, because an
  * offer that appears after an ordinary restart is as much a defect as one that

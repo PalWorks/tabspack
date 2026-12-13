@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The in memory model. Unlike `TabsPackFile` this may change freely between
  * releases, because nothing outside the extension process observes it.

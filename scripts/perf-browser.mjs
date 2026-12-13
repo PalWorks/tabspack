@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The performance requirements that only a real browser can answer, task T-508.
  *

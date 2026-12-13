@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The reference browser state used by the round trip fixture and by the tests:
  * three windows, forty tabs, three groups, two pinned tabs, one unloaded tab,

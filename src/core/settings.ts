@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Settings and their defaults. Defaults live here only, and are merged on read,
  * so adding a setting never needs a storage migration.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The real adapter. Every `browser.*` call in TabsPack lives in this file or in
  * `webext.ts`. Feature availability is probed, never inferred from a browser

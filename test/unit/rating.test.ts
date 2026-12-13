@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-711. The rating ask, which is the feature most likely to turn a good
  * product into an annoying one, so every rule in ADR-036 is pinned here.

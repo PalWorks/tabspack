@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Does the Firefox package actually load in Firefox, task T-507.
  *

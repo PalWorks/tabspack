@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Local smoke check against a real Chromium with the built extension loaded.
  *

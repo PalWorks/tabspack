@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Builds the `tabspack` npm package, B-502, into packages/tabspack/.
  *

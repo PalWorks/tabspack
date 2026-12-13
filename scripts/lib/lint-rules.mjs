@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The pure halves of the network rules in `scripts/lint.mjs`, taken out so a
  * test can feed them fixtures (`test/unit/lint-rules.test.ts`). Each takes a

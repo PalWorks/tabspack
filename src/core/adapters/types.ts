@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The contract every foreign format reader implements, task T-302.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** File naming and timestamp formatting. Pure, and the only place either is defined. */
 
 export const FILE_SUFFIX = ".tabspack.json";

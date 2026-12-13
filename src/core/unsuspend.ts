@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Recovering the real address of a suspended tab, task T-601.
  *

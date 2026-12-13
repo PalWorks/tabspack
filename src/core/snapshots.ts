@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Named snapshots in `storage.local`, tasks T-401 to T-403 and T-405.
  *

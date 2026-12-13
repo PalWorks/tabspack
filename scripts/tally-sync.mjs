@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * How many people use sync, T-719. Aggregate counts only: accounts, and
  * devices seen in the last 7 and 30 days. It prints no id, no email and no

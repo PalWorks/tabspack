@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The social preview card, `website/assets/img/og.png`, at 1200 by 630.
  *

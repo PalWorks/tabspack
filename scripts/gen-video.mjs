@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Renders the TabsPack promo video from the explainer and the store screens.
  *

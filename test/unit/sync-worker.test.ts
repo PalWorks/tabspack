@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-719. The sync worker in `server/sync-worker/worker.js`, run in node against
  * real SQLite loaded with its own migration (standing in for D1), an in-memory

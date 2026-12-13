@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Words for sync, shared by the popup's Other devices section and the
  * manager's Devices pane, task T-719. Every sentence comes from `_locales`;

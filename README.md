@@ -3,7 +3,7 @@
 **Export, move, share and restore browser tabs across browsers, using an open, offline first format.**
 
 [![Status](https://img.shields.io/badge/status-1.0.0%20in%20review%2C%201.1.0%20built-yellow)](docs/ROADMAP.md)
-[![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Licence](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
 [![Spec](https://img.shields.io/badge/format-tabspack%20v1%20draft-lightgrey)](docs/SPEC.md)
 [![Browsers](https://img.shields.io/badge/browsers-Chrome%20%7C%20Edge%20%7C%20Firefox-informational)](PLAN.md#5-browsers)
 
@@ -90,7 +90,7 @@ A `.tabspack.json` file is UTF-8 JSON that a person can read and hand edit. Only
 }
 ```
 
-Two rules make it durable: a reader ignores fields it does not understand, and preserves them when it rewrites the file. The full normative description is in [docs/SPEC.md](docs/SPEC.md). It is MIT licensed and third party implementations are encouraged.
+Two rules make it durable: a reader ignores fields it does not understand, and preserves them when it rewrites the file. The full normative description is in [docs/SPEC.md](docs/SPEC.md). Third party implementations are encouraged: writing your own reader or writer from the specification needs no licence from us.
 
 The JSON Schema has a canonical address, and it resolves:
 
@@ -151,13 +151,14 @@ npm run verify         # typecheck, lint, schema check, tests, budgets, build
 |---|---|
 | `npm run build` | Builds both targets. `--watch` for development |
 | `npm run typecheck` | `tsc --noEmit`, strict |
-| `npm run lint` | The project rules: adapter boundary, no `innerHTML`, no network outside one file, no unexplained `any`, exact manifest permissions, no deploy ids in a committed config, and the schema's `$id` matching the address the site publishes it at |
+| `npm run lint` | The project rules: adapter boundary, no `innerHTML`, no network outside two files, no unexplained `any`, exact manifest permissions, no deploy ids in a committed config, and the schema's `$id` matching the address the site publishes it at |
 | `npm test` | Unit suite plus schema conformance over the fixture corpus |
 | `npm run schema:check` | Fails if the generated schema no longer matches the types |
 | `npm run perf` | The performance budgets in `test/tools/bench.ts` |
 | `npm run smoke` | Loads the build into a real Chromium and drives both surfaces. Local only |
 | `npm run fixtures`, `npm run assets` | Regenerate fixtures, the extension icons and Edge's store logo |
 | `npm run store-art` | Photograph the built extension and compose the Chrome Web Store screenshots, tiles and store icon. `npm run store-art:compose` recomposes from the committed captures without a browser |
+| `node scripts/privacy-plain.mjs` | `PRIVACY.md` as plain text in `dist/artifacts/privacy-plain.txt`, for store forms that render no Markdown |
 | `npm run pack` | Every store archive into `dist/artifacts/`: Chrome, Edge, the Firefox `.xpi` and the source zip AMO asks for |
 | `npm run package:build`, `npm run package:test` | Build the `tabspack` npm package from the extension's own reader and writer, and prove the packed tarball works installed outside the repository |
 | `npm run video` | Render the 30 second promo video and its YouTube thumbnail from the explainer and the store screens |
@@ -167,6 +168,17 @@ Then load it unpacked:
 
 - Chrome or Edge: open `chrome://extensions`, enable Developer mode, Load unpacked, select `dist/chrome`
 - Firefox: open `about:debugging#/runtime/this-firefox`, Load Temporary Add-on, select `dist/firefox/manifest.json`
+
+### Trying sync between two devices
+
+The sync server is live at `tabspack-sync.palworks.ai`, so a local build talks to it with no setup:
+
+1. On each device: `git pull`, `npm install`, `npm run build`, then load `dist/chrome` or `dist/firefox` as above. A second browser profile on one machine works as a second device too.
+2. On the first device, open the popup or the manager's Devices pane, press Sign in, allow the browser's prompt, enter your email and the 6 digit code it receives, then set a passphrase of at least 12 characters.
+3. On the second device, sign in with the same email and the **same passphrase**.
+4. Change a tab on the first device, wait up to 5 minutes, then open the popup on the second. The first device appears under Other devices; Open here goes through the import preview.
+
+The full check, including sign out, remove device, reset and private windows, is row 7 of [docs/MANUAL-CHECKS.md](docs/MANUAL-CHECKS.md); record the result there. `npm run sync:tally` shows the server's account and device counts (needs `server/sync-worker/.env`, which is not in the repository).
 
 Full procedures, including release and rollback, are in [docs/PLAYBOOK.md](docs/PLAYBOOK.md).
 
@@ -237,6 +249,9 @@ Four things no run reaches, because they need a person: answering the browser's 
 | M6 | Suspended tab recovery, and a restore that survives 200 tabs | Done |
 | M7 | Everything a real user's first session found | Done |
 | M8 | A support relay, and a public site with the legal pages | Done |
+| M9 | Durability and the `tabspack` npm package, 1.1.0 | Done |
+| M10 | Demand test, 1.2.0 | Retired by ADR-051 |
+| M11 | Optional encrypted sync, 1.3.0 | Merged and the server deployed; manual checks and store submissions open |
 
 Release themes beyond v1, and the exit test for each milestone, are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -254,7 +269,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Vulnerability reports go through [SECURI
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The specification is covered by the same licence, deliberately, so that anyone can implement it.
+TabsPack is dual licensed.
+
+- **AGPL 3.0.** The code is free software under the GNU Affero General Public License, version 3 only. See [LICENSE](LICENSE). Using the extension, at home or at work, places no obligation on you. If you modify it and distribute it, or run a modified version as a network service, you must publish your changes under the same licence.
+- **Commercial licence.** If you want to build TabsPack code into a product without the AGPL's obligations, a paid commercial licence is available. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+The file format is open to everyone. Implementing `.tabspack.json` in your own code from [docs/SPEC.md](docs/SPEC.md) and the JSON Schema needs no licence from us; copying this repository's code into yours brings the AGPL with it, unless you hold a commercial licence.
+
+Versions published before 13 December 2026 remain available under the MIT licence they were released with.
 
 ## Acknowledgements
 

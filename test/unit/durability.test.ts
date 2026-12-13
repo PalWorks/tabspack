@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * M9: the recovery copy (B-102), recent sessions (B-104) and automatic snapshots (B-101), driven the way
  * the worker drives them, against a browser that only exists in node.

@@ -91,4 +91,6 @@ can be upgraded.
 
 ## Licence
 
-MIT, palworks.ai.
+AGPL 3.0 only, palworks.ai. A commercial licence is available for use without the AGPL's obligations: see
+https://github.com/PalWorks/tabspack/blob/main/COMMERCIAL-LICENSE.md. Versions of
+this package published before 13 December 2026 remain under MIT.

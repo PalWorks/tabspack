@@ -2,7 +2,7 @@
 
 > A browser extension that exports every open tab to a single file and restores
 > them exactly as they were, in Chrome, Edge or Firefox. Windows, tab order,
-> pinned tabs and tab groups all survive the round trip. Free, MIT licensed, and
+> pinned tabs and tab groups all survive the round trip. Free, open source (AGPL 3.0), and
 > your tabs stay on your device unless you turn on optional encrypted sync.
 
 TabsPack is made by palworks.ai. Site: https://palworks.github.io/tabspack/
@@ -20,7 +20,7 @@ after a crash or after a tab suspender extension is removed.
 
 - Price: free. No account, no advertising, no data collection. Optional
   encrypted sync is free during launch, and will later be paid with a trial.
-- Licence: MIT. Full source published.
+- Licence: AGPL 3.0, with a commercial licence available. Full source published.
 - Browsers: Chrome, Edge, Firefox. One source tree builds all three.
 - File format: `.tabspack.json`, plain JSON against a published JSON Schema
   whose canonical address resolves:

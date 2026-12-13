@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What sync remembers between wakes, task T-719, docs/SYNC.md section 6.
  *

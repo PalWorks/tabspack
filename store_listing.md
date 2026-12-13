@@ -252,7 +252,7 @@ TabsPack makes a network request only when you ask: pressing Send in the Support
 
 📄 AN OPEN FORMAT, SO IT DOES NOT MATTER IF WE DISAPPEAR
 
-A .tabspack.json file is ordinary JSON against a published schema. Open it in a text editor, compare two of them, keep one in a repository. The whole source is published under the MIT licence.
+A .tabspack.json file is ordinary JSON against a published schema. Open it in a text editor, compare two of them, keep one in a repository. The whole source is published under the GNU AGPL 3.0.
 
 ⚡ KEYBOARD SHORTCUTS
 
@@ -527,7 +527,7 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 | Description | The detailed description box. AMO renders Markdown, so the headings and lists survive as written | Above |
 | Categories | Tabs; and Bookmarks if a second is allowed | Table S5 |
 | Support email and website | `support@palworks.ai`, `https://palworks.github.io/tabspack/contact/` | |
-| Licence | MIT | `LICENSE` |
+| Licence | GNU Affero General Public License v3.0 only (AGPL-3.0-only) | `LICENSE` |
 | Privacy policy | Paste `PRIVACY.md`, or its site URL if the form takes one | `PRIVACY.md` |
 | Homepage | `https://palworks.github.io/tabspack/` | |
 | Screenshots | The five 1280 by 800 PNGs | Table S10 |

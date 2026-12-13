@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Export orchestration: collect, filter, serialize, describe. It takes the
  * adapter as a parameter and touches no DOM, so the whole pipeline is testable

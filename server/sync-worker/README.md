@@ -2,11 +2,15 @@
 
 Written 2026-12-13T14:55:02+00:00 for task T-719.
 
-**Not deployed yet.** Nothing in this directory has run on Cloudflare. The
-unit suite (`test/unit/sync-worker.test.ts`) runs it in node against SQLite,
-an in-memory R2 and a fake Resend; `npm run sync:check` builds it with
-wrangler. Neither proves the deployed worker, so the first live sign-in after
-deploying is the real check.
+**Deployed 2026-12-13** (updated 2026-12-13T17:22:38+00:00). The worker runs at
+`tabspack-sync.palworks.ai` with its D1 database, R2 bucket, both secrets and
+the daily cron. Checked live: an unknown route answers 404, `/v1/devices`
+without a token 401, the extension's preflight 204, and `POST /v1/auth/start`
+sends a real code email. The unit suite (`test/unit/sync-worker.test.ts`) runs
+it in node against SQLite, an in-memory R2 and a fake Resend, and
+`scripts/e2e-sync.mjs` drove two profiles against `wrangler dev`. The first
+sign-in from a real extension against the deployed worker is MANUAL-CHECKS
+row 7, not yet done.
 
 Each TabsPack install that signs in to sync uploads one encrypted record of
 its own open tabs here, and reads the records of the other installs on the same

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The two one way formats. Neither carries window, order or group information,
  * which is why the interface labels them as one way: see docs/LIMITATIONS.md.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 export const SYNC_ORIGIN = "https://tabspack-sync.palworks.ai";
 /**
  * The sync transport, task T-719: the only file in the sync code that makes a

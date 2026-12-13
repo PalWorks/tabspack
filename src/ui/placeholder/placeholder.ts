@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page that makes the one lossy edge of the format visible, task T-205.
  *

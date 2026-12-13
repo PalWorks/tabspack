@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The ARIA tab pattern, for the two tasks the manager page carries: export and
  * import. A tab set rather than two stacked cards, because a person is doing one

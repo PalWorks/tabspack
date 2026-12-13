@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The two hand made inputs, task T-306: a list of addresses, and a Markdown list
  * of links.

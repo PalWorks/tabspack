@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The filter pipeline. Pure, and applied in one fixed order so that a count in
  * the report always means the same thing:

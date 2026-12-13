@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-205. Which addresses an extension may open. Getting this list wrong either
  * loses tabs silently or fills the report with tabs that would have opened fine.

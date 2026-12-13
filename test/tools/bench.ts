@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Performance harness for NFR-002 and NFR-003.
  *

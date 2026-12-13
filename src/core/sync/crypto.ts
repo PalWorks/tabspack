@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The passphrase and the account key, task T-719, docs/SYNC.md section 5.
  *

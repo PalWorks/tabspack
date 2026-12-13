@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The preview tree, task T-203, and the selection model behind it, task T-301.
  *

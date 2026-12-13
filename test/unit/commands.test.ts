@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-404. The keyboard commands do their work in the background, so the checks
  * are on what reaches the browser: a file written by whichever route this engine

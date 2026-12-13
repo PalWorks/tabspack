@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-401 to T-403 and T-405. What a snapshot store has to get right: the body and
  * the index stay in step, a delete removes both, the list stays cheap to read,

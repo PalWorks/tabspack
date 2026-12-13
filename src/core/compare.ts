@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Comparing sessions: what changed between two snapshots (B-103), which tabs
  * a restart lost (B-102), whether a session changed at all (B-101), and which

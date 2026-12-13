@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Writing an export to disk from the background, for the keyboard commands in
  * task T-404.

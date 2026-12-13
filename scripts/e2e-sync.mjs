@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * End to end check of cross-browser sync, task T-719: two Chromium profiles
  * with the built extension, against the sync worker running locally under

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-719. The sync engine, driven the way the worker and the pages drive it,
  * against two browsers that exist only in node and a server that exists only

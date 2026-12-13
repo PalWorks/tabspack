@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T-208. There is nothing to migrate yet, so this suite drives the machinery with
  * the demonstration step described in test/fixtures/migration/README.md. What is

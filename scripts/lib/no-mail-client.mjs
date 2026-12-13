@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A browser environment that cannot start a mail client, or any other desktop
  * application, on the maintainer's machine.

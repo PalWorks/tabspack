@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The Devices pane, task T-719: sign in, the passphrase, and the tabs of your
  * other devices. It replaces the T-718 question that asked whether to build it.

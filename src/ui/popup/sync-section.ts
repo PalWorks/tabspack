@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The popup's Other devices section, task T-719. Like the device menu of a
  * browser: each of your other devices, what it is and how fresh, and its tabs

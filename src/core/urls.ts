@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Which URLs an extension may open, and what to say about the ones it may not.
  *

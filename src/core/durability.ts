@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Durability, M9: automatic snapshots (B-101), the recovery copy (B-102) and
  * recent sessions (B-104).
