@@ -56,3 +56,10 @@ test/fixtures/synthetic/
 # The relay's deploy identifiers, and the config generated from them.
 server/support-worker/.env
 server/support-worker/wrangler.generated.toml
+
+# The sync worker's deploy identifiers, and the config generated from them.
+server/sync-worker/.env
+server/sync-worker/wrangler.generated.toml
+
+# Agent worktrees created during development.
+.claude/worktrees/
