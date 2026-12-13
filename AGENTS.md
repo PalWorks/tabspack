@@ -17,8 +17,8 @@ These fail review without discussion.
 
 1. **No `browser.*` or `chrome.*` outside `src/core/adapter/`.** Everything else goes through the adapter. Enforced by lint.
 2. **No browser sniffing.** Probe for the API in `capabilities.ts`. Never branch on a browser name or user agent string.
-3. **No network access, with exactly one exception you may not widen.** No `fetch`, no `XMLHttpRequest`, no `EventSource`, no `WebSocket`, no `importScripts`, no remote script, font, stylesheet or image, no analytics, no remote logging. The single exception is `fetch` in `src/core/relay.ts`, which carries a support message the user wrote and pressed Send on, to one fixed address, behind the browser's own permission prompt. Every other transport is banned even in that file. Lint enforces all of it. Adding a second request, a second address or a second file that can make one is an ADR, not an edit. ADR-039. The one named exception to "no analytics" is the counted links on the relay host (`/v1/go/<event>`, ADR-050): they are navigations the user starts, counted by the server by event, source and time only, and the extension itself still makes no request beyond the relay. `scripts/lint.mjs` allows exactly one such link in `src/`.
-4. **No new permission** without an ADR and an update to PLAN.md Table P8. Never add a host permission.
+3. **No network access, with exactly two exceptions you may not widen.** No `fetch`, no `XMLHttpRequest`, no `EventSource`, no `WebSocket`, no `importScripts`, no remote script, font, stylesheet or image, no analytics, no remote logging. Exactly two files may call `fetch`, each to one fixed origin, and both origins are optional host permissions the browser asks for at the point of use: `src/core/relay.ts`, which carries a support message the user wrote and pressed Send on, to `RELAY_ORIGIN` (ADR-039), and `src/core/sync/transport.ts`, which carries the encrypted sync record and the sign-in calls after the user signs in, to `SYNC_ORIGIN` (ADR-051, [docs/SYNC.md](docs/SYNC.md)). Every other transport is banned even in those files, and neither file may reach the other's origin. Lint enforces all of it. Adding a third request, a third address or a third file that can make one is an ADR, not an edit. The extension links no counted `/v1/go/` address: the painted door of ADR-050 is retired, and `scripts/lint.mjs` fails any `/v1/go/` link in `src/`.
+4. **No new permission** without an ADR and an update to PLAN.md Table P8. Never add a host permission beyond the two optional ones: the relay origin (ADR-039) and the sync origin (ADR-051), which is the one added host permission ADR-051 allows. Neither may become required.
 5. **Nothing that could authenticate a user** goes into an export: no cookies, tokens, headers, form values or storage contents.
 6. **No new runtime dependency.** `webextension-polyfill` is the only one. Development dependencies need a line in the pull request explaining why.
 7. **No silent data loss.** A tab that is skipped, deduplicated, ungrouped or unopenable must appear in the import report. Silence is a defect.
@@ -40,7 +40,7 @@ These fail review without discussion.
 
 Do exactly the task. Do not refactor adjacent code, rename things, reformat files, upgrade tooling or add abstractions "while you are in there". If you find a real problem outside your task, add it to Table R1 in [docs/ROADMAP.md](docs/ROADMAP.md) or to Table L3 in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) and carry on.
 
-Do not add features that are not in [PLAN.md](PLAN.md) section 7. The out of scope list is a decision, not an oversight. This includes anything AI shaped, cloud sync, accounts and encryption.
+Do not add features that are not in [PLAN.md](PLAN.md) section 7. The out of scope list is a decision, not an oversight. This includes anything AI shaped. Optional encrypted sync, with its email sign-in and passphrase encryption, is in scope under ADR-051 and its contract is [docs/SYNC.md](docs/SYNC.md); accounts and encryption for anything else stay out.
 
 ## 5. Verification, and what you may claim
 
@@ -68,6 +68,7 @@ A change that alters behaviour updates the docs in the same commit:
 | A user visible feature, or a claim about one | `README.md`, `store_listing.md`, and the site under `scripts/site/` followed by `npm run site`. These say things to people who cannot read the code, so a stale claim in them is a false statement rather than an out of date note |
 | Anything the extension reads, stores or sends | `PRIVACY.md`, with its version and date at the top, and the matching page under `scripts/site/pages/` |
 | A new attack surface, or one that was closed | `SECURITY.md` |
+| Anything the extension and the sync server exchange | `docs/SYNC.md` first, in the same commit as both sides. ADR-051 |
 | A check only a person can do | `docs/MANUAL-CHECKS.md`, and the row in `docs/TESTING.md` Table X2 that says why |
 
 ## 7. Commits and pull requests

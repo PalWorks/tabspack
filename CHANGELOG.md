@@ -8,7 +8,23 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ### Added
 
-- **The Devices pane, and a question in the popup** (2026-11-30T06:27:07+00:00). TabsPack does not sync tabs between devices. A new pane says so, describes what such a feature might be, and asks whether it is worth building: what happened, which devices, how often, and whether $29 a year would be worth it. The answer is shown in full and sent exactly like a support message, by the relay or by your mail app. Once it has gone, one link leads to the founding plan on the site. T-718, ADR-050.
+- **Optional encrypted sync, first release** (2026-12-13T14:51:35+00:00). See the open tabs of your other browsers and devices, and open them here through the import preview. Sign in with an email address and a 6 digit code; a passphrase of at least 12 characters encrypts your tabs and device names in the extension before anything leaves, so the server cannot read them. Each install uploads only its own encrypted copy of its open tabs, at most every 5 minutes and only when they changed; private windows are never synced; sync is independent of the recovery copy. Sign out, remove a device and reset sync. Limits: 10 devices, 5 MB a device, 50 MB an account, and a device unseen for 180 days is removed. Stored on Cloudflare at `tabspack-sync.palworks.ai`; codes are emailed through Resend from a sender of their own. Free during launch. T-719, ADR-051, contract in `docs/SYNC.md`.
+- `test/unit/lint-rules.test.ts` proves the network lint rules with fixtures: a third fetch file, a third origin and any `/v1/go/` link in `src/` each fail. The rules move to `scripts/lib/lint-rules.mjs` so they can be tested.
+
+### Changed
+
+- **Version 1.3.0.** Both manifests add the optional host permission `https://tabspack-sync.palworks.ai/*`, asked for only when you press Sign in. The Firefox manifest adds `browsingActivity` to the optional data collection categories, asked in the same click. Nothing new is required at install. `package.json` asks for Node 22.5 or later.
+- **Privacy policy version 1.6** adds a section on sync: what is sent, what the server cannot read, where it is stored, how long, and how to delete it. The counted-link section is reduced to what is still true.
+- **AGENTS.md hard rule 3** now allows exactly two files to make a request, `src/core/relay.ts` and `src/core/sync/transport.ts`, each to one fixed origin. Hard rule 4 names the sync origin as the one added host permission. `scripts/lint.mjs` enforces both, checks the sync worker's route and placeholders, and fails any `/v1/go/` link in `src/`.
+- **The site.** The founding page says sync is here and free during launch, with no Pay button and no counted link. The thanks page stays, because the relay still redirects to it, and says the test has ended. The pricing page says the extension is free, sync is free during launch, and sync will be paid later with a trial.
+
+### Removed
+
+- **The T-718 painted door is retired** (ADR-051). The extension's founding link and devices-interest message go; the relay keeps its `/v1/go/` route with nothing linking to it.
+
+### Added
+
+- **The Devices pane, and a question in the popup** (2026-11-30T06:27:07+00:00). Its question and founding link are retired by ADR-051, above. TabsPack does not sync tabs between devices. A new pane says so, describes what such a feature might be, and asks whether it is worth building: what happened, which devices, how often, and whether $29 a year would be worth it. The answer is shown in full and sent exactly like a support message, by the relay or by your mail app. Once it has gone, one link leads to the founding plan on the site. T-718, ADR-050.
 - **Counted links on the support relay.** `GET /v1/go/<event>` counts one click by event, source and time under the product `tabspack-demand`, then redirects to the site. A click the browser does not mark as the user's own is kept in a `-u` bucket. Devices answers are counted as `tabspack/sync-interest`. `npm run relay:tally` totals any period. The relay's existing behaviour is pinned by a new worker test suite, written before the change.
 - **The founding plan and its thanks page** on the site. Pay now charges nothing and says so.
 

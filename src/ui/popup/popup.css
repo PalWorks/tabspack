@@ -158,9 +158,150 @@ body.popup {
   color: var(--text);
 }
 
-/* T-718. One quiet line under the report, full width, still a 40px target. */
-.devices-line {
+/*
+ * T-719. Other devices, like a browser's own device menu: one row per device,
+ * a 40px target, opening in place to show its first tabs. Rows are not links:
+ * tabs open through the manager's import preview, never from here.
+ */
+.sync {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.sync-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sync-title {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.btn-quiet.sync-manage {
+  height: 40px;
+  color: var(--accent);
+}
+
+.sync-note {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-action {
+  min-height: 40px;
+  width: 100%;
+}
+
+.sync-list,
+.sync-tab-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sync-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sync-device {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   width: 100%;
   min-height: 40px;
-  margin-top: var(--space-2, 8px);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sync-device:hover {
+  border-color: var(--border-strong);
+}
+
+.sync-device[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sync-device-name {
+  font-size: var(--text-dense);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sync-device-meta {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-device[data-read="unreadable"] .sync-device-meta,
+.sync-device[data-read="rolled_back"] .sync-device-meta {
+  color: var(--warn);
+}
+
+.sync-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) var(--space-1);
+}
+
+.sync-tab {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) 0;
+  min-width: 0;
+}
+
+.sync-tab-title {
+  font-size: var(--text-caption);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-tab-url {
+  font-size: var(--text-micro);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-tabs-note {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-tab-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sync-tab-actions .btn {
+  flex: 1 1 0;
+  height: 40px;
+  font-size: var(--text-dense);
 }

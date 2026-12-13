@@ -1,0 +1,693 @@
+/**
+ * The TabsPack sync worker, T-719.
+ *
+ * Each install uploads one encrypted record of its own open tabs and reads the
+ * records of the other installs on the same account. The contract is
+ * `docs/SYNC.md`: every route, status and error code here is the one in its
+ * Table S1, and a difference between the two is a bug in one of them.
+ *
+ * What this worker can see, and why it is built not to need more:
+ *
+ *   Records and labels arrive as opaque envelopes encrypted in the extension.
+ *   The worker never parses, merges or decrypts them; it stores bytes in R2 and
+ *   a few numbers about them in D1 (key id, counter, size, times). The only
+ *   personal data it holds is the sign-in email address, and IP addresses only
+ *   as peppered hashes inside short lived rate counters.
+ *
+ * What the endpoint has to survive, since it is open to the whole internet:
+ *
+ *   Sign-in mails a 6 digit code to any address, so it is a mail cannon unless
+ *   capped. It is capped per email, per IP and globally per day, and it answers
+ *   a known and an unknown address identically, so it cannot be used to find
+ *   out who has an account. Codes and tokens are stored only as hashes.
+ *
+ * Deploy: see README.md in this directory.
+ */
+
+/* Fixed limits ------------------------------------------------------------ */
+
+/** Sign-in rate limits. Fixed in code, not vars: docs/SYNC.md Table S2 note. */
+const EMAIL_COOLDOWN_MS = 60_000;
+const EMAIL_PER_DAY = 5;
+const IP_PER_HOUR = 20;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+const CODE_TTL_MS = 10 * 60_000;
+const CODE_MAX_ATTEMPTS = 5;
+/** How long a token counts as fresh after verify or reauth. */
+const FRESH_MS = 10 * 60_000;
+
+/** No JSON body this API takes is anywhere near this. Records are not JSON. */
+const MAX_JSON_BYTES = 16_384;
+/** A label envelope holds four short strings; this is generous for that. */
+const MAX_LABEL_CHARS = 4_096;
+/** Bounds on the key material, all base64url text. */
+const MAX_KEY_FIELD_CHARS = 1_024;
+
+/** Rate events older than this are no use to any limit above. */
+const RATE_EVENT_KEEP_MS = 2 * DAY_MS;
+
+/** Table S2 defaults, used when a var is missing or not a positive number. */
+const DEFAULTS = {
+  DEVICE_CAP: 10,
+  MAX_RECORD_BYTES: 5_000_000,
+  MAX_ACCOUNT_BYTES: 50_000_000,
+  STALE_DAYS: 180,
+  MAIL_DAILY_CAP: 500,
+};
+
+const B64URL = /^[A-Za-z0-9_-]+$/;
+/**
+ * Device ids are chosen by the client. They become half of an R2 key,
+ * `<accountId>/<deviceId>`, so a slash or anything else outside base64url is
+ * refused rather than escaped.
+ */
+const DEVICE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/* Entry points ------------------------------------------------------------ */
+
+export default {
+  async fetch(request, env, ctx) {
+    const origin = request.headers.get("origin");
+    try {
+      const response = await route(request, env, ctx);
+      return withCors(response, origin);
+    } catch {
+      // A thrown D1 or R2 error must not leak a stack or an internal message.
+      return withCors(error(503, "storage_unavailable"), origin);
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(purge(env));
+  },
+};
+
+async function route(request, env, ctx) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+
+  if (method === "OPTIONS") return new Response(null, { status: 204 });
+
+  if (path === "/v1/auth/start" && method === "POST") return start(request, env);
+  if (path === "/v1/auth/verify" && method === "POST") return verify(request, env);
+
+  const known =
+    (path === "/v1/auth/reauth" && method === "POST") ||
+    (path === "/v1/keys" && (method === "GET" || method === "PUT")) ||
+    (path === "/v1/devices" && method === "GET") ||
+    (path.startsWith("/v1/devices/") && ["GET", "PUT", "DELETE"].includes(method)) ||
+    (path === "/v1/account/data" && method === "DELETE");
+  if (!known) return error(404, "not_found");
+
+  const auth = await authenticate(request, env);
+  if (auth === null) return error(401, "unauthorized");
+
+  if (path === "/v1/auth/reauth") return reauth(request, env, auth);
+  if (path === "/v1/keys") return method === "GET" ? getKey(env, auth) : putKey(request, env, auth);
+  if (path === "/v1/devices") return listDevices(env, auth);
+  if (path === "/v1/account/data") return resetAccount(env, auth);
+
+  let id;
+  try {
+    id = decodeURIComponent(path.slice("/v1/devices/".length));
+  } catch {
+    return error(404, "not_found");
+  }
+  if (method === "PUT") return putRecord(request, env, auth, id);
+  if (!DEVICE_ID.test(id)) return error(404, "not_found");
+  if (method === "GET") return getRecord(env, auth, id);
+  return removeDevice(env, auth, id);
+}
+
+/* Sign-in ----------------------------------------------------------------- */
+
+/**
+ * Mails a code. The account table is never read here, so a known and an
+ * unknown address take exactly the same path and get exactly the same answer:
+ * the account is created at verify.
+ */
+async function start(request, env) {
+  const body = await readJson(request);
+  const email = normaliseEmail(body?.email);
+  if (email === null) return error(400, "bad_email");
+  if (!env.RESEND_API_KEY || !env.CODE_PEPPER || !env.SYNC_MAIL_FROM) return error(503, "mail_unavailable");
+
+  const t = now(env);
+  const ipBucket = `ip:${await sha256(`${request.headers.get("cf-connecting-ip") ?? "unknown"}:${env.CODE_PEPPER}`)}`;
+  const emailBucket = `email:${await sha256(`${email}:${env.CODE_PEPPER}`)}`;
+
+  // Per IP: every start counts, whatever happens after, so one address cannot
+  // walk through a list of emails.
+  const ipEvents = await env.DB.prepare(
+    "SELECT COUNT(*) AS n, MIN(at) AS oldest FROM rate_events WHERE bucket = ? AND at > ?",
+  )
+    .bind(ipBucket, t - HOUR_MS)
+    .first();
+  if (Number(ipEvents?.n ?? 0) >= IP_PER_HOUR) {
+    return limited(Number(ipEvents.oldest) + HOUR_MS - t);
+  }
+  await env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(ipBucket, t).run();
+
+  // Per email: only codes actually sent count, so a Resend outage does not use
+  // up somebody's day.
+  // The cooldown window can straddle UTC midnight, so the scan starts at
+  // whichever is earlier and only the day count is limited to today.
+  const dayStart = utcDayStart(t);
+  const emailEvents = await env.DB.prepare(
+    "SELECT COALESCE(SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END), 0) AS n, MAX(at) AS latest " +
+      "FROM rate_events WHERE bucket = ? AND at >= ?",
+  )
+    .bind(dayStart, emailBucket, Math.min(dayStart, t - EMAIL_COOLDOWN_MS))
+    .first();
+  const latest = Number(emailEvents?.latest ?? 0);
+  if (latest > 0 && t - latest < EMAIL_COOLDOWN_MS) return limited(latest + EMAIL_COOLDOWN_MS - t);
+  if (Number(emailEvents?.n ?? 0) >= EMAIL_PER_DAY) return limited(dayStart + DAY_MS - t);
+
+  // The global cap bounds what an abuser can cost the sending reputation.
+  const day = utcDay(t);
+  const sentToday = await env.DB.prepare("SELECT count FROM mail_daily WHERE day = ?").bind(day).first("count");
+  if (Number(sentToday ?? 0) >= limit(env, "MAIL_DAILY_CAP")) return error(503, "mail_unavailable");
+
+  const code = sixDigits();
+  if (!(await sendCode(env, email, code))) return error(503, "mail_unavailable");
+
+  const hash = await codeHash(code, email, env);
+  await env.DB.batch([
+    // One live code per email: an older one stops working when a new one is sent.
+    env.DB.prepare("UPDATE codes SET used = 1 WHERE email = ? AND used = 0").bind(email),
+    env.DB.prepare("INSERT INTO codes (email, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?)").bind(
+      email,
+      hash,
+      t,
+      t + CODE_TTL_MS,
+    ),
+    env.DB.prepare(
+      "INSERT INTO mail_daily (day, count) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET count = count + 1",
+    ).bind(day),
+    env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(emailBucket, t),
+  ]);
+  return json({ ok: true }, 200);
+}
+
+async function verify(request, env) {
+  const body = await readJson(request);
+  const email = normaliseEmail(body?.email);
+  const code = body?.code;
+  const deviceId = body?.deviceId;
+  if (email === null || typeof code !== "string" || typeof deviceId !== "string" || !DEVICE_ID.test(deviceId)) {
+    return error(400, "bad_request");
+  }
+
+  // The code first: nothing about the account, not even the device cap, is
+  // answered to someone who cannot prove they own the address.
+  if (!(await consumeCode(env, email, code))) return error(401, "invalid_code");
+
+  const t = now(env);
+  let account = await env.DB.prepare("SELECT id FROM accounts WHERE email = ?").bind(email).first();
+  let isNew = false;
+  if (account === null) {
+    const id = randomId(16);
+    // `OR IGNORE` because two verifies for one new address can race; the
+    // second one then reads the row the first one wrote.
+    const created = await env.DB.prepare("INSERT OR IGNORE INTO accounts (id, email, created_at) VALUES (?, ?, ?)")
+      .bind(id, email, t)
+      .run();
+    isNew = Number(created.meta?.changes ?? 0) > 0;
+    account = await env.DB.prepare("SELECT id FROM accounts WHERE email = ?").bind(email).first();
+  }
+  const accountId = account.id;
+
+  const existing = await env.DB.prepare("SELECT 1 AS x FROM devices WHERE account_id = ? AND device_id = ?")
+    .bind(accountId, deviceId)
+    .first();
+  if (existing === null) {
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE account_id = ?").bind(accountId).first("n");
+    if (Number(count ?? 0) >= limit(env, "DEVICE_CAP")) return error(409, "device_cap");
+  }
+
+  const token = randomId(32);
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO devices (account_id, device_id, last_seen_at) VALUES (?, ?, ?) " +
+        "ON CONFLICT (account_id, device_id) DO UPDATE SET last_seen_at = excluded.last_seen_at",
+    ).bind(accountId, deviceId, t),
+    // Signing in again on the same device leaves one token for it, not two.
+    env.DB.prepare("DELETE FROM tokens WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
+    env.DB.prepare(
+      "INSERT INTO tokens (token_hash, account_id, device_id, created_at, last_seen_at, fresh_until) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind(await sha256(token), accountId, deviceId, t, t, t + FRESH_MS),
+  ]);
+  return json({ token, accountId, isNew }, 200);
+}
+
+async function reauth(request, env, auth) {
+  const body = await readJson(request);
+  if (body === null) return error(400, "bad_request");
+  const account = await env.DB.prepare("SELECT email FROM accounts WHERE id = ?").bind(auth.accountId).first();
+  if (account === null || typeof body.code !== "string") return error(401, "invalid_code");
+  if (!(await consumeCode(env, account.email, body.code))) return error(401, "invalid_code");
+  await env.DB.prepare("UPDATE tokens SET fresh_until = ? WHERE token_hash = ?")
+    .bind(now(env) + FRESH_MS, auth.tokenHash)
+    .run();
+  return json({ ok: true }, 200);
+}
+
+/**
+ * True when `code` is the live code for `email`. A wrong guess counts an
+ * attempt, and the fifth wrong one or expiry ends the code for good.
+ */
+async function consumeCode(env, email, code) {
+  if (!env.CODE_PEPPER) return false;
+  const t = now(env);
+  const row = await env.DB.prepare(
+    "SELECT id, code_hash, expires_at, attempts FROM codes WHERE email = ? AND used = 0 ORDER BY created_at DESC, id DESC LIMIT 1",
+  )
+    .bind(email)
+    .first();
+  if (row === null) return false;
+  if (Number(row.expires_at) <= t) {
+    await env.DB.prepare("UPDATE codes SET used = 1 WHERE id = ?").bind(row.id).run();
+    return false;
+  }
+  const hash = await codeHash(code, email, env);
+  if (!timingSafeEqual(hash, row.code_hash)) {
+    const attempts = Number(row.attempts) + 1;
+    await env.DB.prepare("UPDATE codes SET attempts = ?, used = ? WHERE id = ?")
+      .bind(attempts, attempts >= CODE_MAX_ATTEMPTS ? 1 : 0, row.id)
+      .run();
+    return false;
+  }
+  // Conditional, so two requests racing with the same right code win once.
+  const used = await env.DB.prepare("UPDATE codes SET used = 1 WHERE id = ? AND used = 0").bind(row.id).run();
+  return Number(used.meta?.changes ?? 0) > 0;
+}
+
+/* Authentication ---------------------------------------------------------- */
+
+async function authenticate(request, env) {
+  const match = /^Bearer ([A-Za-z0-9_-]{16,128})$/.exec(request.headers.get("authorization") ?? "");
+  if (match === null) return null;
+  const tokenHash = await sha256(match[1]);
+  const row = await env.DB.prepare("SELECT account_id, device_id, fresh_until FROM tokens WHERE token_hash = ?")
+    .bind(tokenHash)
+    .first();
+  if (row === null) return null;
+  const t = now(env);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE tokens SET last_seen_at = ? WHERE token_hash = ?").bind(t, tokenHash),
+    env.DB.prepare("UPDATE devices SET last_seen_at = ? WHERE account_id = ? AND device_id = ?").bind(
+      t,
+      row.account_id,
+      row.device_id,
+    ),
+  ]);
+  return { tokenHash, accountId: row.account_id, deviceId: row.device_id, fresh: Number(row.fresh_until) > t };
+}
+
+/* Keys -------------------------------------------------------------------- */
+
+async function getKey(env, auth) {
+  const row = await env.DB.prepare("SELECT key_id, key_salt, key_wrapped, key_iterations FROM accounts WHERE id = ?")
+    .bind(auth.accountId)
+    .first();
+  if (row === null || row.key_id === null) return error(404, "no_key");
+  return json({ keyId: row.key_id, salt: row.key_salt, wrapped: row.key_wrapped, iterations: row.key_iterations }, 200);
+}
+
+async function putKey(request, env, auth) {
+  const body = await readJson(request);
+  const fields = body === null ? null : [body.keyId, body.salt, body.wrapped];
+  const iterations = body?.iterations;
+  const replaces = body?.replaces ?? null;
+  if (
+    fields === null ||
+    !fields.every((value) => typeof value === "string" && value.length <= MAX_KEY_FIELD_CHARS && B64URL.test(value)) ||
+    !Number.isSafeInteger(iterations) ||
+    iterations < 1 ||
+    (replaces !== null && typeof replaces !== "string")
+  ) {
+    return error(400, "bad_request");
+  }
+
+  const current = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
+  const t = now(env);
+  const set = "UPDATE accounts SET key_id = ?, key_salt = ?, key_wrapped = ?, key_iterations = ?, key_updated_at = ? ";
+
+  if (current === null || current === undefined) {
+    // No key yet. A client that names one to replace thinks there is a key,
+    // which means it missed a reset: refuse rather than guess.
+    if (replaces !== null) return error(409, "key_mismatch");
+    const done = await env.DB.prepare(`${set}WHERE id = ? AND key_id IS NULL`)
+      .bind(body.keyId, body.salt, body.wrapped, iterations, t, auth.accountId)
+      .run();
+    if (Number(done.meta?.changes ?? 0) === 0) return error(409, "key_mismatch");
+    return json({ ok: true }, 201);
+  }
+
+  // Replacing a key locks every other device out until it has the new
+  // passphrase, so it takes a code mailed within the last ten minutes.
+  if (!auth.fresh) return error(403, "reauth_required");
+  if (replaces !== current) return error(409, "key_mismatch");
+  const done = await env.DB.prepare(`${set}WHERE id = ? AND key_id = ?`)
+    .bind(body.keyId, body.salt, body.wrapped, iterations, t, auth.accountId, current)
+    .run();
+  if (Number(done.meta?.changes ?? 0) === 0) return error(409, "key_mismatch");
+  return json({ ok: true }, 200);
+}
+
+/* Devices and records ----------------------------------------------------- */
+
+async function listDevices(env, auth) {
+  const { results } = await env.DB.prepare(
+    "SELECT device_id, key_id, counter, size, label, updated_at, last_seen_at FROM devices WHERE account_id = ? ORDER BY device_id",
+  )
+    .bind(auth.accountId)
+    .all();
+  return json(
+    {
+      self: auth.deviceId,
+      cap: limit(env, "DEVICE_CAP"),
+      devices: results.map((row) => ({
+        deviceId: row.device_id,
+        keyId: row.key_id,
+        counter: row.counter,
+        size: row.size,
+        label: row.label,
+        updatedAt: row.updated_at,
+        lastSeenAt: row.last_seen_at,
+      })),
+    },
+    200,
+  );
+}
+
+async function putRecord(request, env, auth, id) {
+  // Single writer: a token writes its own record and nobody else's.
+  if (id !== auth.deviceId) return error(403, "not_your_device");
+
+  const keyId = request.headers.get("x-key-id") ?? "";
+  const counterText = request.headers.get("x-counter") ?? "";
+  const label = request.headers.get("x-label") ?? "";
+  if (
+    !B64URL.test(keyId) ||
+    keyId.length > MAX_KEY_FIELD_CHARS ||
+    !/^[0-9]{1,15}$/.test(counterText) ||
+    !B64URL.test(label) ||
+    label.length > MAX_LABEL_CHARS
+  ) {
+    return error(400, "bad_request");
+  }
+  const counter = Number(counterText);
+  if (counter < 1) return error(400, "bad_request");
+
+  const maxRecord = limit(env, "MAX_RECORD_BYTES");
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxRecord) return error(413, "too_large");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength > maxRecord) return error(413, "too_large");
+  if (bytes.byteLength === 0) return error(400, "bad_request");
+
+  const accountKey = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
+  if (accountKey === null || accountKey === undefined || accountKey !== keyId) return error(409, "key_mismatch");
+
+  const stored = await env.DB.prepare("SELECT counter FROM devices WHERE account_id = ? AND device_id = ?")
+    .bind(auth.accountId, id)
+    .first("counter");
+  if (stored !== null && stored !== undefined && counter <= Number(stored)) return error(409, "stale_counter");
+
+  const others = await env.DB.prepare(
+    "SELECT COALESCE(SUM(size), 0) AS total FROM devices WHERE account_id = ? AND device_id != ?",
+  )
+    .bind(auth.accountId, id)
+    .first("total");
+  if (Number(others ?? 0) + bytes.byteLength > limit(env, "MAX_ACCOUNT_BYTES")) return error(413, "account_quota");
+
+  // R2 first, then the index, so the index never points at a missing object.
+  try {
+    await env.RECORDS.put(objectKey(auth.accountId, id), bytes, {
+      httpMetadata: { contentType: "application/octet-stream" },
+      customMetadata: { keyId, counter: String(counter) },
+    });
+  } catch {
+    return error(503, "storage_unavailable");
+  }
+
+  const t = now(env);
+  const done = await env.DB.prepare(
+    "INSERT INTO devices (account_id, device_id, key_id, counter, size, label, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT (account_id, device_id) DO UPDATE SET key_id = excluded.key_id, counter = excluded.counter, " +
+      "size = excluded.size, label = excluded.label, updated_at = excluded.updated_at, last_seen_at = excluded.last_seen_at " +
+      "WHERE devices.counter < excluded.counter",
+  )
+    .bind(auth.accountId, id, keyId, counter, bytes.byteLength, label, t, t)
+    .run();
+  if (Number(done.meta?.changes ?? 0) === 0) return error(409, "stale_counter");
+  return json({ ok: true }, 200);
+}
+
+async function getRecord(env, auth, id) {
+  const row = await env.DB.prepare(
+    "SELECT key_id, counter FROM devices WHERE account_id = ? AND device_id = ? AND updated_at IS NOT NULL",
+  )
+    .bind(auth.accountId, id)
+    .first();
+  if (row === null) return error(404, "not_found");
+  const object = await env.RECORDS.get(objectKey(auth.accountId, id));
+  if (object === null) return error(404, "not_found");
+  // The headers come from the object when it carries them, so they always
+  // describe the bytes served, even after a lost race between two uploads.
+  const meta = object.customMetadata ?? {};
+  return new Response(object.body, {
+    status: 200,
+    headers: {
+      "content-type": "application/octet-stream",
+      "cache-control": "no-store",
+      "x-key-id": meta.keyId ?? String(row.key_id),
+      "x-counter": meta.counter ?? String(row.counter),
+    },
+  });
+}
+
+/**
+ * Own id is signing out; another id is removing that device. Both delete the
+ * same three things: its record, its index row and its tokens.
+ */
+async function removeDevice(env, auth, id) {
+  const row = await env.DB.prepare("SELECT 1 AS x FROM devices WHERE account_id = ? AND device_id = ?")
+    .bind(auth.accountId, id)
+    .first();
+  if (row === null) return error(404, "not_found");
+  await deleteDevice(env, auth.accountId, id);
+  return json({ ok: true }, 200);
+}
+
+/**
+ * Reset sync: the key and every record go. Tokens stay, so each device is
+ * still signed in and asks for a new passphrase. Each signed-in device keeps a
+ * bare row, as after verify, so the device cap still counts it.
+ */
+async function resetAccount(env, auth) {
+  const key = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
+  if (key !== null && key !== undefined && !auth.fresh) return error(403, "reauth_required");
+
+  const { results } = await env.DB.prepare("SELECT device_id FROM devices WHERE account_id = ?").bind(auth.accountId).all();
+  const keys = results.map((row) => objectKey(auth.accountId, row.device_id));
+  if (keys.length > 0) await env.RECORDS.delete(keys);
+
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE accounts SET key_id = NULL, key_salt = NULL, key_wrapped = NULL, key_iterations = NULL, key_updated_at = NULL WHERE id = ?",
+    ).bind(auth.accountId),
+    env.DB.prepare("DELETE FROM devices WHERE account_id = ?").bind(auth.accountId),
+    env.DB.prepare(
+      "INSERT INTO devices (account_id, device_id, last_seen_at) " +
+        "SELECT account_id, device_id, MAX(last_seen_at) FROM tokens WHERE account_id = ? GROUP BY device_id",
+    ).bind(auth.accountId),
+  ]);
+  return json({ ok: true }, 200);
+}
+
+async function deleteDevice(env, accountId, deviceId) {
+  // R2 first: if it fails, the index row stays and the next attempt (or the
+  // cron) finds the object again instead of orphaning it.
+  await env.RECORDS.delete(objectKey(accountId, deviceId));
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM devices WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
+    env.DB.prepare("DELETE FROM tokens WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
+  ]);
+}
+
+/* Daily cron -------------------------------------------------------------- */
+
+/**
+ * Devices unseen for STALE_DAYS (record, index row, tokens), expired codes and
+ * rate events no limit still reads. Exported for the unit suite.
+ */
+export async function purge(env) {
+  const t = now(env);
+  const cutoff = t - limit(env, "STALE_DAYS") * DAY_MS;
+  const { results } = await env.DB.prepare("SELECT account_id, device_id FROM devices WHERE last_seen_at < ?")
+    .bind(cutoff)
+    .all();
+  let devices = 0;
+  for (const row of results) {
+    try {
+      await deleteDevice(env, row.account_id, row.device_id);
+      devices += 1;
+    } catch {
+      // Left for tomorrow's run rather than half deleted today.
+    }
+  }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM codes WHERE expires_at < ?").bind(t),
+    env.DB.prepare("DELETE FROM rate_events WHERE at < ?").bind(t - RATE_EVENT_KEEP_MS),
+    env.DB.prepare("DELETE FROM mail_daily WHERE day < ?").bind(utcDay(t - RATE_EVENT_KEEP_MS)),
+  ]);
+  return { devices };
+}
+
+/* Mail -------------------------------------------------------------------- */
+
+/**
+ * Its own sender and its own copy of the Resend call, not the support relay's:
+ * the two workers deploy separately and a change to one must not move the other.
+ */
+async function sendCode(env, email, code) {
+  try {
+    const sent = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: env.SYNC_MAIL_FROM,
+        to: [email],
+        subject: `Your TabsPack sign-in code: ${code}`,
+        text:
+          `Your TabsPack sign-in code is ${code}\n\n` +
+          `Enter it in TabsPack within 10 minutes to turn on sync.\n\n` +
+          `If you did not ask for this code, ignore this email. Nobody can sign in without it.`,
+      }),
+    });
+    return sent.ok;
+  } catch {
+    return false;
+  }
+}
+
+/* Plumbing ---------------------------------------------------------------- */
+
+/** The clock. `env.NOW` exists only in the unit suite, so expiry needs no sleep. */
+function now(env) {
+  return typeof env.NOW === "function" ? env.NOW() : Date.now();
+}
+
+function limit(env, name) {
+  const value = Number(env[name]);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULTS[name];
+}
+
+function utcDay(t) {
+  return new Date(t).toISOString().slice(0, 10);
+}
+
+function utcDayStart(t) {
+  return Math.floor(t / DAY_MS) * DAY_MS;
+}
+
+function objectKey(accountId, deviceId) {
+  return `${accountId}/${deviceId}`;
+}
+
+function normaliseEmail(value) {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && EMAIL.test(email) ? email : null;
+}
+
+/** A JSON object body, or null for anything else, including one over the cap. */
+async function readJson(request) {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) return null;
+  try {
+    const text = await request.text();
+    if (text.length > MAX_JSON_BYTES) return null;
+    const value = JSON.parse(text);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Uniform over 000000 to 999999: draws past the last whole million are redrawn. */
+function sixDigits() {
+  const buffer = new Uint32Array(1);
+  for (;;) {
+    crypto.getRandomValues(buffer);
+    if (buffer[0] < 4_294_000_000) return String(buffer[0] % 1_000_000).padStart(6, "0");
+  }
+}
+
+function randomId(bytes) {
+  const buffer = new Uint8Array(bytes);
+  crypto.getRandomValues(buffer);
+  let binary = "";
+  for (const byte of buffer) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function codeHash(code, email, env) {
+  return sha256(`${code}:${email}:${env.CODE_PEPPER}`);
+}
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function limited(ms) {
+  const retryAfter = Math.max(1, Math.ceil(ms / 1000));
+  const response = json({ error: "rate_limited", retryAfter }, 429);
+  response.headers.set("retry-after", String(retryAfter));
+  return response;
+}
+
+function error(status, code) {
+  return json({ error: code }, status);
+}
+
+function json(value, status) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+/*
+ * CORS for extension pages only. An extension page's origin is its own id, so
+ * there is no list to write, but nothing on the open web has a reason to read
+ * these responses: the origin is echoed only for the two extension schemes.
+ * Tokens travel in a header, never a cookie, so this is not what protects an
+ * account; it keeps arbitrary web pages from being a convenient client.
+ */
+function withCors(response, origin) {
+  const headers = new Headers(response.headers);
+  headers.set("vary", "Origin");
+  if (origin !== null && (origin.startsWith("chrome-extension://") || origin.startsWith("moz-extension://"))) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
+    headers.set("access-control-allow-headers", "authorization, content-type, x-key-id, x-counter, x-label");
+    headers.set("access-control-expose-headers", "X-Key-Id, X-Counter, Retry-After");
+    headers.set("access-control-max-age", "86400");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
