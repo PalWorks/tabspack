@@ -193,6 +193,12 @@ export interface BrowserAdapter {
   createTab(request: CreateTabRequest): Promise<RawTab>;
   updateTab(tabId: number, request: UpdateTabRequest): Promise<void>;
   removeTabs(tabIds: number[]): Promise<void>;
+  /**
+   * Moves live tabs into a window at an index, -1 for the end, keeping each
+   * tab as it is: loaded or asleep, its history, its form state. `tabs.move`,
+   * which needs nothing beyond `tabs` (T-723). Answers the moved tabs.
+   */
+  moveTabs(tabIds: number[], to: { windowId: number; index: number }): Promise<RawTab[]>;
   /** One tab by id, or null when it is gone. */
   getTab(tabId: number): Promise<RawTab | null>;
   /**

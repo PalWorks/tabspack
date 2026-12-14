@@ -58,6 +58,13 @@ export const DEFAULT_RESTORE_POLICY: RestorePolicy = {
 export interface RestoreOptions extends RestorePolicy {
   /** Which tabs to restore. Everything, when absent. */
   include?: (windowKey: string, tabIndex: number) => boolean;
+  /**
+   * Restore into this open window, which keeps its own tab in front: none of
+   * the restored tabs is made active, so every one is created unloaded. Takes
+   * the place of `target`. Copying tabs into a window uses it (T-723); without
+   * it nothing here behaves differently.
+   */
+  intoWindow?: number;
   onProgress?: (done: number, total: number) => void;
   /** Replaced in tests, so the suite does not wait on the wall clock. */
   sleep?: (ms: number) => Promise<void>;
@@ -179,7 +186,12 @@ export async function restoreSession(
     focus: null,
   };
 
-  if (options.target === "current_window") {
+  if (options.intoWindow !== undefined) {
+    report.windows = 1;
+    for (const window of planned) {
+      await fillWindow(runtime, window, options.intoWindow, null);
+    }
+  } else if (options.target === "current_window") {
     if (planned.length > 1) {
       issues.push(
         warning(
@@ -518,7 +530,9 @@ async function fillWindow(
     return notYet;
   };
   const openerFixups: { tabId: number; openerIndex: number }[] = [];
-  const activeEntry = window.tabs.find((entry) => entry.tab.active) ?? window.tabs[0];
+  // A window that already has a tab in front gets no new active tab.
+  const activeEntry =
+    options.intoWindow !== undefined ? undefined : (window.tabs.find((entry) => entry.tab.active) ?? window.tabs[0]);
   let placeholderRemoved = placeholderTabId === null;
 
   for (let position = 0; position < window.tabs.length; position += 1) {

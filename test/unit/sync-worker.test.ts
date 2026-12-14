@@ -1012,3 +1012,276 @@ test("migration 0002 dropped the passphrase columns", { skip }, async () => {
   const columns = db.rows<{ name: string }>("PRAGMA table_info(accounts)").map((row) => row.name);
   assert.deepEqual(columns, ["id", "email", "created_at", "key_id", "key_updated_at"]);
 });
+
+/* The inbox, T-723 ----------------------------------------------------------- */
+
+function commandId(n: number): string {
+  return String(n).padStart(22, "c");
+}
+
+function blobOf(size: number, fill = 9): string {
+  return Buffer.from(new Uint8Array(size).fill(fill)).toString("base64url");
+}
+
+function sendTo(from: Session, target: string, body: Record<string, unknown>) {
+  return call("POST", `/v1/devices/${target}/inbox`, { token: from.token, json: body });
+}
+
+function command(n: number, size = 64): { commandId: string; keyId: string; blob: string } {
+  return { commandId: commandId(n), keyId: KEY.keyId, blob: blobOf(size) };
+}
+
+async function inboxOf(session: Session) {
+  const response = await call("GET", "/v1/inbox", { token: session.token });
+  assert.equal(response.status, 200);
+  return ((await response.json()) as {
+    commands: { commandId: string; senderDeviceId: string; keyId: string; blob: string; createdAt: number }[];
+  }).commands;
+}
+
+async function outboxOf(session: Session, ids: string[]) {
+  const response = await call("GET", `/v1/outbox?ids=${ids.join(",")}`, { token: session.token });
+  assert.equal(response.status, 200);
+  return ((await response.json()) as { commands: { commandId: string; status: string }[] }).commands;
+}
+
+async function pair(): Promise<{ a: Session; b: Session }> {
+  const a = await signIn("a@example.com", "dev-a");
+  const b = await signIn("a@example.com", "dev-b");
+  await setKey(a);
+  return { a, b };
+}
+
+test("inbox: every route needs a token", { skip }, async () => {
+  for (const [method, path] of [
+    ["POST", "/v1/devices/dev-b/inbox"],
+    ["GET", "/v1/inbox"],
+    ["POST", `/v1/inbox/${commandId(1)}/done`],
+    ["GET", `/v1/outbox?ids=${commandId(1)}`],
+  ] as const) {
+    await expectError(await call(method, path, method === "GET" ? {} : { json: {} }), 401, "unauthorized");
+  }
+});
+
+test("inbox: a command goes to its target only, oldest first, and the server keeps the blob as it came", { skip }, async () => {
+  const { a, b } = await pair();
+  const first = command(1);
+  const sent = await sendTo(a, "dev-b", first);
+  assert.equal(sent.status, 201);
+  assert.deepEqual(await sent.json(), { ok: true });
+  clock += MINUTE;
+  assert.equal((await sendTo(a, "dev-b", command(2, 10))).status, 201);
+
+  const listed = await inboxOf(b);
+  assert.deepEqual(
+    listed.map((entry) => entry.commandId),
+    [commandId(1), commandId(2)],
+  );
+  assert.deepEqual(listed[0], { commandId: commandId(1), senderDeviceId: "dev-a", keyId: KEY.keyId, blob: first.blob, createdAt: clock - MINUTE });
+  assert.deepEqual(await inboxOf(a), [], "the sender's own inbox is empty");
+  const other = await signIn("other@example.com", "dev-x");
+  assert.deepEqual(await inboxOf(other), [], "another account sees nothing");
+
+  const row = db.rows<{ blob: string; size: number; status: string; sender_device_id: string }>(
+    "SELECT blob, size, status, sender_device_id FROM commands WHERE id = ?",
+    commandId(1),
+  )[0];
+  assert.equal(row?.blob, first.blob, "stored exactly as sent: opaque");
+  assert.equal(row?.size, 64, "size is the decoded byte count");
+  assert.equal(row?.status, "pending");
+});
+
+test("inbox: done is the target's alone; the sender reads the status in its outbox", { skip }, async () => {
+  const { a, b } = await pair();
+  await sendTo(a, "dev-b", command(1));
+  assert.deepEqual(await outboxOf(a, [commandId(1)]), [{ commandId: commandId(1), status: "pending" }]);
+
+  await expectError(await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: a.token }), 404, "not_found");
+  await expectError(await call("POST", `/v1/inbox/${commandId(9)}/done`, { token: b.token }), 404, "not_found");
+  await expectError(await call("POST", "/v1/inbox/short/done", { token: b.token }), 404, "not_found");
+  const other = await signIn("other@example.com", "dev-x");
+  await expectError(await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: other.token }), 404, "not_found");
+
+  const done = await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: b.token });
+  assert.equal(done.status, 200);
+  assert.deepEqual(await done.json(), { ok: true });
+  assert.deepEqual(await inboxOf(b), []);
+  assert.deepEqual(await outboxOf(a, [commandId(1)]), [{ commandId: commandId(1), status: "done" }]);
+  assert.equal(db.rows<{ blob: string }>("SELECT blob FROM commands")[0]?.blob, "", "the blob goes once it is done");
+  // Said twice, because the first answer can be lost on the way back.
+  assert.equal((await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: b.token })).status, 200);
+
+  // The outbox answers only the caller's own sent commands, and leaves out the rest.
+  assert.deepEqual(await outboxOf(b, [commandId(1)]), []);
+  assert.deepEqual(await outboxOf(other, [commandId(1)]), []);
+  assert.deepEqual(await outboxOf(a, [commandId(1), commandId(7)]), [{ commandId: commandId(1), status: "done" }]);
+});
+
+test("inbox: malformed input is 400 bad_request", { skip }, async () => {
+  const { a } = await pair();
+  for (const body of [
+    {},
+    { ...command(1), commandId: "short" },
+    { ...command(1), commandId: `${commandId(1)}x` },
+    { ...command(1), commandId: "c/cccccccccccccccccccc" },
+    { ...command(1), keyId: 7 },
+    { ...command(1), keyId: "not base64url!" },
+    { ...command(1), blob: "" },
+    { ...command(1), blob: "abc=" },
+    { ...command(1), blob: "abcde" },
+    { ...command(1), blob: 12 },
+  ]) {
+    await expectError(await sendTo(a, "dev-b", body), 400, "bad_request");
+  }
+  await expectError(await call("POST", "/v1/devices/dev-b/inbox", { token: a.token, raw: "not json" }), 400, "bad_request");
+  for (const query of ["", "?ids=", "?ids=short", `?ids=${commandId(1)},bad`, `?ids=${Array.from({ length: 51 }, (_, i) => commandId(i)).join(",")}`]) {
+    await expectError(await call("GET", `/v1/outbox${query}`, { token: a.token }), 400, "bad_request");
+  }
+  assert.equal(db.rows("SELECT * FROM commands").length, 0);
+});
+
+test("inbox: a target outside the account is 404, another key 409 key_mismatch, a reused id 409 duplicate", { skip }, async () => {
+  const { a } = await pair();
+  await signIn("other@example.com", "dev-x");
+  await expectError(await sendTo(a, "dev-x", command(1)), 404, "not_found");
+  await expectError(await sendTo(a, "nobody", command(1)), 404, "not_found");
+  await expectError(await sendTo(a, "has%2Fslash", command(1)), 404, "not_found");
+  await expectError(await sendTo(a, "dev-b", { ...command(1), keyId: "old-key" }), 409, "key_mismatch");
+  assert.equal((await sendTo(a, "dev-b", command(1))).status, 201);
+  await expectError(await sendTo(a, "dev-b", command(1)), 409, "duplicate");
+  // An account with no key yet has nothing a command could be sealed with.
+  const c = await signIn("c@example.com", "dev-c");
+  await signIn("c@example.com", "dev-d");
+  await expectError(await sendTo(c, "dev-d", command(2)), 409, "key_mismatch");
+});
+
+test("inbox: a blob over MAX_COMMAND_BYTES is 413 too_large, by size and by declared length", { skip }, async () => {
+  const { a } = await pair();
+  env.MAX_COMMAND_BYTES = "1000";
+  assert.equal((await sendTo(a, "dev-b", command(1, 1000))).status, 201);
+  await expectError(await sendTo(a, "dev-b", command(2, 1001)), 413, "too_large");
+  await expectError(
+    await call("POST", "/v1/devices/dev-b/inbox", {
+      token: a.token,
+      raw: JSON.stringify(command(3, 10)),
+      headers: { "content-type": "application/json", "content-length": "999999" },
+    }),
+    413,
+    "too_large",
+  );
+  // The default is 256 KB.
+  delete env.MAX_COMMAND_BYTES;
+  assert.equal((await sendTo(a, "dev-b", command(4, 262_144))).status, 201);
+  await expectError(await sendTo(a, "dev-b", command(5, 262_145)), 413, "too_large");
+});
+
+test("inbox: at most INBOX_MAX_PENDING waiting per target, then 429 inbox_full", { skip }, async () => {
+  const { a, b } = await pair();
+  env.INBOX_MAX_PENDING = "3";
+  for (let i = 1; i <= 3; i += 1) assert.equal((await sendTo(a, "dev-b", command(i))).status, 201);
+  await expectError(await sendTo(a, "dev-b", command(4)), 429, "inbox_full");
+  // Another target has its own room.
+  await signIn("a@example.com", "dev-c");
+  assert.equal((await sendTo(a, "dev-c", command(5))).status, 201);
+  // A done command no longer counts.
+  await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: b.token });
+  assert.equal((await sendTo(a, "dev-b", command(4))).status, 201);
+});
+
+test("inbox: the list is a page of 50, oldest first", { skip }, async () => {
+  const { a, b } = await pair();
+  for (let i = 0; i < 55; i += 1) {
+    clock += 1000;
+    await sendTo(a, "dev-b", command(i, 8));
+  }
+  const listed = await inboxOf(b);
+  assert.equal(listed.length, 50);
+  assert.equal(listed[0]?.commandId, commandId(0));
+  assert.equal(listed[49]?.commandId, commandId(49));
+});
+
+test("inbox: pending commands expire after 14 days, done ones 7 days after done, and the cron deletes both", { skip }, async () => {
+  const { a, b } = await pair();
+  await sendTo(a, "dev-b", command(1));
+  await sendTo(a, "dev-b", command(2));
+  await call("POST", `/v1/inbox/${commandId(2)}/done`, { token: b.token });
+  clock += 6 * DAY;
+  await purge(env);
+  assert.equal(db.rows("SELECT * FROM commands").length, 2, "nothing is due yet");
+  clock += 2 * DAY;
+  // The done one is past its 7 days: gone from the outbox, and from storage.
+  assert.deepEqual(await outboxOf(a, [commandId(1), commandId(2)]), [{ commandId: commandId(1), status: "pending" }]);
+  await purge(env);
+  assert.deepEqual(db.rows<{ id: string }>("SELECT id FROM commands").map((row) => row.id), [commandId(1)]);
+  clock += 7 * DAY;
+  assert.deepEqual(await inboxOf(b), [], "past 14 days a pending command is not served");
+  assert.deepEqual(await outboxOf(a, [commandId(1)]), [], "and the sender sees it gone");
+  await purge(env);
+  assert.equal(db.rows("SELECT * FROM commands").length, 0);
+});
+
+test("inbox: the TTL is a var", { skip }, async () => {
+  const { a, b } = await pair();
+  env.COMMAND_TTL_DAYS = "1";
+  await sendTo(a, "dev-b", command(1));
+  clock += DAY + MINUTE;
+  assert.deepEqual(await inboxOf(b), []);
+});
+
+test("inbox: removing a device, or its sign out, deletes the commands it sent and received", { skip }, async () => {
+  const { a, b } = await pair();
+  const c = await signIn("a@example.com", "dev-c");
+  await sendTo(a, "dev-b", command(1));
+  await sendTo(b, "dev-a", command(2));
+  await sendTo(a, "dev-c", command(3));
+  await sendTo(c, "dev-a", command(4));
+  assert.equal((await call("DELETE", "/v1/devices/dev-b", { token: a.token })).status, 200);
+  assert.deepEqual(db.rows<{ id: string }>("SELECT id FROM commands ORDER BY id").map((row) => row.id), [commandId(3), commandId(4)]);
+  assert.equal((await call("DELETE", "/v1/devices/dev-c", { token: c.token })).status, 200, "sign out");
+  assert.equal(db.rows("SELECT * FROM commands").length, 0);
+});
+
+test("inbox: reset deletes every command of the account and none of another's", { skip }, async () => {
+  const { a } = await pair();
+  await sendTo(a, "dev-b", command(1));
+  const x = await signIn("x@example.com", "dev-x");
+  await signIn("x@example.com", "dev-y");
+  await call("PUT", "/v1/keys", { token: x.token, json: { ...KEY, replaces: null } });
+  await sendTo(x, "dev-y", command(2));
+  clock += 11 * MINUTE;
+  await start("a@example.com");
+  await call("POST", "/v1/auth/reauth", { token: a.token, json: { code: lastCode("a@example.com") } });
+  assert.equal((await call("DELETE", "/v1/account/data", { token: a.token })).status, 200);
+  assert.deepEqual(db.rows<{ id: string }>("SELECT id FROM commands").map((row) => row.id), [commandId(2)]);
+});
+
+test("inbox: the cron's stale-device purge takes that device's commands too", { skip }, async () => {
+  const { a } = await pair();
+  await sendTo(a, "dev-b", command(1));
+  clock += 181 * DAY;
+  await purge(env);
+  assert.equal(db.rows("SELECT * FROM commands").length, 0);
+});
+
+test("inbox: CORS lets an extension page send POST to the inbox", { skip }, async () => {
+  const response = await call("OPTIONS", "/v1/devices/dev-b/inbox", { headers: { origin: "chrome-extension://abcdefghijklmnop" } });
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("access-control-allow-methods") ?? "", /POST/);
+});
+
+test("migration 0003 created the commands table as docs/SYNC.md section 4 writes it", { skip }, async () => {
+  const columns = db.rows<{ name: string }>("PRAGMA table_info(commands)").map((row) => row.name);
+  assert.deepEqual(columns, [
+    "id",
+    "account_id",
+    "target_device_id",
+    "sender_device_id",
+    "key_id",
+    "blob",
+    "size",
+    "created_at",
+    "expires_at",
+    "status",
+    "done_at",
+  ]);
+});

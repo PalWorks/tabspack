@@ -1,18 +1,19 @@
 # Sync: the contract between the extension and the sync server
 
-Written 2026-12-13T14:45:16+00:00 for task T-719 (cross-browser sync, first release). Updated 2026-12-13T18:50:24+00:00 for task T-720 (sync without a passphrase, ADR-053): the passphrase is gone, the first device makes the data key, and every further device is approved on a device that already syncs. The extension (`src/core/sync/`) and the server (`server/sync-worker/`) are built against this file. If either side needs something different, change this file first, in the same commit.
+Written 2026-12-13T14:45:16+00:00 for task T-719 (cross-browser sync, first release). Updated 2026-12-13T18:50:24+00:00 for task T-720 (sync without a passphrase, ADR-053): the passphrase is gone, the first device makes the data key, and every further device is approved on a device that already syncs. The extension (`src/core/sync/`) and the server (`server/sync-worker/`) are built against this file. If either side needs something different, change this file first, in the same commit. Updated 2026-12-14T20:12:52+00:00 for tasks T-723 and T-724 (ADR-059, ADR-060): computer and profile names inside the encrypted label, and an inbox through which one device copies or moves tabs to another.
 
-The first release lets a person see the open tabs of their other browsers and devices and open them here, through the existing import preview. It has no send-to-device and no billing. Both come later, each in its own pull request.
+The first release let a person see the open tabs of their other browsers and devices and open them here, through the existing import preview. Since T-723 a person can also copy or move tabs between any windows of any of their devices: one device leaves an encrypted command in another device's inbox, and that device applies it. There is no billing.
 
 ## 1. Shape
 
-Each install writes only its own record: an encrypted copy of its open tabs. The server stores opaque blobs and never merges, parses or reads them. Nothing is decrypted anywhere but in the extension.
+Each install writes only its own record: an encrypted copy of its open tabs. The server stores opaque blobs and never merges, parses or reads them. Nothing is decrypted anywhere but in the extension. Since T-723 an install may also leave an encrypted command in another install's inbox (open these addresses, close these tabs); the target reads it, applies it, marks it done and uploads its record again, which is how the sender sees the result.
 
 ```
  install A ──PUT own record──▶ ┌──────────────┐ ◀──PUT own record── install B
                                │ sync worker  │
  install A ◀─GET B's record──  │ D1: index    │  ──GET A's record─▶ install B
                                │ R2: records  │
+ install A ──POST command────▶ │ D1: inbox    │ ──GET inbox, done─▶ install B
                                └──────────────┘
 ```
 
@@ -45,8 +46,12 @@ All bodies are JSON unless stated. Authenticated routes take `Authorization: Bea
 | `GET /v1/devices` | token | | 200 `{"self","cap","devices":[{"deviceId","keyId","counter","size","label","updatedAt","lastSeenAt"}]}`. Times are epoch ms; `label` is a base64url envelope (section 5) | 401 |
 | `PUT /v1/devices/:id` | token | body: the record envelope, `application/octet-stream`. Headers `X-Key-Id`, `X-Counter`, `X-Label` (base64url label envelope) | 200 `{"ok":true}` | 403 `not_your_device` (a token writes only its own deviceId); 409 `key_mismatch`; 409 `stale_counter` (counter not greater than the stored one); 413 `too_large` (over `MAX_RECORD_BYTES`); 413 `account_quota` (account total over `MAX_ACCOUNT_BYTES`); 503 `storage_unavailable` (R2 put failed, index unchanged) |
 | `GET /v1/devices/:id` | token | | 200 the record envelope, with `X-Key-Id` and `X-Counter` headers | 404 when the device is not in this account or has no record |
-| `DELETE /v1/devices/:id` | token | | 200 `{"ok":true}`. Own id: sign out (record, index row and own token deleted). Another id: that device's record, index row and tokens deleted | 404 |
-| `DELETE /v1/account/data` | token | | 200 `{"ok":true}`. Reset sync, which Start fresh uses: deletes the key, every record and index row, and every join request. Tokens stay, so devices remain signed in and ask to be approved again | 403 `reauth_required` when a key exists and the token is not fresh |
+| `DELETE /v1/devices/:id` | token | | 200 `{"ok":true}`. Own id: sign out (record, index row and own token deleted). Another id: that device's record, index row and tokens deleted. Either way its join request and every command it sent or was sent are deleted too | 404 |
+| `DELETE /v1/account/data` | token | | 200 `{"ok":true}`. Reset sync, which Start fresh uses: deletes the key, every record and index row, every join request and every command. Tokens stay, so devices remain signed in and ask to be approved again | 403 `reauth_required` when a key exists and the token is not fresh |
+| `POST /v1/devices/:id/inbox` | token | `{"commandId","keyId","blob"}`. `commandId`: 22 characters of base64url (16 random bytes) chosen by the sender. `blob`: base64url of a command envelope (section 5), without padding | 201 `{"ok":true}`. Stored for `:id`, pending, for `COMMAND_TTL_DAYS` | 400 `bad_request` (any field missing or malformed, a blob no byte string encodes to, a body that is not JSON); 404 `not_found` (`:id` is not a device of this account); 409 `key_mismatch` (`keyId` is not the account's current key, or the account has none); 409 `duplicate` (the `commandId` exists); 413 `too_large` (the blob decodes to more than `MAX_COMMAND_BYTES`, or the declared body length is beyond what such a blob could need); 429 `inbox_full` (`:id` already has `INBOX_MAX_PENDING` pending commands) |
+| `GET /v1/inbox` | token | | 200 `{"commands":[{"commandId","senderDeviceId","keyId","blob","createdAt"}]}`: the caller's own pending, unexpired commands, oldest first, at most 50 | |
+| `POST /v1/inbox/:commandId/done` | token | | 200 `{"ok":true}`. Only the target may. The blob is deleted at once; the row stays 7 days so the sender can read the status. Saying done again is 200, because the first answer may have been lost | 404 `not_found` (unknown, another account's, or not addressed to the caller) |
+| `GET /v1/outbox?ids=<id>,<id>` | token | 1 to 50 command ids, comma separated | 200 `{"commands":[{"commandId","status"}]}`, status `pending` or `done`, for the caller's own sent, unexpired commands. Ids it did not send, expired ones and ones deleted with their target are left out, not refused | 400 `bad_request` (no ids, more than 50, or one that is not 22 characters of base64url) |
 
 Every authenticated request updates the token's and the device's `last_seen_at`. A missing, unknown or revoked token returns 401 `unauthorized` on every route.
 
@@ -59,8 +64,13 @@ Every authenticated request updates the token's and the device's `last_seen_at`.
 | `MAX_ACCOUNT_BYTES` | 50000000 | Sum of an account's records |
 | `STALE_DAYS` | 180 | A device not seen for this long is purged by the daily cron |
 | `MAIL_DAILY_CAP` | 500 | Sign-in emails per UTC day, across all accounts |
+| `MAX_COMMAND_BYTES` | 262144 | One command envelope, decoded (ADR-060: 256 KB) |
+| `INBOX_MAX_PENDING` | 200 | Pending commands one device may have waiting |
+| `COMMAND_TTL_DAYS` | 14 | How long a pending command lives |
 
 Join limits, fixed in code: `JOIN_TTL` 15 minutes; `JOIN_MAX_PENDING` 5 pending requests per account; `JOIN_PER_HOUR` 30 requests created per account per hour.
+
+Inbox limits, fixed in code: a done command is kept 7 days after it was done (`COMMAND_DONE_DAYS`), with its blob already deleted; `GET /v1/inbox` answers at most 50 commands at a time; `GET /v1/outbox` takes at most 50 ids.
 
 Sign-in rate limits, fixed in code: 1 code per email per 60 s, 5 per email per UTC day, 20 starts per IP per hour. Codes are 6 digits, valid 10 minutes, at most 5 attempts.
 
@@ -69,8 +79,9 @@ Sign-in rate limits, fixed in code: 1 code per email per 60 s, 5 per email per U
 - D1 holds the index, accounts, tokens, codes and rate counters. R2 holds records under key `<accountId>/<deviceId>`. Write order on PUT: R2 first, then the index row, so the index never points at a missing object.
 - Codes are stored as `SHA-256(code + ":" + email + ":" + CODE_PEPPER)`, where `CODE_PEPPER` is a secret. Tokens are 32 random bytes, base64url, stored as SHA-256. Emails are lowercased and trimmed.
 - Sign-in mail is sent through Resend from a sender address of its own (`SYNC_MAIL_FROM`), not the support sender. `RESEND_API_KEY` and `CODE_PEPPER` are Cloudflare secrets, never in the repository.
-- A daily cron purges devices unseen for `STALE_DAYS` (record, index row, tokens and join requests) and deletes expired codes, expired join requests and old rate events.
-- The schema below is the result of `migrations/0001_init.sql` and `migrations/0002_join.sql`. Migration 0002 (T-720) adds `joins`, drops the passphrase columns from `accounts`, and clears every account's key and every record row, so the accounts that existed before it start over (there were no real users yet).
+- A daily cron purges devices unseen for `STALE_DAYS` (record, index row, tokens, join requests and commands sent or received) and deletes expired codes, expired join requests, expired commands (pending ones `COMMAND_TTL_DAYS` after they were sent, done ones 7 days after they were done; both are written into `expires_at`) and old rate events.
+- Commands (T-723) are rows in D1, not R2 objects: one is at most 256 KB, and a row is deleted with a statement in the same batch as everything else a removal deletes. `size` is the decoded byte count of the blob, which the worker computes from the base64url length without decoding it. The blob is set to the empty string when the command is marked done.
+- The schema below is the result of `migrations/0001_init.sql`, `migrations/0002_join.sql` and `migrations/0003_inbox.sql`. Migration 0002 (T-720) adds `joins`, drops the passphrase columns from `accounts`, and clears every account's key and every record row, so the accounts that existed before it start over (there were no real users yet).
 
 ```sql
 CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
@@ -91,6 +102,11 @@ CREATE TABLE joins (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, device_id TEX
   created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
   key_id TEXT, grant_blob TEXT, UNIQUE (account_id, device_id));
 CREATE INDEX joins_account ON joins (account_id, status, expires_at);
+CREATE TABLE commands (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, target_device_id TEXT NOT NULL,
+  sender_device_id TEXT NOT NULL, key_id TEXT NOT NULL, blob TEXT NOT NULL, size INTEGER NOT NULL,
+  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done_at INTEGER);
+CREATE INDEX commands_target ON commands (account_id, target_device_id, status);
+CREATE INDEX commands_sender ON commands (account_id, sender_device_id);
 ```
 
 The verify step creates the `devices` row with `last_seen_at` and no record, which is what the device cap counts.
@@ -105,14 +121,18 @@ All of this happens in the extension, with WebCrypto only. No library. Nobody ty
 - **Match number.** Both devices show `String(u16(SHA-256(raw joiner pub)[0..2]) % 100).padStart(2, "0")`, where `u16` reads the first two bytes big endian. The new device computes it from its own public key, the approving device from the public key the server handed it. The person approves only when the two numbers match, which is what catches a server that swapped in its own public key (section 7).
 - **Key mismatch.** When the account's `keyId` differs from the one held locally (somebody pressed Start fresh on another device), the device deletes its key, stops uploading and asks to be approved again. Records under another keyId show as "Can't read this device".
 - **Start fresh** (no other device to hand): `DELETE /v1/account/data` with a fresh token (the sign in just done gives one for 10 minutes; otherwise a new code through `/v1/auth/reauth`), then a new data key and `PUT /v1/keys`. Nothing durable is lost, because every device holds its own tabs and uploads them again once approved.
-- **Envelope**, used for records and labels:
+- **Envelope**, used for records, labels and commands:
 
 ```
 "TPS1" (4 bytes) | version u8 = 1 | flags u8 (bit 0: gzip) | keyId length u8 | keyId (utf-8) | iv (12) | ciphertext with tag
 ```
 
-- **Additional data**, binding each envelope to where it belongs: `tabspack-sync/v1|<kind>|<accountId>|<deviceId>|<keyId>|<counter>`, where `kind` is `record` or `label`. A record served under the wrong device, key or counter fails to decrypt.
-- **Record plaintext:** gzip (`CompressionStream`) of a TabsPack file (`stringify(toFile(session))`, the same text a snapshot stores), without any `favIconUrl` (ADR-055: the reading device draws icons from its own local cache), and with `openedAt` and `openedAtExact` where this device knows them. **Label plaintext:** JSON `{"name","browser","os","extensionVersion"}`, not compressed.
+- **Additional data**, binding each envelope to where it belongs: `tabspack-sync/v1|<kind>|<accountId>|<deviceId>|<keyId>|<counter>`, where `kind` is `record` or `label`. A record served under the wrong device, key or counter fails to decrypt. For kind `command` (T-723) it is `tabspack-sync/v1|command|<accountId>|<targetDeviceId>|<keyId>|<commandId>`: a command moved to another device, another account, another key or another id fails to open.
+- **Record plaintext:** gzip (`CompressionStream`) of a TabsPack file (`stringify(toFile(session))`, the same text a snapshot stores), without any `favIconUrl` (ADR-055: the reading device draws icons from its own local cache), and with `openedAt` and `openedAtExact` where this device knows them. **Label plaintext:** JSON `{"name","computer","profile","browser","os","extensionVersion"}`, not compressed. `computer` and `profile` (ADR-059, T-724) are the names the person gave this browser profile, defaulting to "<OS> computer" (for example "Linux computer") and "Default"; `name` equals `computer`, so a reader from before T-724 still shows something sensible. A label without `computer` reads as computer = `name`, and one without `profile` as profile = "Default".
+- **Command plaintext** (T-723, ADR-060): JSON, gzipped (envelope flag bit 0) when it is longer than 1024 bytes. Two shapes, version 1, and anything else is refused whole:
+  - `{"v":1,"op":"open","window":{"w":2,"firstUrl":"…","count":12} | "new","tabs":[{"url","title","pinned"}]}`: open these tabs in the target's window at position `w` (0 based, in the target's own capture, the order its record lists windows) as the sender last saw it, or in a new window.
+  - `{"v":1,"op":"close","tabs":[{"w":0,"t":5,"url":"…"}]}`: close the tab at window `w`, position `t` (both 0 based, in the target's capture) if it still shows `url`.
+  - Limits the reader enforces: 1 to 5000 tabs, addresses up to 32768 characters, titles cut at 2048, `w`, `t` and `count` non-negative integers.
 - **Counter:** starts at 1 and goes up by one on every upload. The client remembers the highest counter seen per remote device and refuses a lower one (rollback).
 - **Key id mismatch:** when the account's `keyId` (from `GET /v1/keys`) differs from the one held locally, the device stops uploading and asks to be approved again (above).
 
@@ -125,7 +145,21 @@ All of this happens in the extension, with WebCrypto only. No library. Nobody ty
   - Less than 5 minutes since the last upload: re-arm the alarm for the remaining time (the trailing upload).
   - Otherwise: upload, counter + 1.
 - **When it reads:** other devices are fetched only when the popup or the manager opens. The last list is cached in `storage.local`, with decrypted labels and its fetch time, and shown at once, then refreshed.
-- **Opening tabs:** a remote record is decrypted and gunzipped, then passed to `loadPack` exactly like an imported file, including URL scheme filtering. Open here goes to the import preview. Nothing opens a tab without it (DOMAIN business rule 4).
+- **Opening tabs:** a remote record is decrypted and gunzipped, then passed to `loadPack` exactly like an imported file, including URL scheme filtering. Open here goes to the import preview. Nothing opens a tab without it (DOMAIN business rule 4), except a copy or move the person asked for (below).
+- **Names (T-724, ADR-059):** `setDeviceNames(adapter, {computer, profile})` in `src/core/sync/names.ts` stores both in `syncState`, sets `deviceName` to the computer, marks the naming card answered (`namesConfirmed`) and uploads at once, so the new label is sealed and sent without waiting for a tab change. An empty name keeps the current one; control characters are removed and each name is cut at 80 characters. `deviceNames(adapter)` answers the names in force (defaults filled in) and whether the card was answered; `setNamesConfirmed(adapter)` records a dismissal. `knownComputers(cache)` lists the computer names from the cached labels. `renameDevice` renames the computer. Before a name is given the label uses `deviceName` if a page set one, else "<OS> computer", and "Default".
+- **Copy and move (T-723, ADR-060):** `transferTabs(adapter, picks, destination, move)` in `src/core/transfer.ts`. Positions `w` and `t` are 0 based in the capture a record is made from; for this browser `localWindows` in `src/core/sync/inbox.ts` gives the same order with live tab ids. `THIS_BROWSER` (`"this"`) or this device's own sync device id names this browser; a pick with a `tabId` is always this browser's.
+  - This browser to this browser: a copy creates new tabs asleep through the restore engine (`restoreSession` with `intoWindow`, which adds no new active tab to a window that has one, or a new window); a move is `tabs.move` through `adapter.moveTabs`, which keeps each tab as it is. Both answer an Undo.
+  - Another device to this browser: the copy is created here asleep; for a move, a `close` naming only the tabs that opened here is then sent to the source.
+  - This browser, or another device, to another device: one `open` to the target, which counts as pending. An address no browser may open (by the same `judgeUrl` rules, with `file:` left to the target) is refused before sending. For a move, a pending move is kept in `syncMoves`.
+  - A move never removes a source before its copy is confirmed: the target has marked the `open` done (`GET /v1/outbox`) **and** the target's own record, read after that, holds the address. Then a source tab here is closed only if it still shows the address sent; a source on a third device is sent a `close`. Tabs not yet confirmed keep waiting. An address the target refused never appears in its record, so its source stays open. A pending move whose command is gone from the outbox, or that is not confirmed within 14 days, is dropped and its source left as it is, with `lastError` set to `{code: "move_expired", tabs}`.
+  - Undo is offered only when every change happened inside this browser.
+- **Inbox (T-723):** alarm `tabspack-sync-inbox`, periodic every 5 minutes while signed in with the key (created when the key arrives, when the worker starts and after each upload; cleared on sign out, on a 401 and on a key mismatch), and `pollInboxOnOpen(adapter)` whenever a TabsPack page opens. Each poll, for each pending command, oldest first:
+  - A command id already applied is only marked done again (its first `done` was lost).
+  - A command that does not open (another key, tampered, unknown version or shape) is remembered, marked done and counted as unreadable. Nothing it named is opened or closed, and a move that waits on it confirms nothing.
+  - `open`: the window is the one at position `w` in this device's current capture when its first address and tab count still match, else the first window whose first address matches, else a new window. Tabs are created asleep through the restore engine, with its URL scheme filtering and no duplicate skipping; what it refuses is kept as a notice.
+  - `close`: a tab is closed only if the address at that window and position still matches, or the same address appears exactly once in that window. Everything else is left alone and counted (`notFound`). Positions are resolved against one snapshot before anything closes.
+  - The command id is remembered (`syncInbox.applied`, 14 days), then marked done. After any change the device uploads at once, past the 5 minute gap, so the sender sees it. Then this device's own pending moves are checked.
+  - What each applied command did is kept as a notice (`syncInbox.notices`, the last 20) until a page reads it with `takeInboxNotices` or `pollInboxOnOpen`.
 - **Error states,** each with a next step:
   - Offline: the last list, with "as of" and its time.
   - 401: Sign in again.
@@ -149,10 +183,10 @@ All of this happens in the extension, with WebCrypto only. No library. Nobody ty
   - After each successful background upload the worker also calls `GET /v1/join` and puts a dot on the toolbar badge while requests are waiting, and clears it when none are. It leaves the badge alone while the recovery offer of ADR-049 is showing it.
   - Sign out refuses while offline, so no record is left on the server without a token to delete it.
   - Server side: malformed input is 400 `bad_request`; deviceId is 1 to 128 characters of `[A-Za-z0-9_-]`; Reset keeps bare device rows for devices still holding tokens; rate buckets store peppered hashes, never raw IPs or emails.
-- **Storage keys:** `syncState` (accountId, deviceId, deviceName, email, keyId, lastUploadAt, lastSignature, counter, seenCounters, lastError), `syncToken`, `syncCache`, `syncJoin` (this device's join request: joinId, expiresAt, its public key, and whether it was denied), `syncBadge` (whether the join dot is on the badge). All in `storage.local`, through the adapter.
+- **Storage keys:** `syncState` (accountId, deviceId, deviceName, email, keyId, lastUploadAt, lastSignature, counter, seenCounters, lastError, and since T-724 computer, profile and namesConfirmed), `syncToken`, `syncCache`, `syncJoin` (this device's join request: joinId, expiresAt, its public key, and whether it was denied), `syncBadge` (whether the join dot is on the badge), and since T-723 `syncMoves` (pending moves: commandId, targetDeviceId, createdAt, openDone, and the source tabs, by tab id and address here or by position and address on a third device) and `syncInbox` (applied command ids with when, and the notices). All in `storage.local`, through the adapter. Sign out and a 401 delete `syncMoves` and `syncInbox`; Start fresh deletes them; removing a device drops the pending moves that wait on it or would close tabs on it.
 
 ## 7. What the server can see
 
-The email address, random account, device and key ids, record sizes, counters and timestamps; and, while a browser is joining, its public key, the approving device's ephemeral public key, when the request was made and approved, and the grant ciphertext. It cannot see tab URLs, titles, device names, browsers or operating systems, and it never holds the data key or anything it could derive the data key from: there is no passphrase to guess.
+The email address, random account, device and key ids, record sizes, counters and timestamps; while a browser is joining, its public key, the approving device's ephemeral public key, when the request was made and approved, and the grant ciphertext; and for each command (T-723), which device sent it to which, its size, when it was sent and done, and whether it is pending or done, but not whether it opens or closes tabs, nor how many. It cannot see tab URLs, titles, device, computer or profile names, browsers or operating systems, and it never holds the data key or anything it could derive the data key from: there is no passphrase to guess.
 
 What it could try instead is to stand in the middle of a join: hand the approving device its own public key in place of the new device's, and so receive the data key. The match number is the defence. The approving device shows the number of the public key it was given, the new device shows the number of its own, and the person approves only when they match. A server that swapped the key gets past that check only if its key happens to give the same number, a 1 in 100 chance per attempt, and every attempt is a request the person sees and can refuse with Not me.

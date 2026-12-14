@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The sync envelope, task T-719, docs/SYNC.md section 5. Records and labels are
- * both sealed in it:
+ * The sync envelope, task T-719, docs/SYNC.md section 5. Records, labels and,
+ * since T-723, the commands one device leaves in another's inbox are all
+ * sealed in it:
  *
  *   "TPS1" (4) | version u8 = 1 | flags u8 (bit 0: gzip) | keyId length u8 |
  *   keyId (utf-8) | iv (12) | ciphertext with tag
@@ -12,7 +13,9 @@
  *
  * so a record the server serves under another device, another key or an older
  * counter fails to decrypt rather than showing the wrong tabs. The server
- * never sees any of it in the clear.
+ * never sees any of it in the clear. A command puts its target device in
+ * `deviceId` and its command id in place of the counter, so a command moved to
+ * another device, or replayed under another id, fails to open.
  */
 
 const MAGIC = [0x54, 0x50, 0x53, 0x31]; // "TPS1"
@@ -21,14 +24,15 @@ const FLAG_GZIP = 0b1;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-export type EnvelopeKind = "record" | "label";
+export type EnvelopeKind = "record" | "label" | "command";
 
 /** Where an envelope belongs. Every field goes into the additional data. */
 export interface EnvelopeContext {
   accountId: string;
   deviceId: string;
   keyId: string;
-  counter: number;
+  /** The record's counter; for a `command`, its command id (ADR-060). */
+  counter: number | string;
 }
 
 export type OpenFailure = "malformed" | "unknown_version" | "key_mismatch" | "decrypt_failed";
