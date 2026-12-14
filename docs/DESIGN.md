@@ -3,22 +3,25 @@
 | Field | Value |
 |---|---|
 | Version | 1.3 |
-| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout) |
+| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row) |
 | Owns | Visual tokens, component behaviour, layout, interaction states, accessibility rules for every TabsPack surface |
-| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign |
+| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign, T-722 Sessions page |
 
 Read this before writing a line of CSS or markup. A surface that does not follow it is a defect.
 
 What is verified rather than asserted: `npm run smoke` drives the built
 extension in a real Chromium and checks the popup's live counts, the primary
 button label carrying the count, the segmented control responding to arrow keys
-as a radio group, the report wording after an export, the disabled private
-windows control carrying a visible reason, the import task's preview counts and
-flags, the tree responding to arrow keys and space, the restore report, the
-placeholder page carrying no links, and a 5000 tab pack previewing in about a
-second with only a screenful of rows in the document. Computed styles for the
-selected and unselected segment states were read from the running browser, not
-eyeballed.
+as a radio group, the report wording after an export, and on the Sessions page
+(T-722): the four item rail, the title row and its theme button, Open now with
+this browser open, the opened time and duration format, choosing with
+Shift-click, the export panel and every export setting in it, the bar's tone and
+words after each action, the arrival tint on new rows, Import into Saved with
+nothing opened, Open through the restore engine with Undo and the report, the
+placeholder page carrying no links, rename, delete with Undo, Duplicates,
+Combine, Copy to, the drag pill, the recovery offer, Recent, and no sideways
+scroll at 360 and 320 px. Computed styles for the selected and unselected
+segment states were read from the running browser, not eyeballed.
 
 ## 1. Design principles
 
@@ -54,6 +57,9 @@ Defined once in `src/ui/shared/theme.css` as custom properties on `:root`, redef
 | `--warn` | `#b45309` | `#fbbf24` | Something was dropped or skipped |
 | `--danger` | `#b91c1c` | `#f87171` | Failure |
 | `--focus` | `#2563eb` | `#93c5fd` | Focus ring, always 2 px with 2 px offset |
+| `--success-soft` | `#ecfdf3` | `#12261b` | The feedback bar's success ground, under `--text`, with a `--success` glyph and edge. T-722 |
+| `--danger-soft` | `#fef2f2` | `#2c1517` | The feedback bar's error ground, under `--text`, with a `--danger` glyph and edge. T-722 |
+| `--tint-0` to `--tint-7`, `--tint-text` | same in both themes | same | Letter avatars for a site or a browser, picked by host; white `--tint-text` on each clears 4.5 to 1. T-722 |
 
 ### Table DS2: Dimension and motion tokens
 
@@ -111,7 +117,7 @@ every pane uses for something to act on before acting.
 
 Decisions behind that layout:
 
-- **Export and import sit in the same row.** They are the two reasons the popup is opened, so both are one click from the browser toolbar. Export takes the width, because it is the action that happens here; import is sized to its word, because it is a handoff. A popup cannot host a file picker at all, ADR-009, so import opens the manager page already on the import task with the file button focused. What the popup must never do is hide import behind an icon and let a first time user conclude the product only exports.
+- **Export and import sit in the same row.** They are the two reasons the popup is opened, so both are one click from the browser toolbar. Export takes the width, because it is the action that happens here; import is sized to its word, because it is a handoff. A popup cannot host a file picker at all, ADR-009, so import opens the manager page on Sessions with the Import icon focused (T-722). What the popup must never do is hide import behind an icon and let a first time user conclude the product only exports.
 - **The theme button steps System, Light, Dark.** A 40 px icon button beside the gear, its icon showing the theme in force and its name saying it: "Theme: Light. Change theme". The popup has no room for three labelled choices, and the theme is one press away on every surface rather than two pages deep: ADR-054.
 - **The gear is settings, and only settings.** An icon in that corner is read as settings before it is read as anything else, so it opens the manager on its Settings pane rather than on Export. The rest of the page is one click away on the rail from there.
 - **Segmented scope control rather than a split button.** The scope changes the primary button's label, so the user reads what will happen before clicking. A split button hides the second half of its own behaviour behind a caret.
@@ -137,113 +143,68 @@ Decisions behind that layout:
 
 ## 4. Manager page
 
-The whole of TabsPack outside the popup. A 200 px rail on the left, content capped at 1120 px on the right, 24 px gutters, cards on `--bg`.
+The whole of TabsPack outside the popup. T-722 (ADR-056) replaced the seven panes of T-721 with four: **Sessions**, Settings, Support and About. The approved design is the clickable preview kept beside the plan, [plans/sessions-redesign-preview-v4.html](plans/sessions-redesign-preview-v4.html); this section is what was built from it.
 
-Seven destinations in three groups, each under a small uppercase label: **Your tabs** (Export, Import, Snapshots), **Sync** (Devices) and **TabsPack** (Settings, Support, About). The labels sit inside the tab list but are `aria-hidden`, because a tab list owns tabs and each tab names itself. The rail is the ARIA tab pattern turned vertical: up and down move, Home and End jump, selection follows focus. Rows are 40 px; the current one has an `--accent-soft` background and `--accent` text, which `npm run a11y` checks at 4.5 to 1. T-721.
+**The shell.** A 176 px side column on the left holds the wordmark and the rail; the page sits on the right, capped at 1120 px with 40 px between. The rail is the ARIA tab pattern turned vertical (up and down move, Home and End jump, selection follows focus), four 40 px pill rows, the current one in `--accent-soft` with `--accent` text. The trust line sits at the foot of the page. Every page opens with a title row: the page's name at `--text-display`, its actions, and at the end of the row the **theme button**, one 40 px icon that steps System, Light, Dark, with "Theme: Light. Change theme" as its name and tooltip. There is one button in the markup, and the shell moves it into the title row of whichever page shows. The System icon is a half filled circle, not a monitor, because a monitor on this page means a computer.
 
-**The header** carries the wordmark, the trust line and the theme switch, top right, always in reach: a pill radio group System, Light, Dark, each a 16 px stroke icon (monitor, sun, moon) and a word, 40 px tall. It writes `settings.theme` the moment it changes and applies through `applyTheme`; every open page repaints its own switch from `storage.onChanged`. Below 600 px the group gives way to one 40 px button with the current icon and word, which steps through the three. Both are in the markup and CSS picks one, so a resize needs no script. ADR-054.
+The address follows the page. The retired addresses (`#export`, `#import`, `#snapshots`, `#devices`) land on Sessions and are cleaned. `#import` from the popup focuses the Import icon, `#devices=<id>` opens that browser profile in Open now and scrolls to it, and `#export=<scope>` still exports on arrival for the keyboard command. Nothing opens because of an address.
 
-The address follows the pane, so a reload comes back where you were and a pane can be linked to. Below 900 px, and at the 200 percent zoom section 6 commits to, the rail becomes a row of 40 px pill chips that scrolls sideways: same markup, same keys. The group labels drop out, a shadow at either end shows while there is more to scroll to, and the current chip is scrolled into view on a phone.
-
-**On a phone** (600 px and down, checked at 360 and 320 by `npm run smoke`, which fails on any sideways scroll in any pane):
-
-- The export scope becomes a two by two grid of 40 px buttons with full labels, never "All wi...".
-- The export settings open folded to their one line summary with an **Options** button, the same fold ADR-031 uses after an export.
-- A tab in the preview tree is two lines, title over address, in a 52 px row. The tree reads its row height from `--tree-row-h`, so the stylesheet is the one place the number lives.
-- Export and Copy (2fr and 1fr) and Restore sit in a bar stuck to the bottom of the screen, 48 px tall.
-- A pane's primary action is full width; secondary actions share a row evenly.
-
-**Each setting lives once, where it does its work.** The export options are on Export, the restore options are on Import, and both are saved the moment they change. There is no second copy of them anywhere: ADR-028.
+### Sessions
 
 ```
-  TabsPack                                    Nothing leaves your device
-  ─────────────────────────────────────────────────────────────────────
-  ┌─ Export ──────────────────────────────────────────────────────────┐
-  │  Scope    [ All windows | This window | Selection ]               │
-  │  Format   [ TabsPack file ▾ ]                                     │
-  │                                                                   │
-  │  Include    ☐ Titles in text export   ☑ Favicon URLs              │
-  │             ☐ Private windows                                     │
-  │  Filters    ☑ Remove duplicates  ☐ Web pages only  ☐ Skip pinned  │
-  │             ☐ Skip tabs not opened in [ 3 months ▾ ]              │
-  │             Order [ As they are ▾ ]  ☐ Reverse                    │
-  │                                                                   │
-  │  [ Export 37 tabs ]  [ Copy ]                        1 window      │
-  │  Last opened: 12 today · 9 this week · 16 over 3 months ago       │
-  └───────────────────────────────────────────────────────────────────┘
-  ┌─ Output ──────────────────────────────────────────────────────────┐
-  │  37 tabs · 12.4 KB                                                │
-  │  ┌───────────────────────────────────────────────────────────────┐ │
-  │  │ {  "format": "tabspack",                                     │ │
-  │  │    "schemaVersion": 1,                            monospace   │ │
-  │  └───────────────────────────────────────────────────────────────┘ │
-  └───────────────────────────────────────────────────────────────────┘
+  Sessions            [⧉ Duplicates 3] [↳ Combine] │ [↑] [↓] [◐]
+  ▌recovery offer · groups callout · rating ask (when they apply)
+  Open now 94  ● Synced just now
+  🖥 This computer  Linux · 2 browser profiles · 41 tabs
+  ⌄ (C) Chrome  Personal profile  [This browser]          RL ⟨⟩ ●
+        2 windows · 32 tabs
+      ⌄ ☐ Window 1 [Personal profile] [This window]     [save][export]
+          20 tabs · 7 asleep · oldest opened 4w ago
+             Opened         Page                  Address        Open for
+          ☐ 15-Dec, 00:12  RL Recipe: lentil soup  cooking.exa…   1h 15m
+          ☐ 14-Dec, 13:47  ⟨⟩ Pull request #482 ☾  code.exampl…  11h 40m
+          Show all 20 tabs
+  ─────────────────────────────────────────────────────────────
+  Recent 4      ›  Session until 14 Dec, 00:26   1 window · 29 tabs · 14 Dec   [open][⋯]
+  ─────────────────────────────────────────────────────────────
+  Saved 4       ›  Trip planning  [Automatic]    1 window · 8 tabs · Saved 12 Dec
+                ( 3 tabs chosen  ×  ⧉ Copy to…  ↓ Export  [▯ Save] )
 ```
 
-Rules for this page:
+- **Title row.** Sessions, then Duplicates with a count badge that hides at zero, Combine (a toggle, `aria-pressed`), a divider, Import (icon) and Export (icon), then the theme button. Every icon button has a tooltip and an accessible name.
+- **Open now** groups every browser profile under its computer, then windows, then tabs. This browser comes from the browser itself, read once from `getWindows` with the same filters and order as `collectSession` and the sync record (private windows left out), so window 2 here is window 2 to `transferTabs` and to the other devices. Other devices come from `openDevice`, fetched in parallel when the page opens and kept in memory by device and counter, so a device whose counter has not moved is not fetched again. A device that cannot be read says so on its own row. A computer with one browser profile still shows the profile row, so every window sits at the same depth. This browser's row starts open; everything else starts closed. The heading carries the total and the sync state: "Synced 3 minutes ago", "Sync is off", or "Sync is paused".
+- **Window row.** Chevron, a tri-state box for all its tabs, "Window N", the profile tag, "This window" on the window this page is in, "N tabs · K asleep · oldest opened X ago" (the last part only when some tab knows its opening), up to three site icons (hidden once the window is open), and actions in a fixed width slot that show on hover and focus and always on touch: Save and Export on this browser, Open here and Save on another device.
+- **Tab row.** A box, the opened time as `06-Dec, 14:30` (24 hour, no day name; `06-Dec 14:30` on a phone), the site icon, the title, a moon for a tab that is asleep (discarded, or parked on a suspender's page that `unsuspend.ts` recognises), the address without its scheme, cut with an ellipsis and whole on hover, and how long it has been open (`12m`, `3h 10m`, `8d`, `2w`). A tab with no known opening shows nothing in those two columns and says "Opened time unknown" to assistive technology: unknown is not a value, DOMAIN rule 7. An opening TabsPack only saw rather than witnessed says "at least" in its tooltip. The site icon is the browser's own cached icon on Chromium (ADR-055), else the initials of the title's first two words, else the host's first letter, on one of eight tints picked by host. The first 8 tabs show, then "Show all N tabs".
+- **Recent and Saved.** Each row has a chevron, the name, "N windows · N tabs · when", three site icons, and Open and More on hover. More on Recent: Save, Export, Delete. More on Saved: Rename (inline; Enter saves, Escape cancels), Export, Delete. A menu is a `role="menu"` list that up and down move through, that Escape closes, and that opens upward near the bar. The storage note appears above Saved only past 80 percent of the room kept for snapshots. Saved's empty state says what to do.
+- **Choosing.** Every tab on every device has a box. Click toggles; Shift-click chooses everything between in screen order. While any tab is chosen, the selection bar shows in the bar's slot at the bottom (below).
+- **Copy to and dragging.** Copy to lists every window of every browser profile, grouped by computer, and a new window for each, with a "Move instead" box. Tab rows drag; window rows and open window lists take the drop. Dropping copies; holding Shift while dropping moves, because Alt-drag moves the whole window on most Linux desktops and Option-drag means copy on a Mac (ADR-056). A pill by the pointer says "Copy 3 tabs here · hold Shift to move" or "Move 3 tabs here". Both paths call `transferTabs`. Every drag has the Copy to path.
+- **Open** opens the session or window at once, asleep, in new windows, through the restore engine and its report (ADR-057). Undo closes the windows it made. What the restore could not open is counted in the bar with Details, which opens the restore report.
+- **The export panel** opens under the Export icon from the icon, a window's Export, a session's Export or the bar, and its title says what it exports ("Export 3 chosen tabs", "Export all 32 open tabs", "Export Window 2, 12 tabs"). File type first, then "More options": page titles, site icon addresses, private windows; leave out duplicate tabs, pinned tabs, browser pages, tabs not opened in a chosen time; order and reverse; addresses to leave out. These are the export settings T-721 had on its own pane, kept and moved, each saved the moment it changes. Export writes the file, Copy puts it on the clipboard. On a phone the panel is a sheet at the bottom of the screen.
+- **Import** is the up arrow icon. The file goes through `loadPack` and joins Saved; nothing opens until Open is pressed there. A file that is not a pack is refused in red with Details.
+- **Duplicates** is one dialog with three lists: tabs open more than once in this browser (the first copy stays), repeats inside each saved session, and saved sessions that hold exactly what the one before held. All ticked; untick to keep. The button counts what will go. Undo opens closed tabs again asleep in their windows, and writes back the sessions it changed.
+- **Combine** puts Saved into pick mode; the bar asks for two or more and Combine merges them with the existing core `combine`, replacing them with one, with Undo.
+- **Moved here as they were:** the recovery offer (whose button now opens the missing tabs asleep, with Undo, ADR-057), the tab groups permission callout and the rating ask, at the top of Sessions.
+- **Signed out**, Open now shows this browser only and one quiet line, "See tabs from your other computers here", with "Turn on sync", which goes to the sync section of Settings.
 
-- Controls are grouped by what they change: scope and format change what is captured, Include changes what is written, Filters change what is removed. Three labelled rows, never one long list of checkboxes.
-- The output panel is the honesty mechanism: the user sees the exact bytes before trusting them. It is read only and monospace, and it never truncates without saying so.
-- A checkbox that cannot apply, for example private windows without the browser level permission, is disabled with a one line reason beside it, not hidden.
-- The task tabs carry only what has shipped. Disabled UI advertising an unbuilt feature is worse than its absence.
-- **The age line appears only when it has something to say.** It is silent when every tab is recent and when the browser gave no dates at all, because a line that is always there is a line nobody reads. It sits above the report and is not a live region: the report announces what just happened, this describes what is there, and announcing it on every filter change would be noise. ADR-044.
-- **The exemptions are stated where they apply.** Turning the age filter on reveals one sentence saying that pinned tabs and tabs with no date are always kept. It is hidden while the filter is off, because a rule about a feature nobody is using is clutter.
+### The feedback bar, and arrivals
 
-### The import task
+One bar at the bottom of the Sessions page, sticky 16 px from the bottom, centred on a wide screen and spanning the width on a phone, carries both the choice and every action's outcome, one at a time. While tabs are chosen it is the dark selection bar: "N tabs chosen" ("N chosen" on a phone), clear, Copy to…, Export and Save; on a phone Copy to and Export become icons. In Combine's pick mode it asks for two or more sessions. After an action it shows the outcome:
 
-```
-  [ Export | Import ]
-  ▌⚠ Tab group names will not be restored     [ Allow tab groups ]    │
-  │  Your browser only lets an extension name and colour a group if   │
-  │  you allow it. Without it the tabs still come back together.      │
-  └───────────────────────────────────────────────────────────────────┘
-  ┌─ Import ───────────────────────────────── [ Choose another file ] ┐
-  │  pack.tabspack.json · 2 windows · 6 tabs · 1 group · 1.4 KB       │
-  │  TabsPack file: everything in it can be restored.                 │
-  │  ⚠ 2 things to know about this file            (folded away)      │
-  └───────────────────────────────────────────────────────────────────┘
-  ┌─ Preview ─────────────────────────────────────────────────────────┐
-  │  [ Search titles and addresses ] [Select all] [Select none]        │
-  │                               6 of 6 selected · 1 cannot be opened │
-  │  ┌─────────────────────────────────────────────────────────────┐  │
-  │  │ ▾ ☑ Window 1   5 tabs · 1 group · 1 pinned                  │  │
-  │  │   ☑ Pinned reference        example.com/pinned              │  │
-  │  │   ▾ ☑ ● Reading   2 tabs                                     │  │
-  │  │     ☑ Grouped A           example.com/grouped-a             │  │
-  │  │   ☑ Settings   chrome://settings/        [cannot be opened]  │  │
-  │  └─────────────────────────────────────────────────────────────┘  │
-  │  Restore into [ New windows ▾ ]                                   │
-  │  Policy  ☑ Skip tabs already open  ☑ List what cannot be opened   │
-  │          ☑ Open tabs asleep                                       │
-  │          Put to sleep after [20] tabs           (disabled above)  │
-  │  [ Restore 5 tabs ]   Nothing opens until you press this.          │
-  │  ✓ Restored 5 tabs · 2 windows · 1 group · 1 cannot be opened      │
-  │  ⚠ 3 notes about this restore                  (folded away)      │
-  └───────────────────────────────────────────────────────────────────┘
-```
+### Table DS6: Feedback bar tones
 
-Decisions behind that layout:
+| Tone | Ground, edge and glyph | Words | Stays | Role |
+|---|---|---|---|---|
+| Success | `--success-soft`, `--success` edge, check | Past tense with the count: "Saved 32 tabs as Mon 15 Dec, 01:30", "20 tabs moved to Window 2". Undo when the action can be undone | About 5 s, 10 s with Undo | `status`, polite |
+| Error, and partial | `--danger-soft`, `--danger` edge, alert | What failed and the next step: "3 tabs opened, 1 could not open", Details or Retry; a partial result gives both counts | Until dismissed | `alert` |
+| Neutral or pending | `--surface`, `--border-strong` edge, info | "3 tabs on their way to Office laptop. They arrive when it next syncs" | About 6 s | `status`, polite |
 
-- **The file, then the preview, then the restore, then the outcome.** The page is in the order of the decisions a person makes, and each card answers one question: what is in this file, what shall I take from it, what happens when I press the button.
-- **Unloading is a toggle, not a number.** Every restored tab is created unloaded, ADR-024, because the person moving fifty tabs is the person who cannot afford fifty pages loading. The threshold stays for the other shape of the same idea and is disabled, not hidden, while the toggle is on: a control that can do nothing must look like one, and the number the user chose is still legible.
-- **The button counts what will actually open**, while the line above the tree counts what is selected. A tab whose address no extension may open stays selected and flagged rather than being quietly deselected, so the restore can report it: ADR-018.
-- **Search filters the tree, and "all" means what is shown.** With a search running, Select all and Select none act on the matches, because in a filtered list that is the only reading of "all" that does not surprise. The count line says how many are shown.
-- **The fidelity line is two clauses**: what came through, and what the source format has no way to hold. It turns amber for a source that cannot carry everything, so a low fidelity import is visible before the restore rather than discovered after it.
-- **Notes are folded away, never hidden.** A warning is a summary line with a count, openable in place. An error is never folded.
-- **Restore notes sit with the restore**, not with the file. Two regions, each next to the thing it describes.
-- **Nothing opens until the primary button is pressed**, and the sentence beside the button says so.
+A timer pauses while the pointer or focus is on the bar. Colour is never the only signal: the glyph and the words change too, and every pair clears `npm run a11y` in both themes. The selection and the message share the slot: a new choice replaces a success or a neutral message, never an error until it is dismissed, and an outcome is not hidden by the choice it came from. Details opens the existing report view in a dialog (the native `<dialog>`, so focus moves in, stays and comes back). Every Sessions action reports here: open, save, export, import, delete, rename, combine, duplicates, copy, move, drag, and what other devices sent here since a page last looked.
 
-### Table DS5: The preview tree
+**Arrivals.** When tabs land in a window shown on the page (copy, move, drag, Copy to, Open into this browser), or a row lands in Saved (Save, Import, Combine, an Undo of a delete), the destination opens if it was closed and scrolls into view only if it is off screen. The new rows take an `--accent-soft` tint, a fill and never a coloured bar, that holds and fades over about 1.6 s (class `is-arrived`). A move fades its source rows out the same way before they leave the list (`is-leaving`). With reduced motion there is no animation: the tint shows for 1.6 s and is removed. When the destination is another device, the tabs cannot appear until that device applies the command, so they show at once as muted rows with an "On its way" pill, and a move's source rows carry "Moving" (also for moves still waiting in `syncMoves`). Both resolve on the refresh after the other device confirms; if that device synced without them, the pill says "Not arrived yet" rather than the rows vanishing.
 
-| Rule | Detail |
-|---|---|
-| Structure | `role="tree"`, rows are `role="treeitem"` with `aria-level` and `aria-expanded`. Selection is `aria-checked` on the row, `true`, `false` or `mixed`, not a nested checkbox input, so a row is announced as one thing |
-| Keyboard | One tab stop. Up and down move, right expands or descends, left collapses or goes to the parent, Home and End jump, space or enter toggles the row and everything under it |
-| Rendering | Fixed rows, 40 px, or 52 px on a phone where a tab is title over address. The height comes from `--tree-row-h` on the tree and is read again when the window crosses the breakpoint. Rows are absolutely positioned inside a spacer of the full height, only the visible rows plus six either side in the document, so a 5000 tab pack keeps about 25 rows in the document |
-| Height | Grows with the content between 120 and 480 px, so a small pack is not a tall empty box and a large one does not push the restore controls off the screen |
-| Group rows | Carry the group's colour as an 8 px dot in the browser's own palette, its title, and its tab count |
-| Flags | A tab that cannot be opened carries a right aligned pill in `--warn`. The flag is text, never colour alone |
-| Search | Filters to matching tabs and the windows and groups that hold them, and opens collapsed rows while it runs. Matching is on title and address together |
+### Phones
+
+At 760 px and down, checked at 360 and 320 by `npm run smoke`, which fails on any sideways scroll: the rail becomes a row of 40 px buttons that scrolls sideways; the title row shows icons only, with the Duplicates badge on the button's corner; nested rows indent less; window rows drop the profile tag (the browser profile row already says it); tab rows drop the address column and use the short time; the export panel and Copy to become sheets at the bottom; the bar spans the width. Row actions are always visible on touch, and every target is 40 px.
 
 ## 5. Components
 
@@ -296,11 +257,14 @@ change too. ADR-033.
 
 Settings holds what belongs to no task: suspended tab recovery, restore speed,
 the keyboard shortcuts, a read only sync line, and reset. Everything else is on
-the page that uses it, and the theme is in the header. About holds the version
-and the privacy line. T-721 laid Settings out as rows, section 5.
+the page that uses it, and the theme is the button at the end of every title
+row (section 4). About holds the version and the privacy line. T-721 laid
+Settings out as rows, section 5. Lane 4 of the Sessions redesign rebuilds
+Settings, Support and About; until then T-722 moved them into the new shell
+unchanged except as noted here.
 
-- **Title and one line.** "Settings" at 22 px, then: changes save as you make
-  them, and export and import options stay with those pages.
+- **Title and one line.** "Settings" at 22 px in a title row with the theme
+  button, then: changes save as you make them.
 - **Recover suspended tabs** is a switch.
 - **Restore speed is three presets**, Gentle, Balanced and Fast, over the two
   numbers it has always been (batch size, pause): Gentle 4 tabs and 150 ms,
@@ -312,9 +276,11 @@ and the privacy line. T-721 laid Settings out as rows, section 5.
   extension open it as a tab; Gecko has `commands.openShortcutSettings`. The
   adapter probes for both, and where neither works the row says in one line
   where the page is.
-- **Sync** says Off, or who is signed in and how many devices, read from the
-  sync state in storage, and **Manage devices** goes to the Devices pane. It
-  changes nothing.
+- **Sync** is on this page since T-722 retired the Devices pane: the sign in,
+  the key, approving a browser that asks to join, the list of devices with a
+  two press Remove, and the account card, as they were on the Devices pane.
+  The devices' tabs are under Open now on Sessions. Sessions' "Turn on sync"
+  comes here.
 - **Reset settings** is a card of its own with an outlined danger button. After
   a reset, a success line carries **Undo** for 10 seconds, which puts back the
   whole settings object the reset replaced. Undo rather than a confirmation,
@@ -332,7 +298,7 @@ and the privacy line. T-721 laid Settings out as rows, section 5.
 - **The keyboard shortcuts are read from the browser**, not restated here, because
   the browser owns them and the user may have changed them. A command the browser
   refused a key for says "not set" rather than lying about a key that does nothing.
-- **The theme is three choices, System first, in the header.** It writes one
+- **The theme is one button that steps System, Light, Dark.** It writes one
   attribute on the root element, which the tokens already answer to: no new
   colour is defined for a theme switch, ever.
 - **Support is a pane, not a mailto link in the footer.** Pick the topic, say

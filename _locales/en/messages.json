@@ -86,20 +86,8 @@
       }
     }
   },
-  "unitTabs": {
-    "message": "tabs",
-    "description": "The word alone, after a number field."
-  },
   "unitMilliseconds": {
     "message": "ms"
-  },
-  "pinnedCount": {
-    "message": "$count$ pinned",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "windowOrdinal": {
     "message": "Window $number$",
@@ -108,12 +96,6 @@
         "content": "$1"
       }
     }
-  },
-  "unnamedGroup": {
-    "message": "Unnamed group"
-  },
-  "scopeLabel": {
-    "message": "Scope"
   },
   "scopeGroupLabel": {
     "message": "What to export"
@@ -124,14 +106,8 @@
   "scopeThisWindow": {
     "message": "This window"
   },
-  "scopeThisTab": {
-    "message": "This tab"
-  },
   "scopeSelectionShort": {
     "message": "Selection"
-  },
-  "formatLabel": {
-    "message": "Format"
   },
   "savesAs": {
     "message": "Saves as",
@@ -140,32 +116,14 @@
   "formatPack": {
     "message": "TabsPack file"
   },
-  "formatPackRoundTrip": {
-    "message": "TabsPack file, round trips"
-  },
   "formatUrls": {
     "message": "URL list, one way"
   },
   "formatFlat": {
     "message": "Flat JSON, one way"
   },
-  "formatNotePack": {
-    "message": "Everything comes back: windows, order, pinned tabs and groups."
-  },
-  "formatNoteUrls": {
-    "message": "A plain list you can read anywhere. Windows, groups and order are lost."
-  },
-  "formatNoteFlat": {
-    "message": "Titles and addresses, for a script or a spreadsheet. Windows, groups and order are lost."
-  },
-  "taskExport": {
-    "message": "Export"
-  },
   "taskImport": {
     "message": "Import"
-  },
-  "taskSnapshots": {
-    "message": "Snapshots"
   },
   "tasksLabel": {
     "message": "Sections"
@@ -181,25 +139,11 @@
       }
     }
   },
-  "policyUnloadShort": {
-    "message": "Open tabs asleep"
-  },
-  "policyUnloadHint": {
-    "message": "A sleeping tab uses no memory until you click it. The tab you land on in each window loads."
-  },
   "optionsRecoverLabel": {
     "message": "Recover suspended tabs"
   },
   "optionsRecoverHint": {
     "message": "Finds the real address of a tab another extension parked to save memory."
-  },
-  "recoveredInFile": {
-    "message": "$count$ recovered from a tab suspender",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "copyButton": {
     "message": "Copy"
@@ -210,32 +154,11 @@
   "includeLabel": {
     "message": "Include"
   },
-  "includeTitles": {
-    "message": "Titles in text export"
-  },
-  "includeFavicons": {
-    "message": "Favicon URLs"
-  },
   "includePrivate": {
     "message": "Private windows"
   },
   "privateWindowsHint": {
     "message": "Allow TabsPack in private windows in your browser settings first."
-  },
-  "filtersLabel": {
-    "message": "Filters"
-  },
-  "filterDedupe": {
-    "message": "Remove duplicates"
-  },
-  "filterWebOnly": {
-    "message": "Web pages only"
-  },
-  "filterSkipPinned": {
-    "message": "Skip pinned"
-  },
-  "filterStale": {
-    "message": "Skip tabs not opened in"
   },
   "filterStaleHint": {
     "message": "Pinned tabs, and tabs the browser gives no date for, are always kept."
@@ -270,9 +193,6 @@
   "orderReverse": {
     "message": "Reverse"
   },
-  "excludeLabel": {
-    "message": "Exclude"
-  },
   "excludeHint": {
     "message": "One pattern per line, * matches anything. Lines starting with # are ignored."
   },
@@ -281,30 +201,6 @@
   },
   "filtersEmptiedScope": {
     "message": "Every tab in this scope was removed by a filter."
-  },
-  "outputAria": {
-    "message": "Exported file contents"
-  },
-  "outputTruncated": {
-    "message": "Preview truncated. The saved file is complete."
-  },
-  "exportSettingsLegend": {
-    "message": "Export settings"
-  },
-  "exportPreviewLegend": {
-    "message": "What will be exported"
-  },
-  "exportTreeLabel": {
-    "message": "Windows, groups and tabs that will be exported"
-  },
-  "exportPreviewHint": {
-    "message": "Untick any tab to leave it out. The file holds exactly what is ticked here."
-  },
-  "showFileContents": {
-    "message": "See the file contents"
-  },
-  "exportedNothingYet": {
-    "message": "Export or copy to see the exact contents here."
   },
   "reportSaved": {
     "message": "Saved $tabs$ from $windows$",
@@ -547,29 +443,6 @@
       }
     }
   },
-  "dropLead": {
-    "message": "Drop a pack here"
-  },
-  "chooseFile": {
-    "message": "Choose a file"
-  },
-  "dropHint": {
-    "message": "A .tabspack.json file, an export from another tab manager, your browser's bookmarks, or a list of addresses. Nothing is opened until you say so."
-  },
-  "noFileYet": {
-    "message": "No file chosen yet."
-  },
-  "readingFile": {
-    "message": "Reading $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "fileUnreadable": {
-    "message": "That file could not be read."
-  },
   "fileUnrecognised": {
     "message": "TabsPack does not recognise what is in this file."
   },
@@ -614,96 +487,8 @@
       }
     }
   },
-  "previewLegend": {
-    "message": "Preview"
-  },
-  "searchLabel": {
-    "message": "Search titles and addresses"
-  },
-  "selectAll": {
-    "message": "Select all"
-  },
-  "selectNone": {
-    "message": "Select none"
-  },
-  "treeLabel": {
-    "message": "Windows, groups and tabs in this pack"
-  },
-  "selectedOf": {
-    "message": "$selected$ of $total$ selected",
-    "placeholders": {
-      "selected": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      }
-    }
-  },
-  "shownCount": {
-    "message": "$count$ shown",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "willBeSkipped": {
-    "message": "$count$ will be skipped",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "cannotBeOpenedFlag": {
-    "message": "cannot be opened"
-  },
   "allowGroups": {
     "message": "Allow tab groups"
-  },
-  "restoreIntoLabel": {
-    "message": "Restore into"
-  },
-  "restoreIntoNew": {
-    "message": "New windows, one per window in the pack"
-  },
-  "restoreIntoThis": {
-    "message": "This window"
-  },
-  "policyLabel": {
-    "message": "Policy"
-  },
-  "policySkipOpenShort": {
-    "message": "Skip tabs already open"
-  },
-  "unloadAfter": {
-    "message": "Put to sleep after"
-  },
-  "restoreButton": {
-    "message": "Restore"
-  },
-  "restoreButtonCount": {
-    "message": "Restore $tabs$",
-    "placeholders": {
-      "tabs": {
-        "content": "$1"
-      }
-    }
-  },
-  "restoreHint": {
-    "message": "Nothing opens until you press this."
-  },
-  "restoringProgress": {
-    "message": "Restoring $done$ of $total$ tabs",
-    "placeholders": {
-      "done": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      }
-    }
   },
   "restoreHeadline": {
     "message": "Restored $tabs$",
@@ -834,116 +619,17 @@
       }
     }
   },
-  "unopenableListFix": {
-    "message": "These addresses are still in the file. A browser will not let any extension open them."
-  },
-  "snapshotsLead": {
-    "message": "A snapshot is this session kept inside TabsPack, so you do not have to decide where a file goes. It stays on this machine, and nothing here opens a tab on its own."
-  },
-  "snapshotNameLabel": {
-    "message": "Name for this snapshot"
-  },
-  "snapshotNamePlaceholder": {
-    "message": "Name it, or leave this to be named by date"
-  },
-  "saveSnapshot": {
-    "message": "Save this session"
-  },
-  "addFileAsSnapshot": {
-    "message": "Add a file as a snapshot"
-  },
-  "addFileHint": {
-    "message": "The file is saved here for later. Nothing is opened."
-  },
-  "snapshotsEmpty": {
-    "message": "No snapshots yet."
-  },
   "nothingOpenToSave": {
     "message": "There is nothing open to save."
   },
-  "snapshotSaved": {
-    "message": "Saved \"$name$\", $tabs$ from $windows$.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "tabs": {
-        "content": "$2"
-      },
-      "windows": {
-        "content": "$3"
-      }
-    }
-  },
-  "snapshotAdded": {
-    "message": "Saved \"$name$\" from $file$, $tabs$. Nothing was opened.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "file": {
-        "content": "$2"
-      },
-      "tabs": {
-        "content": "$3"
-      }
-    }
-  },
-  "snapshotDeleted": {
-    "message": "Deleted \"$name$\".",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "snapshotUnreadable": {
     "message": "That snapshot could not be read."
-  },
-  "snapshotNameAria": {
-    "message": "Name of the snapshot taken on $date$",
-    "placeholders": {
-      "date": {
-        "content": "$1"
-      }
-    }
-  },
-  "snapshotTagsPlaceholder": {
-    "message": "Separate tags with commas"
-  },
-  "snapshotTagsAria": {
-    "message": "Tags for $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "previewButton": {
-    "message": "Preview"
   },
   "exportSnapshotButton": {
     "message": "Export"
   },
   "deleteButton": {
     "message": "Delete"
-  },
-  "deleteConfirm": {
-    "message": "Delete for good?"
-  },
-  "storageUsed": {
-    "message": "$used$ of about $cap$ used",
-    "placeholders": {
-      "used": {
-        "content": "$1"
-      },
-      "cap": {
-        "content": "$2"
-      }
-    }
-  },
-  "storageNearlyFull": {
-    "message": "Snapshot storage is nearly full. TabsPack never deletes a snapshot on its own: export the ones you want to keep, then delete them here."
   },
   "placeholderHeadline": {
     "message": "Addresses that could not be reopened"
@@ -998,9 +684,6 @@
   "clipboardRefused": {
     "message": "The clipboard was refused. Select the addresses and copy them."
   },
-  "optionsUnloadHint": {
-    "message": "Used only when the box above is clear: tabs past this many open asleep."
-  },
   "optionsBatchLabel": {
     "message": "Open in batches of"
   },
@@ -1009,9 +692,6 @@
   },
   "optionsBatchHint": {
     "message": "Smaller batches and a longer pause keep the browser responsive on an older machine."
-  },
-  "themeLabel": {
-    "message": "Theme"
   },
   "themeSystem": {
     "message": "System"
@@ -1070,12 +750,8 @@
     "message": "About",
     "description": "Rail item for the about pane."
   },
-  "policyPlaceholderShort": {
-    "message": "List what cannot be opened",
-    "description": "Restore option: open the page listing addresses no extension may open."
-  },
   "settingsLead": {
-    "message": "Changes save as you make them. Export and import options stay with those pages.",
+    "message": "Changes save as you make them.",
     "description": "Line at the top of the settings pane, saying where the other settings are."
   },
   "optionsPace": {
@@ -1127,9 +803,6 @@
         "example": "2"
       }
     }
-  },
-  "chooseAnother": {
-    "message": "Choose another file"
   },
   "badgeExporting": {
     "message": "TabsPack is exporting your tabs"
@@ -1331,94 +1004,14 @@
       }
     }
   },
-  "recoveryOfferText": {
-    "message": "Last saved $value$. Look at them first: nothing opens until you press Restore.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
   "recoveryPreview": {
     "message": "Preview and restore"
   },
   "recoveryDismiss": {
     "message": "Not now"
   },
-  "durabilityLegend": {
-    "message": "Automatic protection"
-  },
-  "optRecovery": {
-    "message": "Keep a recovery copy of my open tabs"
-  },
-  "optRecoveryHint": {
-    "message": "On from install. Updated about half a minute after your tabs change, and kept on this machine only. It is also what the recent sessions below are made of."
-  },
-  "autoIntervalLabel": {
-    "message": "Automatic snapshots"
-  },
-  "autoOff": {
-    "message": "Off"
-  },
-  "autoHourly": {
-    "message": "Every hour"
-  },
-  "autoFourHours": {
-    "message": "Every 4 hours"
-  },
-  "autoDaily": {
-    "message": "Every day"
-  },
-  "autoKeepLabel": {
-    "message": "Keep the newest"
-  },
-  "autoKeepHint": {
-    "message": "Older automatic snapshots are removed as new ones arrive. Snapshots you save or rename are never removed."
-  },
-  "autoStatusLast": {
-    "message": "Last automatic snapshot $value$.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "autoStatusRemoved": {
-    "message": "$value$ older ones removed so far.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "autoStatusNone": {
-    "message": "No automatic snapshot yet. One is taken each time the interval comes round, if your tabs have changed."
-  },
-  "autoStatusFull": {
-    "message": "Storage is full, so the last automatic snapshot was not saved. Export or delete a snapshot you saved to make room."
-  },
-  "recentSessionsLabel": {
-    "message": "Recent sessions"
-  },
-  "recentSessionsHint": {
-    "message": "Your last five browser sessions, each as it stood when the browser closed. The oldest goes when a new one arrives."
-  },
-  "currentSessionLine": {
-    "message": "This session: $value$, saved $second$.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      },
-      "second": {
-        "content": "$2"
-      }
-    }
-  },
   "recentSessionsEmpty": {
     "message": "Your sessions appear here once the browser has restarted."
-  },
-  "recentSessionsOff": {
-    "message": "Turn on the recovery copy above to keep your recent sessions."
   },
   "recentSessionName": {
     "message": "Session until $value$",
@@ -1428,158 +1021,8 @@
       }
     }
   },
-  "keepRecentButton": {
-    "message": "Keep as snapshot"
-  },
-  "keptRecent": {
-    "message": "Kept as the snapshot \"$value$\". It is no longer removed as new sessions arrive.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "recentClosedButton": {
-    "message": "Show recently closed"
-  },
-  "recentClosedHint": {
-    "message": "The browser's own list of windows and tabs you closed. Reopening one brings its back button history too. The browser asks your permission the first time."
-  },
-  "recentClosedDenied": {
-    "message": "Without that permission TabsPack cannot read the browser's recently closed list."
-  },
-  "recentClosedEmpty": {
-    "message": "Nothing was closed recently."
-  },
-  "recentWindow": {
-    "message": "Window with $value$",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "recentReopen": {
-    "message": "Reopen"
-  },
-  "recentClosedAt": {
-    "message": "closed $value$",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
   "autoChip": {
     "message": "auto"
-  },
-  "snapshotSelectAria": {
-    "message": "Select $value$",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "compareButton": {
-    "message": "Compare with previous"
-  },
-  "compareNothingBefore": {
-    "message": "This is the oldest snapshot, so there is nothing before it to compare with."
-  },
-  "compareSame": {
-    "message": "Nothing changed between \"$value$\" and \"$second$\".",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      },
-      "second": {
-        "content": "$2"
-      }
-    }
-  },
-  "compareHeadline": {
-    "message": "From \"$value$\" to \"$second$\"",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      },
-      "second": {
-        "content": "$2"
-      }
-    }
-  },
-  "diffOpen": {
-    "message": "Open in preview"
-  },
-  "diffAddedTitle": {
-    "message": "Tabs added in \"$value$\"",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "diffRemovedTitle": {
-    "message": "Tabs gone since \"$value$\"",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "tidyButton": {
-    "message": "Tidy unchanged"
-  },
-  "tidyNone": {
-    "message": "No two snapshots in a row hold the same tabs, so there is nothing to tidy."
-  },
-  "tidyList": {
-    "message": "Each of these holds exactly what the snapshot after it holds:"
-  },
-  "tidyConfirm": {
-    "message": "Delete $value$",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "tidyDone": {
-    "message": "$value$ removed.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "overlapButton": {
-    "message": "Find repeated addresses"
-  },
-  "overlapNone": {
-    "message": "No address is in three or more snapshots."
-  },
-  "overlapHeadline": {
-    "message": "$value$ addresses are in three or more snapshots",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "overlapIn": {
-    "message": "in $value$ snapshots",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "combineButton": {
-    "message": "Combine selected"
-  },
-  "combineHint": {
-    "message": "Tick two or more snapshots to combine them into one."
   },
   "combineName": {
     "message": "Combined, $value$",
@@ -1589,99 +1032,8 @@
       }
     }
   },
-  "combineDone": {
-    "message": "Saved \"$value$\" with $second$, each address once. The originals are untouched.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      },
-      "second": {
-        "content": "$2"
-      }
-    }
-  },
-  "combineDeleteOriginals": {
-    "message": "Delete the $value$ originals",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
-  "combineDeleted": {
-    "message": "The $value$ originals were deleted.",
-    "placeholders": {
-      "value": {
-        "content": "$1"
-      }
-    }
-  },
   "cancelButton": {
     "message": "Cancel"
-  },
-  "unit_diff_added_one": {
-    "message": "$count$ tab added",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_added_other": {
-    "message": "$count$ tabs added",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_removed_one": {
-    "message": "$count$ tab gone",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_removed_other": {
-    "message": "$count$ tabs gone",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_moved_one": {
-    "message": "$count$ tab moved to another window",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_moved_other": {
-    "message": "$count$ tabs moved to another window",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_regrouped_one": {
-    "message": "$count$ tab in a different group",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_diff_regrouped_other": {
-    "message": "$count$ tabs in a different group",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "unit_snapshots_one": {
     "message": "$count$ snapshot",
@@ -1698,12 +1050,6 @@
         "content": "$1"
       }
     }
-  },
-  "recoveryLabel": {
-    "message": "Recovery"
-  },
-  "taskDevices": {
-    "message": "Devices"
   },
   "syncOtherDevices": {
     "message": "Other devices"
@@ -1771,20 +1117,6 @@
   "syncOpenAll": {
     "message": "Open all"
   },
-  "syncOpenSelected": {
-    "message": "Open selected"
-  },
-  "syncOpenSelectedCount": {
-    "message": "Open $count$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "syncOpenHint": {
-    "message": "Opens in the import preview. Nothing opens until you press Restore there."
-  },
   "syncAsOf": {
     "message": "As of $time$",
     "placeholders": {
@@ -1827,9 +1159,6 @@
   },
   "syncDevicesLegend": {
     "message": "Your devices"
-  },
-  "syncPickDevice": {
-    "message": "Choose a device to see its tabs."
   },
   "syncSignInLegend": {
     "message": "Sync your tabs across browsers"
@@ -2173,14 +1502,6 @@
       }
     }
   },
-  "navGroupTabs": {
-    "message": "Your tabs",
-    "description": "Small section label in the side navigation, above Export, Import and Snapshots."
-  },
-  "navGroupSync": {
-    "message": "Sync",
-    "description": "Small section label in the side navigation, above Devices."
-  },
   "optionsPaceHint": {
     "message": "How fast a restore opens tabs. Gentle suits an older machine."
   },
@@ -2210,36 +1531,6 @@
   "settingsSyncLabel": {
     "message": "Sync"
   },
-  "settingsSyncOff": {
-    "message": "Off"
-  },
-  "settingsSyncOn": {
-    "message": "Signed in as $email$. $devices$",
-    "placeholders": {
-      "email": {
-        "content": "$1"
-      },
-      "devices": {
-        "content": "$2"
-      }
-    }
-  },
-  "unit_devices_one": {
-    "message": "$count$ device",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_devices_other": {
-    "message": "$count$ devices",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "resetSettingsLabel": {
     "message": "Reset settings"
   },
@@ -2249,15 +1540,1121 @@
   "optionsResetUndone": {
     "message": "Your earlier settings are back."
   },
-  "optionsToggle": {
-    "message": "Options",
-    "description": "Button that opens the folded export options."
+  "taskSessions": {
+    "message": "Sessions",
+    "description": "The first item on the manager page's rail: open tabs, recent and saved sessions."
   },
-  "snapshotMore": {
-    "message": "More",
-    "description": "Button that shows the less common actions on a snapshot row."
+  "openNow": {
+    "message": "Open now"
   },
-  "snapshotTagsLabel": {
-    "message": "Tags"
+  "recentTitle": {
+    "message": "Recent"
+  },
+  "savedTitle": {
+    "message": "Saved"
+  },
+  "savedEmptyTitle": {
+    "message": "Nothing saved yet"
+  },
+  "savedEmptyText": {
+    "message": "Hover a window above and press Save, or tick tabs and save them."
+  },
+  "thisComputer": {
+    "message": "This computer",
+    "description": "The heading over this browser while sync has no name for its computer."
+  },
+  "thisBrowser": {
+    "message": "This browser"
+  },
+  "thisWindow": {
+    "message": "This window"
+  },
+  "profileTag": {
+    "message": "$profile$ profile",
+    "description": "A browser profile's name, as in Personal profile.",
+    "placeholders": {
+      "profile": {
+        "content": "$1"
+      }
+    }
+  },
+  "profileNamed": {
+    "message": "$browser$, $profile$ profile",
+    "description": "A browser and its profile, as in Chrome, Personal profile.",
+    "placeholders": {
+      "browser": {
+        "content": "$1"
+      },
+      "profile": {
+        "content": "$2"
+      }
+    }
+  },
+  "syncIsOff": {
+    "message": "Sync is off"
+  },
+  "syncIsPaused": {
+    "message": "Sync is paused"
+  },
+  "syncedWhen": {
+    "message": "Synced $when$",
+    "description": "When this browser last sent its tabs, as in Synced 3 minutes ago.",
+    "placeholders": {
+      "when": {
+        "content": "$1"
+      }
+    }
+  },
+  "syncedNotYet": {
+    "message": "Not synced yet"
+  },
+  "syncedAgo": {
+    "message": "synced $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1"
+      }
+    }
+  },
+  "signedOutLine": {
+    "message": "See tabs from your other computers here"
+  },
+  "unit_browserProfiles_one": {
+    "message": "$count$ browser profile",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_browserProfiles_other": {
+    "message": "$count$ browser profiles",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "noWindows": {
+    "message": "No windows open."
+  },
+  "asleepCount": {
+    "message": "$count$ asleep",
+    "description": "How many tabs in a window are asleep.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "oldestOpened": {
+    "message": "oldest opened $duration$ ago",
+    "description": "In a window's summary line, as in oldest opened 4w ago.",
+    "placeholders": {
+      "duration": {
+        "content": "$1"
+      }
+    }
+  },
+  "colOpened": {
+    "message": "Opened"
+  },
+  "colPage": {
+    "message": "Page"
+  },
+  "colAddress": {
+    "message": "Address"
+  },
+  "colOpenFor": {
+    "message": "Open for"
+  },
+  "openedUnknown": {
+    "message": "Opened time unknown"
+  },
+  "openedTitle": {
+    "message": "Opened $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1"
+      }
+    }
+  },
+  "openedAtLeastTitle": {
+    "message": "Open since at least $when$",
+    "placeholders": {
+      "when": {
+        "content": "$1"
+      }
+    }
+  },
+  "openFor": {
+    "message": "Open for $duration$",
+    "placeholders": {
+      "duration": {
+        "content": "$1"
+      }
+    }
+  },
+  "openForAtLeast": {
+    "message": "Open for at least $duration$",
+    "placeholders": {
+      "duration": {
+        "content": "$1"
+      }
+    }
+  },
+  "asleepTitle": {
+    "message": "Asleep. Loads when you click it"
+  },
+  "durMinutes": {
+    "message": "$m$m",
+    "description": "Minutes a tab has been open, compact, as in 12m.",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      }
+    }
+  },
+  "durHours": {
+    "message": "$h$h",
+    "description": "Hours a tab has been open, compact, as in 3h.",
+    "placeholders": {
+      "h": {
+        "content": "$1"
+      }
+    }
+  },
+  "durHoursMinutes": {
+    "message": "$h$h $m$m",
+    "description": "Hours and minutes, compact, as in 3h 10m.",
+    "placeholders": {
+      "h": {
+        "content": "$1"
+      },
+      "m": {
+        "content": "$2"
+      }
+    }
+  },
+  "durDays": {
+    "message": "$d$d",
+    "description": "Days, compact, as in 8d.",
+    "placeholders": {
+      "d": {
+        "content": "$1"
+      }
+    }
+  },
+  "durWeeks": {
+    "message": "$w$w",
+    "description": "Weeks, compact, as in 2w.",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "showAllTabs": {
+    "message": "Show all $count$ tabs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "showWindowsIn": {
+    "message": "Show windows in $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "hideWindowsIn": {
+    "message": "Hide windows in $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "showTabsInWindow": {
+    "message": "Show tabs in window $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "hideTabsInWindow": {
+    "message": "Hide tabs in window $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "showTabsOf": {
+    "message": "Show tabs of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "hideTabsOf": {
+    "message": "Hide tabs of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "chooseWindow": {
+    "message": "Choose all tabs in window $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "chooseTab": {
+    "message": "Choose $title$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "pickSession": {
+    "message": "Pick $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "openAllHere": {
+    "message": "Open all $name$ tabs here",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "openAllHereTip": {
+    "message": "Open all here"
+  },
+  "saveAllOf": {
+    "message": "Save all $name$ tabs",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveAllTip": {
+    "message": "Save all"
+  },
+  "saveWindow": {
+    "message": "Save window $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveTip": {
+    "message": "Save"
+  },
+  "exportWindow": {
+    "message": "Export window $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportTip": {
+    "message": "Export"
+  },
+  "openWindowHere": {
+    "message": "Open window $number$ here",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "openHereTip": {
+    "message": "Open here"
+  },
+  "openSession": {
+    "message": "Open $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "openTip": {
+    "message": "Open"
+  },
+  "moreFor": {
+    "message": "More for $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "moreTip": {
+    "message": "More"
+  },
+  "renameAction": {
+    "message": "Rename"
+  },
+  "renameLabel": {
+    "message": "New name"
+  },
+  "saveAction": {
+    "message": "Save"
+  },
+  "savedOn": {
+    "message": "Saved $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "storageNote": {
+    "message": "Saved sessions use $percent$ percent of the room TabsPack keeps for them. Delete old ones to make room.",
+    "description": "Shown above Saved only past 80 percent.",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "onItsWay": {
+    "message": "On its way"
+  },
+  "notArrivedYet": {
+    "message": "Not arrived yet"
+  },
+  "movingPill": {
+    "message": "Moving"
+  },
+  "aNewWindow": {
+    "message": "a new window"
+  },
+  "aNewWindowTitle": {
+    "message": "New window"
+  },
+  "windowOnDevice": {
+    "message": "$window$ on $device$",
+    "description": "As in Window 2 on Office laptop.",
+    "placeholders": {
+      "window": {
+        "content": "$1"
+      },
+      "device": {
+        "content": "$2"
+      }
+    }
+  },
+  "duplicatesButton": {
+    "message": "Duplicates"
+  },
+  "dupButtonAria": {
+    "message": "Duplicates, $found$",
+    "description": "The Duplicates button's name, as in Duplicates, 3 found.",
+    "placeholders": {
+      "found": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupFound_one": {
+    "message": "$count$ found",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupFound_other": {
+    "message": "$count$ found",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupFind_one": {
+    "message": "Find and remove $count$ duplicate",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupFind_other": {
+    "message": "Find and remove $count$ duplicates",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "dupNoneShort": {
+    "message": "No duplicates right now"
+  },
+  "combineShort": {
+    "message": "Combine"
+  },
+  "combineTip": {
+    "message": "Combine saved sessions"
+  },
+  "combinePick": {
+    "message": "Pick two or more saved sessions"
+  },
+  "unit_sessionsPicked_one": {
+    "message": "$count$ session picked",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_sessionsPicked_other": {
+    "message": "$count$ sessions picked",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "combineAction": {
+    "message": "Combine"
+  },
+  "combinedInto": {
+    "message": "Combined $sessions$ into one, $tabs$",
+    "placeholders": {
+      "sessions": {
+        "content": "$1"
+      },
+      "tabs": {
+        "content": "$2"
+      }
+    }
+  },
+  "combineFailed": {
+    "message": "Could not combine: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "importFileLabel": {
+    "message": "Import a file"
+  },
+  "importAdded": {
+    "message": "Added \"$name$\" to Saved, $tabs$. Nothing has opened.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "tabs": {
+        "content": "$2"
+      }
+    }
+  },
+  "importRefused": {
+    "message": "Could not import $file$. Details says why.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "importFailed": {
+    "message": "Could not import $file$: $reason$",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "fileTypeLabel": {
+    "message": "File type"
+  },
+  "formatPackBack": {
+    "message": "TabsPack file, can be imported back"
+  },
+  "formatAddressList": {
+    "message": "List of web addresses"
+  },
+  "formatSheet": {
+    "message": "Spreadsheet-friendly file"
+  },
+  "moreOptions": {
+    "message": "More options"
+  },
+  "includePageTitles": {
+    "message": "Page titles, in a list of addresses"
+  },
+  "includeSiteIcons": {
+    "message": "Site icon addresses"
+  },
+  "leaveOutLabel": {
+    "message": "Leave out"
+  },
+  "leaveOutDuplicates": {
+    "message": "Duplicate tabs"
+  },
+  "leaveOutPinned": {
+    "message": "Pinned tabs"
+  },
+  "leaveOutBrowserPages": {
+    "message": "Browser pages"
+  },
+  "leaveOutStale": {
+    "message": "Tabs not opened in"
+  },
+  "staleWindowLabel": {
+    "message": "How long a tab has not been opened"
+  },
+  "excludeAddresses": {
+    "message": "Leave out addresses like"
+  },
+  "exportAllTitle": {
+    "message": "Export all $count$ open tabs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_exportChosen_one": {
+    "message": "Export $count$ chosen tab",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_exportChosen_other": {
+    "message": "Export $count$ chosen tabs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportWindowTitle": {
+    "message": "Export Window $number$, $tabs$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      },
+      "tabs": {
+        "content": "$2"
+      }
+    }
+  },
+  "exportSessionTitle": {
+    "message": "Export \"$name$\", $tabs$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "tabs": {
+        "content": "$2"
+      }
+    }
+  },
+  "barExported": {
+    "message": "Exported $tabs$ to $file$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "file": {
+        "content": "$2"
+      }
+    }
+  },
+  "barCopied": {
+    "message": "Copied $tabs$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "barExportFailed": {
+    "message": "Could not export: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "barRecovered": {
+    "message": "$count$ suspended tabs recovered",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "barDetails": {
+    "message": "Details"
+  },
+  "barDismiss": {
+    "message": "Dismiss"
+  },
+  "barUndone": {
+    "message": "Undone"
+  },
+  "unit_tabsChosen_one": {
+    "message": "$count$ tab chosen",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_tabsChosen_other": {
+    "message": "$count$ tabs chosen",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "chosenShort": {
+    "message": "$count$ chosen",
+    "description": "The selection bar's count on a phone, where there is no room for the word tabs.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "clearChoice": {
+    "message": "Clear choice"
+  },
+  "copyToAction": {
+    "message": "Copy to…"
+  },
+  "copyToTitle": {
+    "message": "Copy to a window"
+  },
+  "copyTarget": {
+    "message": "$name$, Window $number$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "number": {
+        "content": "$2"
+      }
+    }
+  },
+  "copyTargetNew": {
+    "message": "$name$, new window",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveInstead": {
+    "message": "Move instead (take them out of where they are)"
+  },
+  "dragCopy": {
+    "message": "Copy $tabs$ here · hold Shift to move",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "dragMove": {
+    "message": "Move $tabs$ here",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "copiedTo": {
+    "message": "$tabs$ copied to $place$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "place": {
+        "content": "$2"
+      }
+    }
+  },
+  "movedTo": {
+    "message": "$tabs$ moved to $place$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "place": {
+        "content": "$2"
+      }
+    }
+  },
+  "copyPartial": {
+    "message": "$tabs$ copied, $failed$ failed",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "failed": {
+        "content": "$2"
+      }
+    }
+  },
+  "movePartial": {
+    "message": "$tabs$ moved, $failed$ failed",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "failed": {
+        "content": "$2"
+      }
+    }
+  },
+  "copyNoneDone": {
+    "message": "Could not copy $tabs$. Details says why.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveNoneDone": {
+    "message": "Could not move $tabs$. Details says why.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "couldNotReach": {
+    "message": "Could not reach $place$",
+    "placeholders": {
+      "place": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryAction": {
+    "message": "Retry"
+  },
+  "onTheirWay": {
+    "message": "$tabs$ on their way to $place$. They arrive when it next syncs",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "place": {
+        "content": "$2"
+      }
+    }
+  },
+  "transferFailed": {
+    "message": "Could not copy $tabs$: $reason$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "transferDetailsTitle": {
+    "message": "What could not be copied"
+  },
+  "reasonUnopenable": {
+    "message": "no extension may open this address"
+  },
+  "reasonRefused": {
+    "message": "the browser refused it"
+  },
+  "reasonNotFound": {
+    "message": "the tab is no longer there"
+  },
+  "reasonTransport": {
+    "message": "the sync server could not be reached"
+  },
+  "reasonNotReady": {
+    "message": "copying between devices is not ready yet"
+  },
+  "openedAsleep": {
+    "message": "Opened $tabs$ asleep in $windows$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "windows": {
+        "content": "$2"
+      }
+    }
+  },
+  "openPartial": {
+    "message": "$tabs$ opened, $failed$ could not open",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "failed": {
+        "content": "$2"
+      }
+    }
+  },
+  "openNothing": {
+    "message": "Nothing new to open. Details says why."
+  },
+  "openFailed": {
+    "message": "Could not open: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "savedAs": {
+    "message": "Saved $tabs$ as \"$name$\"",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "savedFromDevice": {
+    "message": "$device$, $when$",
+    "description": "The name of a session saved from another device.",
+    "placeholders": {
+      "device": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveFailed": {
+    "message": "Could not save: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "deletedNamed": {
+    "message": "Deleted \"$name$\"",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "deleteFailed": {
+    "message": "Could not delete: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "renamedTo": {
+    "message": "Renamed to \"$name$\"",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "renameFailed": {
+    "message": "Could not rename: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "dialogClose": {
+    "message": "Close"
+  },
+  "dialogDone": {
+    "message": "Done"
+  },
+  "dupTitle": {
+    "message": "Duplicates"
+  },
+  "dupHint": {
+    "message": "Everything ticked is removed. Untick anything you want to keep. The first copy of each tab stays."
+  },
+  "dupNone": {
+    "message": "No duplicates right now."
+  },
+  "dupOpenHead": {
+    "message": "Open more than once in this browser"
+  },
+  "dupSavedHead": {
+    "message": "Repeated inside a saved session"
+  },
+  "dupRepeatsHead": {
+    "message": "Saved sessions that repeat the one before"
+  },
+  "dupCopies": {
+    "message": "$count$ copies",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupExtra_one": {
+    "message": "$count$ extra copy",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupExtra_other": {
+    "message": "$count$ extra copies",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupRemove_one": {
+    "message": "Remove $count$ duplicate",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupRemove_other": {
+    "message": "Remove $count$ duplicates",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupRemoved_one": {
+    "message": "Removed $count$ duplicate",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_dupRemoved_other": {
+    "message": "Removed $count$ duplicates",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "dupFailed": {
+    "message": "Could not remove every duplicate: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "recoveryOpen": {
+    "message": "Open them"
+  },
+  "recoveryOfferOpenText": {
+    "message": "Last saved $when$. Open brings them back asleep, and Undo closes them again.",
+    "placeholders": {
+      "when": {
+        "content": "$1"
+      }
+    }
+  },
+  "alreadyThere": {
+    "message": "Those tabs are already in $place$",
+    "placeholders": {
+      "place": {
+        "content": "$1"
+      }
+    }
+  },
+  "copiedNotClosed": {
+    "message": "Copied $tabs$, but the originals were not closed on the other device. Retry to close them.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveExpired": {
+    "message": "$tabs$ you moved were never confirmed by the other device, so the originals were left open.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxOpened": {
+    "message": "$tabs$ sent from your other devices opened here, asleep.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxClosed": {
+    "message": "$tabs$ moved to another device closed here.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxNotFound": {
+    "message": "$tabs$ to close had changed, so they were left open.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxRefused": {
+    "message": "$tabs$ sent here could not open.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
   }
 }

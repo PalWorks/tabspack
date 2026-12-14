@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * T-722. The Sessions page's rules, decided without a browser.
+ *
+ * What it protects: this browser's windows are read in the order and with the
+ * filters of `collectSession`, so window 2 here is window 2 to `transferTabs`;
+ * an opened time reads `06-Dec, 14:30` and how long open reads 12m, 3h 10m, 8d
+ * or 2w; unknown stays unknown; a suspender's page counts as asleep; the icon
+ * falls back to the title's initials, then the host's first letter; browser
+ * profiles group under their computer in the order met; duplicates keep the
+ * first copy; a Shift-click range follows screen order; and picking tabs out of
+ * a session keeps their groups and rebuilds a tab that moved rather than drop
+ * it.
+ *
+ * What green does not prove: how the rows look, which `npm run smoke` checks.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { RawWindow } from "../../src/core/adapter/types.js";
+import type { Session, SessionTab } from "../../src/types/session.js";
+import {
+  chosenState,
+  durationParts,
+  extraCopies,
+  faces,
+  groupByComputer,
+  initialsOf,
+  isAsleep,
+  localWindows,
+  oldestOpened,
+  openDuplicates,
+  openedClock,
+  pickFromSession,
+  rangeKeys,
+  sessionWindows,
+  shortUrl,
+  withoutDuplicates,
+} from "../../src/ui/manager/sessions-model.js";
+
+function sessionTab(index: number, url: string, extra: Partial<SessionTab> = {}): SessionTab {
+  return {
+    index,
+    url,
+    title: `Tab ${index}`,
+    pinned: false,
+    active: false,
+    muted: false,
+    discarded: false,
+    openerIndex: null,
+    cookieStoreId: null,
+    lastAccessed: null,
+    ...extra,
+  };
+}
+
+function sessionOf(...windows: SessionTab[][]): Session {
+  return {
+    capturedAt: 0,
+    source: {},
+    windows: windows.map((tabs, at) => ({ key: `w${at + 1}`, focused: at === 0, incognito: false, type: "normal", groups: [], tabs })),
+  };
+}
+
+test("this browser's windows follow collectSession: normal, not private, tabs with an address, in index order", () => {
+  const raw: RawWindow[] = [
+    { id: 1, type: "popup", tabs: [{ id: 10, index: 0, url: "https://example.com/popup" }] },
+    { id: 2, incognito: true, tabs: [{ id: 20, index: 0, url: "https://example.com/private" }] },
+    {
+      id: 3,
+      focused: true,
+      tabs: [
+        { id: 31, index: 1, url: "https://example.com/b", discarded: true },
+        { id: 30, index: 0, url: "", pendingUrl: "https://example.com/a" },
+        { id: 32, index: 2, url: "" },
+      ],
+    },
+    { id: 4, tabs: [{ id: 40, index: 0, url: "https://example.org/" }] },
+  ];
+  const opened = { "30": { at: 1_000, exact: true, url: "https://example.com/a" } };
+  const windows = localWindows(raw, opened, { deviceId: "this", includeIncognito: false });
+  assert.deepEqual(windows.map((win) => win.windowId), [3, 4]);
+  const first = windows[0];
+  assert.ok(first);
+  assert.deepEqual(first.tabs.map((tab) => [tab.key, tab.url, tab.tabId]), [
+    ["this|0:0", "https://example.com/a", 30],
+    ["this|0:1", "https://example.com/b", 31],
+  ]);
+  assert.equal(first.tabs[0]?.openedAt, 1_000);
+  assert.equal(first.tabs[1]?.openedAt, undefined, "unknown stays unknown, never a guess");
+  assert.equal(first.tabs[1]?.asleep, true);
+  assert.equal(windows[1]?.w, 1);
+});
+
+test("private windows appear only when asked for", () => {
+  const raw: RawWindow[] = [{ id: 2, incognito: true, tabs: [{ id: 20, index: 0, url: "https://example.com/private" }] }];
+  assert.equal(localWindows(raw, {}, { deviceId: "this", includeIncognito: true }).length, 1);
+});
+
+test("a suspender's page counts as asleep, a loaded page does not", () => {
+  assert.equal(isAsleep({ url: "https://example.com/", discarded: false }), false);
+  assert.equal(
+    isAsleep({ url: "chrome-extension://ahkbmjhfoplmfkpncgoedjgkajkehcgo/suspended.html#ttl=x&pos=0&uri=https://example.com/a" }),
+    true,
+  );
+});
+
+test("the opened time reads 06-Dec, 14:30, and on a phone 06-Dec 14:30", () => {
+  const when = new Date(2026, 11, 6, 14, 30).getTime();
+  assert.equal(openedClock(when, { locale: "en-US" }), "06-Dec, 14:30");
+  assert.equal(openedClock(when, { locale: "en-US", short: true }), "06-Dec 14:30");
+  assert.equal(openedClock(new Date(2026, 0, 2, 7, 5).getTime(), { locale: "en-US" }), "02-Jan, 07:05");
+});
+
+test("how long open: minutes, hours and minutes, days, then weeks", () => {
+  const minute = 60_000;
+  assert.deepEqual(durationParts(12 * minute), { unit: "m", m: 12 });
+  assert.deepEqual(durationParts(190 * minute), { unit: "h", h: 3, m: 10 });
+  assert.deepEqual(durationParts(8 * 1440 * minute), { unit: "d", d: 8 });
+  assert.deepEqual(durationParts(15 * 1440 * minute), { unit: "w", w: 2 });
+  assert.deepEqual(durationParts(-5), { unit: "m", m: 0 });
+});
+
+test("the oldest opening ignores tabs that do not say", () => {
+  assert.equal(oldestOpened([{ openedAt: 5 }, {}, { openedAt: 3 }]), 3);
+  assert.equal(oldestOpened([{}, {}]), null);
+});
+
+test("an icon falls back to the title's first two initials, then the host's first letter", () => {
+  assert.equal(initialsOf("Recipe: lentil soup", "https://cooking.example.org/x"), "RL");
+  assert.equal(initialsOf("Inbox", "https://mail.example.com/"), "M");
+  assert.equal(initialsOf("", "https://www.example.com/"), "E");
+});
+
+test("faces are distinct sites, first met first, three at most", () => {
+  const tabs = ["https://a.example/1", "https://a.example/2", "https://b.example/", "https://c.example/", "https://d.example/"].map((url) => ({ url }));
+  assert.deepEqual(faces(tabs).map((tab) => tab.url), ["https://a.example/1", "https://b.example/", "https://c.example/"]);
+});
+
+test("browser profiles group under their computer in the order first met", () => {
+  const groups = groupByComputer(
+    [
+      { id: "self", computer: "Laptop" },
+      { id: "office", computer: "Office PC" },
+      { id: "work", computer: "Laptop" },
+    ],
+    (item) => item.computer,
+  );
+  assert.deepEqual(groups.map((group) => [group.computer, group.members.map((member) => member.id)]), [
+    ["Laptop", ["self", "work"]],
+    ["Office PC", ["office"]],
+  ]);
+});
+
+test("duplicates open here keep the first copy, by the export's own rule", () => {
+  const windows = sessionWindows(
+    sessionOf([sessionTab(0, "https://example.com/a"), sessionTab(1, "https://example.com/b")], [sessionTab(0, "https://example.com/a")]),
+    "this",
+  );
+  const sets = openDuplicates(windows);
+  assert.equal(sets.length, 1);
+  assert.equal(sets[0]?.copies[0]?.key, "this|0:0");
+  assert.equal(sets[0]?.copies.length, 2);
+});
+
+test("repeats inside a saved session are counted and removed, the first kept where it was", () => {
+  const session = sessionOf(
+    [sessionTab(0, "https://example.com/a"), sessionTab(1, "https://example.com/a"), sessionTab(2, "https://example.com/b")],
+    [sessionTab(0, "https://example.com/b")],
+  );
+  assert.equal(extraCopies(session), 2);
+  const cleaned = withoutDuplicates(session);
+  assert.equal(cleaned.windows.length, 1, "a window left empty goes");
+  assert.deepEqual(cleaned.windows[0]?.tabs.map((tab) => [tab.index, tab.url]), [
+    [0, "https://example.com/a"],
+    [1, "https://example.com/b"],
+  ]);
+  assert.equal(extraCopies(cleaned), 0);
+});
+
+test("a Shift-click range runs in screen order, either way, and needs both ends shown", () => {
+  const order = ["a", "b", "c", "d"];
+  assert.deepEqual(rangeKeys(order, "b", "d"), ["b", "c", "d"]);
+  assert.deepEqual(rangeKeys(order, "d", "b"), ["b", "c", "d"]);
+  assert.deepEqual(rangeKeys(order, "x", "b"), []);
+});
+
+test("a window's box is all, some or none", () => {
+  assert.equal(chosenState(["a", "b"], new Set(["a", "b"])), "all");
+  assert.equal(chosenState(["a", "b"], new Set(["b"])), "some");
+  assert.equal(chosenState(["a", "b"], new Set()), "none");
+});
+
+test("picking tabs keeps their group and rebuilds one that moved rather than drop it", () => {
+  const session = sessionOf([
+    sessionTab(0, "https://example.com/a", { groupKey: "g1" }),
+    sessionTab(1, "https://example.com/b"),
+    sessionTab(2, "https://example.com/c", { groupKey: "g2" }),
+  ]);
+  const win = session.windows[0];
+  assert.ok(win);
+  win.groups = [
+    { key: "g1", title: "Reading", color: "green" },
+    { key: "g2", title: "Later", color: "blue" },
+  ];
+  const views = sessionWindows(session, "this")[0]?.tabs ?? [];
+  const moved = { ...(views[1] as (typeof views)[number]), url: "https://example.com/moved" };
+  const picked = pickFromSession(session, [views[0] as (typeof views)[number], moved], 0);
+  assert.equal(picked.windows.length, 1);
+  assert.deepEqual(picked.windows[0]?.tabs.map((tab) => tab.url), ["https://example.com/a", "https://example.com/moved"]);
+  assert.deepEqual(picked.windows[0]?.groups.map((group) => group.key), ["g1"], "only the groups still used");
+  assert.deepEqual(picked.windows[0]?.tabs.map((tab) => tab.index), [0, 1]);
+});
+
+test("a web address is shown without its scheme, and anything else keeps it", () => {
+  assert.equal(shortUrl("https://example.com/a?b=1"), "example.com/a?b=1");
+  assert.equal(shortUrl("chrome://settings/"), "chrome://settings/");
+  assert.equal(shortUrl(`https://example.com/${"x".repeat(200)}`).length, 90);
+});

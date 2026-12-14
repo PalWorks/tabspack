@@ -22,9 +22,8 @@ import {
   type RestoreSpeed,
   type Settings,
 } from "../../core/settings.js";
-import { loadCache, loadState, CACHE_KEY, STATE_KEY } from "../../core/sync/state.js";
 import { el, must } from "../shared/dom.js";
-import { plural, t } from "../shared/i18n.js";
+import { t } from "../shared/i18n.js";
 import { renderSuccess } from "../shared/report-view.js";
 import { initSegmented } from "../shared/segmented.js";
 import { applyTheme } from "../shared/theme.js";
@@ -40,12 +39,11 @@ export interface SettingsPanel {
   paint(latest: Settings): void;
 }
 
-export interface SettingsPanelHooks {
-  /** The sync row's button: the Devices pane owns everything about sync. */
-  openDevices(): void;
-}
-
-export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, hooks: SettingsPanelHooks): SettingsPanel {
+/*
+ * The read only sync row and its Manage devices button left with T-722: sync
+ * itself is on this page now, in `sync-panel.ts`, below these rows.
+ */
+export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings): SettingsPanel {
   const ui = {
     recover: must<HTMLButtonElement>("#opt-recover"),
     speed: must<HTMLDivElement>("#restore-speed"),
@@ -58,8 +56,6 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, h
     shortcuts: must<HTMLUListElement>("#shortcuts"),
     shortcutsChange: must<HTMLButtonElement>("#shortcuts-change"),
     shortcutsFallback: must<HTMLParagraphElement>("#shortcuts-fallback"),
-    syncStatus: must<HTMLSpanElement>("#settings-sync-status"),
-    manageDevices: must<HTMLButtonElement>("#settings-manage-devices"),
     version: must<HTMLSpanElement>("#version"),
     maker: must<HTMLAnchorElement>("#maker-link"),
   };
@@ -79,7 +75,6 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, h
 
   paint(current);
   void fillAbout();
-  void paintSync();
 
   ui.recover.addEventListener("click", () => {
     const next = ui.recover.getAttribute("aria-checked") !== "true";
@@ -89,17 +84,10 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, h
   bindNumber(ui.batch, "restoreBatchSize");
   bindNumber(ui.delay, "restoreDelayMs");
 
-  ui.manageDevices.addEventListener("click", () => hooks.openDevices());
   ui.shortcutsChange.addEventListener("click", () => {
     void adapter.openShortcutSettings().then((opened) => {
       ui.shortcutsFallback.hidden = opened;
     });
-  });
-
-  // The sync line follows sign in and sign out on the Devices pane, or in
-  // another window, without this pane knowing anything about how sync works.
-  adapter.onStorageChanged((keys) => {
-    if (keys.includes(STATE_KEY) || keys.includes(CACHE_KEY)) void paintSync();
   });
 
   ui.reset.addEventListener("click", () => {
@@ -171,17 +159,6 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, h
     if (undoTimer) clearTimeout(undoTimer);
     current = await saveSettings(adapter, patch);
     renderSuccess(ui.report, t("optionsSaved"));
-  }
-
-  /** Read only: "Off", or who is signed in and how many devices they have. */
-  async function paintSync(): Promise<void> {
-    const [state, cache] = await Promise.all([
-      loadState(adapter).catch(() => null),
-      loadCache(adapter).catch(() => null),
-    ]);
-    ui.syncStatus.textContent = state
-      ? t("settingsSyncOn", state.email, plural(cache?.devices.length ?? 1, "devices"))
-      : t("settingsSyncOff");
   }
 
   /** The version, and the keys the browser says it accepted. */

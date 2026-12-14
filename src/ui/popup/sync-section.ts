@@ -50,7 +50,7 @@ import {
   tabTimesLine,
 } from "../shared/sync-view.js";
 import { formatDuration } from "../../core/opened.js";
-import { shortUrl } from "../manager/preview-tree.js";
+import { shortUrl } from "../manager/sessions-model.js";
 
 /** Tabs shown before "Show N more", so a device with 300 tabs does not become the popup. */
 const FIRST_TABS = 5;
@@ -81,9 +81,10 @@ export function initSyncSection(adapter: BrowserAdapter): void {
   const sessions = new Map<string, Session | "unreadable" | "rolled_back" | "missing">();
   let expanded: string | null = null;
 
-  ui.manage.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
-  ui.action.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
-  ui.freshOpen.addEventListener("click", () => void adapter.openExtensionPage("manager.html#devices"));
+  // T-722: other devices' tabs are on Sessions, and sync itself is on Settings.
+  ui.manage.addEventListener("click", () => void adapter.openExtensionPage("manager.html"));
+  ui.action.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings"));
+  ui.freshOpen.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings"));
   ui.joinRetry.addEventListener("click", () => {
     ui.joinRetry.disabled = true;
     void askToJoin(adapter, transport)

@@ -251,10 +251,12 @@ function same(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
 /**
  * A 16px icon for a tab: the letter at once, replaced by the cached icon if
  * the browser has a real one. `faviconUrl` is the adapter's, null on Firefox.
+ * `letters` replaces the host's first letter, for the Sessions page's title
+ * initials (T-722).
  */
-export function tabAvatar(url: string, faviconUrl: (pageUrl: string) => string | null): HTMLElement {
+export function tabAvatar(url: string, faviconUrl: (pageUrl: string) => string | null, letters?: string): HTMLElement {
   const host = hostOf(url);
-  const letter = (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  const letter = letters ?? (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
   const avatar = el("span", { class: "tab-avatar", text: letter, attrs: { "aria-hidden": "true" } });
   const src = /^https?:/.test(url) ? faviconUrl(url) : null;
   if (!src) return avatar;
