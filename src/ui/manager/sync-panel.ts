@@ -311,8 +311,9 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       return;
     }
     if (status.kind === "ready") {
-      if (self && !self.confirmed) hooks.askNames();
+      // After the list is fetched, so the card can offer the computers the other devices are on.
       await refresh();
+      if (self && !self.confirmed) hooks.askNames();
     }
   }
 

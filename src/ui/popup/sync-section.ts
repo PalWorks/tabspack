@@ -123,10 +123,11 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     }
     if (status.kind !== "ready") return;
     await paintSelf();
-    // The key may have arrived since this browser was last named: ask once, here.
-    await naming.check();
     const view = await refreshDevices(adapter, transport);
     paint(view, false);
+    // The key may have arrived since this browser was last named: ask once, here,
+    // after the list is fetched so the card can offer the computers already known.
+    await naming.check();
     if (!view.error) await paintRequests();
   }
 
