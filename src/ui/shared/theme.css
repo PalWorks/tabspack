@@ -22,6 +22,22 @@
   --warn-edge: #b8860b;
   --danger: #b91c1c;
   --focus: #2563eb;
+  /* The feedback bar's tones, T-722: a soft ground under --text and its glyph. */
+  --success-soft: #ecfdf3;
+  --danger-soft: #fef2f2;
+  /*
+   * Letter avatars for a site or a browser, picked by host so a site keeps its
+   * colour. The same in both themes, under white letters at 4.5 to 1 or better.
+   */
+  --tint-text: #ffffff;
+  --tint-0: #2563eb;
+  --tint-1: #be185d;
+  --tint-2: #047857;
+  --tint-3: #b45309;
+  --tint-4: #6d28d9;
+  --tint-5: #0e7490;
+  --tint-6: #b91c1c;
+  --tint-7: #4b5563;
   /* The tick in a checked box, drawn in --accent-text. */
   --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06);
@@ -80,6 +96,17 @@
     --warn-edge: #7a6428;
     --danger: #f87171;
     --focus: #93c5fd;
+    --success-soft: #12261b;
+    --danger-soft: #2c1517;
+    --tint-text: #ffffff;
+    --tint-0: #2563eb;
+    --tint-1: #be185d;
+    --tint-2: #047857;
+    --tint-3: #b45309;
+    --tint-4: #6d28d9;
+    --tint-5: #0e7490;
+    --tint-6: #b91c1c;
+    --tint-7: #4b5563;
     --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%230b1220' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.45);
@@ -114,6 +141,17 @@
   --warn-edge: #7a6428;
   --danger: #f87171;
   --focus: #93c5fd;
+  --success-soft: #12261b;
+  --danger-soft: #2c1517;
+  --tint-text: #ffffff;
+  --tint-0: #2563eb;
+  --tint-1: #be185d;
+  --tint-2: #047857;
+  --tint-3: #b45309;
+  --tint-4: #6d28d9;
+  --tint-5: #0e7490;
+  --tint-6: #b91c1c;
+  --tint-7: #4b5563;
   --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%230b1220' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.45);

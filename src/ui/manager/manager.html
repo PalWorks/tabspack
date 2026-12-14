@@ -10,393 +10,157 @@
   </head>
   <body>
     <div class="page">
-      <header class="page-head">
-        <span class="wordmark">
-          <img src="icons/icon-32.png" width="20" height="20" alt="" />
-          <span data-i18n="brandName">TabsPack</span>
-        </span>
-        <span class="page-trust" data-i18n="trustLine">Your tabs stay on this device unless you turn on sync.</span>
-        <div id="theme-switch" class="segmented theme-switch" role="radiogroup" data-i18n-attr="aria-label:themeLabel">
-          <button type="button" role="radio" data-value="system" aria-checked="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H3z M8 20h8 M12 16v4" /></svg>
-            <span data-i18n="themeSystem">System</span>
-          </button>
-          <button type="button" role="radio" data-value="light" aria-checked="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" /></svg>
-            <span data-i18n="themeLight">Light</span>
-          </button>
-          <button type="button" role="radio" data-value="dark" aria-checked="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>
-            <span data-i18n="themeDark">Dark</span>
-          </button>
-        </div>
-        <button id="theme-cycle" class="btn btn-secondary theme-cycle" type="button">
-          <svg data-icon="system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H3z M8 20h8 M12 16v4" /></svg>
-          <svg data-icon="light" hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" /></svg>
-          <svg data-icon="dark" hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>
-          <span data-label></span>
-        </button>
-      </header>
-
       <div class="shell">
-        <!--
-          Section labels sit inside the tab list but are hidden from assistive
-          technology: a tab list owns tabs, and each tab already names itself.
-        -->
-        <div
-          id="tasks"
-          class="rail"
-          role="tablist"
-          aria-orientation="vertical"
-          data-i18n-attr="aria-label:tasksLabel"
-        >
-          <span class="rail-label" aria-hidden="true" data-i18n="navGroupTabs">Your tabs</span>
-          <button id="tab-export" class="tab" type="button" role="tab" data-tab="export" aria-selected="true" aria-controls="panel-export">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11 M7 10l5 5 5-5 M5 20h14" /></svg>
-            <span data-i18n="taskExport">Export</span>
-          </button>
-          <button id="tab-import" class="tab" type="button" role="tab" data-tab="import" aria-selected="false" aria-controls="panel-import">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5 M7 10l5-5 5 5 M5 20h14" /></svg>
-            <span data-i18n="taskImport">Import</span>
-          </button>
-          <button id="tab-snapshots" class="tab" type="button" role="tab" data-tab="snapshots" aria-selected="false" aria-controls="panel-snapshots">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6 M3.5 4v4h4 M12 7.5V12l3 2" /></svg>
-            <span data-i18n="taskSnapshots">Snapshots</span>
-          </button>
-          <span class="rail-label" aria-hidden="true" data-i18n="navGroupSync">Sync</span>
-          <button id="tab-devices" class="tab" type="button" role="tab" data-tab="devices" aria-selected="false" aria-controls="panel-devices">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1 M2 19h10 M16 10h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z" /></svg>
-            <span data-i18n="taskDevices">Devices</span>
-          </button>
-          <span class="rail-label" aria-hidden="true" data-i18n="brandName">TabsPack</span>
-          <button id="tab-settings" class="tab" type="button" role="tab" data-tab="settings" aria-selected="false" aria-controls="panel-settings">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.74 9.46L21.27 9.93L21.27 14.07L18.74 14.54L18.56 14.97L20.02 17.09L17.09 20.02L14.97 18.56L14.54 18.74L14.07 21.27L9.93 21.27L9.46 18.74L9.03 18.56L6.91 20.02L3.98 17.09L5.44 14.97L5.26 14.54L2.73 14.07L2.73 9.93L5.26 9.46L5.44 9.03L3.98 6.91L6.91 3.98L9.03 5.44L9.46 5.26L9.93 2.73L14.07 2.73L14.54 5.26L14.97 5.44L17.09 3.98L20.02 6.91L18.56 9.03Z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
-            <span data-i18n="taskSettings">Settings</span>
-          </button>
-          <button id="tab-support" class="tab" type="button" role="tab" data-tab="support" aria-selected="false" aria-controls="panel-support">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-6 4z M12 8.5v3 M12 14h.01" /></svg>
-            <span data-i18n="taskSupport">Support</span>
-          </button>
-          <button id="tab-about" class="tab" type="button" role="tab" data-tab="about" aria-selected="false" aria-controls="panel-about">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 11v5 M12 8h.01" /></svg>
-            <span data-i18n="taskAbout">About</span>
-          </button>
-        </div>
+        <aside class="side">
+          <span class="wordmark">
+            <img src="icons/icon-32.png" width="28" height="28" alt="" />
+            <span data-i18n="brandName">TabsPack</span>
+          </span>
+          <div id="tasks" class="rail" role="tablist" aria-orientation="vertical" data-i18n-attr="aria-label:tasksLabel">
+            <button id="tab-sessions" class="nav" type="button" role="tab" data-tab="sessions" aria-selected="true" aria-controls="panel-sessions">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M3 9h18" /></svg>
+              <span data-i18n="taskSessions">Sessions</span>
+            </button>
+            <button id="tab-settings" class="nav" type="button" role="tab" data-tab="settings" aria-selected="false" aria-controls="panel-settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M16 5v4 M10 15v4" /></svg>
+              <span data-i18n="taskSettings">Settings</span>
+            </button>
+            <button id="tab-support" class="nav" type="button" role="tab" data-tab="support" aria-selected="false" aria-controls="panel-support">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-6 4z" /></svg>
+              <span data-i18n="taskSupport">Support</span>
+            </button>
+            <button id="tab-about" class="nav" type="button" role="tab" data-tab="about" aria-selected="false" aria-controls="panel-about">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 11v5 M12 8h.01" /></svg>
+              <span data-i18n="taskAbout">About</span>
+            </button>
+          </div>
+        </aside>
 
-        <div class="panes">
-          <div id="panel-export" role="tabpanel" aria-labelledby="tab-export" class="panel">
+        <main class="panes">
+          <!-- One theme button, moved into the title row of whichever page shows: ADR-056. -->
+          <button id="theme-cycle" class="ib theme-cycle" type="button">
+            <svg data-icon="system" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" /></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="light" hidden><path d="M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" /></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="dark" hidden><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>
+          </button>
+
+          <div id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" class="panel sessions">
+            <div class="titlebar">
+              <h1 class="pane-title" data-i18n="taskSessions">Sessions</h1>
+              <button id="duplicates" class="btn btn-secondary btn-pill" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h11v11H8z M5 16V5h11" /></svg>
+                <span class="lbl-wide" data-i18n="duplicatesButton">Duplicates</span>
+                <span id="duplicates-count" class="badge" aria-hidden="true" hidden></span>
+              </button>
+              <button id="combine" class="btn btn-secondary btn-pill" type="button" aria-pressed="false" data-i18n-attr="title:combineTip,aria-label:combineTip">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v5a5 5 0 0 0 5 5h7 M18 4v5 M15 11l3 3-3 3" /></svg>
+                <span class="lbl-wide" data-i18n="combineShort">Combine</span>
+              </button>
+              <span class="sep" aria-hidden="true"></span>
+              <button id="import-file" class="ib" type="button" data-i18n-attr="aria-label:importFileLabel,title:importFileLabel">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4 M7 9l5-5 5 5 M5 20h14" /></svg>
+              </button>
+              <input id="import-input" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" accept=".json,.tabspack.json,application/json,text/plain,.txt,.html,text/html" />
+              <span class="export-wrap">
+                <button id="export-toggle" class="ib" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="export-panel" data-i18n-attr="aria-label:exportButton,title:exportButton">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11 M7 10l5 5 5-5 M5 20h14" /></svg>
+                </button>
+                <div id="export-panel" class="pop export-pop" role="dialog" aria-labelledby="export-title" hidden>
+                  <h2 id="export-title" class="export-title"></h2>
+                  <div class="field">
+                    <label for="format" data-i18n="fileTypeLabel">File type</label>
+                    <select id="format">
+                      <option value="tabspack" data-i18n="formatPackBack">TabsPack file, can be imported back</option>
+                      <option value="urls" data-i18n="formatAddressList">List of web addresses</option>
+                      <option value="flatjson" data-i18n="formatSheet">Spreadsheet-friendly file</option>
+                    </select>
+                  </div>
+                  <button id="export-more" class="disc" type="button" aria-expanded="false" aria-controls="export-options">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ch"><path d="M9 6l6 6-6 6" /></svg>
+                    <span data-i18n="moreOptions">More options</span>
+                  </button>
+                  <div id="export-options" class="checks" hidden>
+                    <span class="grp" data-i18n="includeLabel">Include</span>
+                    <label class="check"><input type="checkbox" id="opt-titles" /> <span data-i18n="includePageTitles">Page titles, in a list of addresses</span></label>
+                    <label class="check"><input type="checkbox" id="opt-favicons" /> <span data-i18n="includeSiteIcons">Site icon addresses</span></label>
+                    <label class="check" id="opt-incognito-label"><input type="checkbox" id="opt-incognito" /> <span data-i18n="includePrivate">Private windows</span></label>
+                    <span id="incognito-hint" class="hint" hidden></span>
+                    <span class="grp" data-i18n="leaveOutLabel">Leave out</span>
+                    <label class="check"><input type="checkbox" id="opt-dedupe" /> <span data-i18n="leaveOutDuplicates">Duplicate tabs</span></label>
+                    <label class="check"><input type="checkbox" id="opt-pinned" /> <span data-i18n="leaveOutPinned">Pinned tabs</span></label>
+                    <label class="check"><input type="checkbox" id="opt-web" /> <span data-i18n="leaveOutBrowserPages">Browser pages</span></label>
+                    <span class="inline-field">
+                      <label class="check" for="opt-stale"><input type="checkbox" id="opt-stale" /> <span data-i18n="leaveOutStale">Tabs not opened in</span></label>
+                      <select id="opt-stale-days" disabled data-i18n-attr="aria-label:staleWindowLabel">
+                        <option value="30" data-i18n="staleDays30">a month</option>
+                        <option value="90" data-i18n="staleDays90">3 months</option>
+                        <option value="180" data-i18n="staleDays180">6 months</option>
+                        <option value="365" data-i18n="staleDays365">a year</option>
+                      </select>
+                    </span>
+                    <span id="stale-hint" class="hint" hidden data-i18n="filterStaleHint">Pinned tabs, and tabs the browser gives no date for, are always kept.</span>
+                    <span class="grp" data-i18n="orderLabel">Order</span>
+                    <span class="inline-field">
+                      <select id="opt-sort" data-i18n-attr="aria-label:orderLabel">
+                        <option value="natural" data-i18n="orderNatural">As they are</option>
+                        <option value="title" data-i18n="orderTitle">By title</option>
+                        <option value="url" data-i18n="orderUrl">By address</option>
+                        <option value="domain" data-i18n="orderDomain">By site</option>
+                      </select>
+                      <label class="check"><input type="checkbox" id="opt-sort-desc" /> <span data-i18n="orderReverse">Reverse</span></label>
+                    </span>
+                    <label class="grp" for="opt-exclude" data-i18n="excludeAddresses">Leave out addresses like</label>
+                    <textarea id="opt-exclude" class="exclude" rows="2" spellcheck="false" placeholder="*mail.example.com*" aria-describedby="exclude-hint"></textarea>
+                    <span id="exclude-hint" class="hint" data-i18n="excludeHint">One pattern per line, * matches anything. Lines starting with # are ignored.</span>
+                  </div>
+                  <div class="export-actions">
+                    <button id="export-run" class="btn btn-primary" type="button" data-i18n="exportButton">Export</button>
+                    <button id="export-copy" class="btn btn-text" type="button" data-i18n="copyButton">Copy</button>
+                  </div>
+                </div>
+              </span>
+              <span class="theme-slot"></span>
+            </div>
+
             <div id="recovery-offer" hidden></div>
-            <div id="export-groups-callout" hidden></div>
-            <div id="export-rating" hidden></div>
+            <div id="groups-callout" hidden></div>
+            <div id="sessions-rating" hidden></div>
 
-            <section id="export-settings" class="card" aria-labelledby="export-legend" data-collapsed="false">
-              <div class="intake-head">
-                <h2 class="legend" id="export-legend" data-i18n="exportSettingsLegend">Export settings</h2>
-                <button
-                  id="settings-toggle"
-                  class="btn btn-secondary intake-toggle"
-                  type="button"
-                  hidden
-                  aria-expanded="true"
-                  aria-controls="export-body"
-                  data-i18n="optionsToggle"
-                >
-                  Options
-                </button>
+            <section id="open-now" class="sec"></section>
+            <hr class="div" />
+            <section class="sec" aria-labelledby="recent-title">
+              <div class="sechead">
+                <h2 id="recent-title"><span data-i18n="recentTitle">Recent</span><span id="recent-count" class="n"></span></h2>
               </div>
-              <p id="settings-summary" class="summary settings-summary" hidden></p>
-
-              <div id="export-body" class="control-grid">
-                <span class="control-label" id="scope-label" data-i18n="scopeLabel">Scope</span>
-                <div id="scope" class="segmented scope" role="radiogroup" aria-labelledby="scope-label">
-                  <button type="button" role="radio" data-value="all_windows" aria-checked="true" data-i18n="scopeAllWindows">All windows</button>
-                  <button type="button" role="radio" data-value="current_window" aria-checked="false" data-i18n="scopeThisWindow">This window</button>
-                  <button type="button" role="radio" data-value="current_tab" aria-checked="false" data-i18n="scopeThisTab">This tab</button>
-                  <button type="button" role="radio" data-value="selection" aria-checked="false" data-i18n="scopeSelectionShort">Selection</button>
-                </div>
-
-                <label class="control-label" for="format" data-i18n="formatLabel">Format</label>
-                <div class="row">
-                  <select id="format">
-                    <option value="tabspack" data-i18n="formatPackRoundTrip">TabsPack file, round trips</option>
-                    <option value="urls" data-i18n="formatUrls">URL list, one way</option>
-                    <option value="flatjson" data-i18n="formatFlat">Flat JSON, one way</option>
-                  </select>
-                  <span id="format-note" class="hint"></span>
-                </div>
-
-                <span class="control-label" data-i18n="includeLabel">Include</span>
-                <div class="check-row">
-                  <label class="check"><input type="checkbox" id="opt-titles" /> <span data-i18n="includeTitles">Titles in text export</span></label>
-                  <label class="check"><input type="checkbox" id="opt-favicons" /> <span data-i18n="includeFavicons">Favicon URLs</span></label>
-                  <label class="check" id="opt-incognito-label">
-                    <input type="checkbox" id="opt-incognito" /> <span data-i18n="includePrivate">Private windows</span>
-                  </label>
-                  <span id="incognito-hint" class="hint"></span>
-                </div>
-
-                <span class="control-label" data-i18n="filtersLabel">Filters</span>
-                <div class="check-row">
-                  <label class="check"><input type="checkbox" id="opt-dedupe" /> <span data-i18n="filterDedupe">Remove duplicates</span></label>
-                  <label class="check"><input type="checkbox" id="opt-web" /> <span data-i18n="filterWebOnly">Web pages only</span></label>
-                  <label class="check"><input type="checkbox" id="opt-pinned" /> <span data-i18n="filterSkipPinned">Skip pinned</span></label>
-                  <span class="inline-field">
-                    <label class="check" for="opt-stale"><input type="checkbox" id="opt-stale" /> <span data-i18n="filterStale">Skip tabs not opened in</span></label>
-                    <select id="opt-stale-days" disabled>
-                      <option value="30" data-i18n="staleDays30">a month</option>
-                      <option value="90" data-i18n="staleDays90">3 months</option>
-                      <option value="180" data-i18n="staleDays180">6 months</option>
-                      <option value="365" data-i18n="staleDays365">a year</option>
-                    </select>
-                  </span>
-                  <span id="stale-hint" class="hint" hidden data-i18n="filterStaleHint">Pinned tabs, and tabs the browser gives no date for, are always kept.</span>
-                  <span class="inline-field">
-                    <label for="opt-sort" data-i18n="orderLabel">Order</label>
-                    <select id="opt-sort">
-                      <option value="natural" data-i18n="orderNatural">As they are</option>
-                      <option value="title" data-i18n="orderTitle">By title</option>
-                      <option value="url" data-i18n="orderUrl">By address</option>
-                      <option value="domain" data-i18n="orderDomain">By site</option>
-                    </select>
-                  </span>
-                  <label class="check"><input type="checkbox" id="opt-sort-desc" /> <span data-i18n="orderReverse">Reverse</span></label>
-                </div>
-
-                <label class="control-label" for="opt-exclude" data-i18n="excludeLabel">Exclude</label>
-                <div>
-                  <textarea
-                    id="opt-exclude"
-                    class="exclude"
-                    rows="2"
-                    spellcheck="false"
-                    placeholder="*mail.example.com*"
-                  ></textarea>
-                  <span class="hint" data-i18n="excludeHint">One pattern per line, * matches anything. Lines starting with # are ignored.</span>
-                </div>
+              <p id="recent-empty" class="hint" data-i18n="recentSessionsEmpty" hidden>Your sessions appear here once the browser has restarted.</p>
+              <div id="recent" class="rows"></div>
+            </section>
+            <hr class="div" />
+            <section class="sec" aria-labelledby="saved-title">
+              <div class="sechead">
+                <h2 id="saved-title"><span data-i18n="savedTitle">Saved</span><span id="saved-count" class="n"></span></h2>
               </div>
-
+              <div id="storage-note" class="note" hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z M12 10v4 M12 17h.01" /></svg>
+                <span id="storage-note-text"></span>
+              </div>
+              <div id="saved" class="rows"></div>
+              <div id="saved-empty" class="empty" hidden>
+                <b data-i18n="savedEmptyTitle">Nothing saved yet</b>
+                <span data-i18n="savedEmptyText">Hover a window above and press Save, or tick tabs and save them.</span>
+              </div>
             </section>
 
-            <section id="export-preview" class="card" aria-labelledby="export-preview-legend">
-              <h2 class="legend" id="export-preview-legend" data-i18n="exportPreviewLegend">What will be exported</h2>
-              <p class="hint" data-i18n="exportPreviewHint">Untick any tab to leave it out. The file holds exactly what is ticked here.</p>
-
-              <div class="actions preview-actions">
-                <label class="visually-hidden" for="export-search" data-i18n="searchLabel">Search titles and addresses</label>
-                <input
-                  id="export-search"
-                  class="search"
-                  type="search"
-                  data-i18n-attr="placeholder:searchLabel"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <button id="export-select-all" class="btn btn-secondary" type="button" data-i18n="selectAll">Select all</button>
-                <button id="export-select-none" class="btn btn-secondary" type="button" data-i18n="selectNone">Select none</button>
-                <span id="export-selection" class="summary"></span>
-              </div>
-
-              <div id="export-tree" class="tree" data-i18n-attr="aria-label:exportTreeLabel"></div>
-
-              <p id="age" class="hint age" hidden></p>
-
-              <div class="actions action-bar export-bar">
-                <button id="export" class="btn btn-primary action" type="button" disabled data-i18n="exportButton">Export</button>
-                <button id="copy" class="btn btn-secondary" type="button" disabled data-i18n="copyButton">Copy</button>
-                <span id="summary" class="summary" data-i18n="readingTabs">Reading tabs</span>
-              </div>
-
-              <div id="report" class="report" role="status" aria-live="polite"></div>
-
-              <details id="output-details" class="output-details">
-                <summary data-i18n="showFileContents">See the file contents</summary>
-                <p id="output-meta" class="summary" data-i18n="exportedNothingYet">Export or copy to see the exact contents here.</p>
-                <textarea
-                  id="output"
-                  class="output"
-                  readonly
-                  spellcheck="false"
-                  data-i18n-attr="aria-label:outputAria"
-                ></textarea>
-              </details>
-            </section>
-          </div>
-
-          <div id="panel-import" role="tabpanel" aria-labelledby="tab-import" class="panel" hidden>
-            <div id="groups-permission" hidden></div>
-            <div id="import-rating" hidden></div>
-
-            <section id="intake" class="card" aria-labelledby="import-legend">
-              <div class="intake-head">
-                <h2 class="legend" id="import-legend" data-i18n="taskImport">Import</h2>
-                <button
-                  id="intake-toggle"
-                  class="btn btn-secondary intake-toggle"
-                  type="button"
-                  hidden
-                  aria-expanded="true"
-                  aria-controls="intake-body"
-                  data-i18n="chooseAnother"
-                >
-                  Choose another file
-                </button>
-              </div>
-
-              <div id="intake-body">
-                <div id="dropzone" class="dropzone">
-                  <p class="dropzone-lead" data-i18n="dropLead">Drop a pack here</p>
-                  <button id="choose-file" class="btn btn-secondary" type="button" data-i18n="chooseFile">Choose a file</button>
-                  <p class="hint" data-i18n="dropHint">A .tabspack.json file, an export from another tab manager, your browser's bookmarks, or a list of addresses. Nothing is opened until you say so.</p>
-                  <input id="file" class="visually-hidden" type="file" accept=".json,.tabspack.json,application/json,text/plain" />
-                </div>
-              </div>
-
-              <p id="file-meta" class="summary" data-i18n="noFileYet">No file chosen yet.</p>
-              <p id="fidelity" class="hint fidelity"></p>
-              <div id="import-issues" class="report" role="status" aria-live="polite"></div>
-            </section>
-
-            <section id="preview" class="card" aria-labelledby="preview-legend" hidden>
-              <h2 class="legend" id="preview-legend" data-i18n="previewLegend">Preview</h2>
-
-              <div class="actions preview-actions">
-                <label class="visually-hidden" for="tree-search" data-i18n="searchLabel">Search titles and addresses</label>
-                <input
-                  id="tree-search"
-                  class="search"
-                  type="search"
-                  data-i18n-attr="placeholder:searchLabel"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <button id="select-all" class="btn btn-secondary" type="button" data-i18n="selectAll">Select all</button>
-                <button id="select-none" class="btn btn-secondary" type="button" data-i18n="selectNone">Select none</button>
-                <span id="selection-count" class="summary"></span>
-              </div>
-
-              <div id="tree" class="tree" data-i18n-attr="aria-label:treeLabel"></div>
-
-              <div class="control-grid restore-grid">
-                <label class="control-label" for="restore-target" data-i18n="restoreIntoLabel">Restore into</label>
-                <div class="row">
-                  <select id="restore-target">
-                    <option value="new_windows" data-i18n="restoreIntoNew">New windows, one per window in the pack</option>
-                    <option value="current_window" data-i18n="restoreIntoThis">This window</option>
-                  </select>
-                </div>
-
-                <span class="control-label" data-i18n="policyLabel">Policy</span>
-                <div class="check-row">
-                  <label class="check"><input type="checkbox" id="opt-skip-open" /> <span data-i18n="policySkipOpenShort">Skip tabs already open</span></label>
-                  <label class="check"><input type="checkbox" id="opt-placeholder" /> <span data-i18n="policyPlaceholderShort">List what cannot be opened</span></label>
-                  <label class="check"><input type="checkbox" id="opt-unload" /> <span data-i18n="policyUnloadShort">Open tabs asleep</span></label>
-                  <span class="hint" data-i18n="policyUnloadHint">A sleeping tab uses no memory until you click it. The tab you land on in each window loads.</span>
-                  <span class="inline-field">
-                    <label for="opt-threshold" data-i18n="unloadAfter">Put to sleep after</label>
-                    <input id="opt-threshold" class="number" type="number" min="0" max="10000" step="1" />
-                    <span data-i18n="unitTabs">tabs</span>
-                  </span>
-                  <span class="hint" data-i18n="optionsUnloadHint">Used only when the box above is clear: tabs past this many open asleep.</span>
-                </div>
-              </div>
-
-              <div class="actions action-bar restore-bar">
-                <button id="restore" class="btn btn-primary action" type="button" disabled data-i18n="restoreButton">Restore</button>
-                <span class="hint" data-i18n="restoreHint">Nothing opens until you press this.</span>
-              </div>
-
-              <div id="restore-report" class="report" role="status" aria-live="polite"></div>
-              <div id="restore-issues" class="report"></div>
-            </section>
-          </div>
-
-          <div id="panel-snapshots" role="tabpanel" aria-labelledby="tab-snapshots" class="panel" hidden>
-            <section class="card" aria-labelledby="snapshots-legend">
-              <h2 class="legend" id="snapshots-legend" data-i18n="taskSnapshots">Snapshots</h2>
-              <p class="hint" data-i18n="snapshotsLead">A snapshot is this session kept inside TabsPack, so you do not have to decide where a file goes. It stays on this machine, and nothing here opens a tab on its own.</p>
-
-              <div class="actions">
-                <label class="visually-hidden" for="snapshot-name" data-i18n="snapshotNameLabel">Name for this snapshot</label>
-                <input
-                  id="snapshot-name"
-                  class="search"
-                  type="text"
-                  data-i18n-attr="placeholder:snapshotNamePlaceholder"
-                  autocomplete="off"
-                />
-                <button id="save-snapshot" class="btn btn-primary action" type="button" data-i18n="saveSnapshot">Save this session</button>
-                <span id="snapshot-usage" class="summary"></span>
-              </div>
-
-              <div class="row">
-                <button id="add-snapshot-file" class="btn btn-secondary" type="button" data-i18n="addFileAsSnapshot">Add a file as a snapshot</button>
-                <input id="snapshot-file" class="visually-hidden" type="file" accept=".json,.tabspack.json,application/json,text/plain" />
-                <span class="hint" data-i18n="addFileHint">The file is saved here for later. Nothing is opened.</span>
-              </div>
-
-              <div id="snapshot-warning" class="notice" hidden></div>
-              <div id="snapshot-report" class="report" role="status" aria-live="polite"></div>
-
-              <div id="snapshot-tools" class="actions snapshot-tools">
-                <button id="combine-snapshots" class="btn btn-secondary" type="button" disabled data-i18n="combineButton">Combine selected</button>
-                <button id="tidy-snapshots" class="btn btn-secondary" type="button" data-i18n="tidyButton">Tidy unchanged</button>
-                <button id="overlap-snapshots" class="btn btn-secondary" type="button" data-i18n="overlapButton">Find repeated addresses</button>
-                <span id="combine-hint" class="hint" data-i18n="combineHint">Tick two or more snapshots to combine them into one.</span>
-              </div>
-              <div id="snapshot-analysis" class="analysis" role="region" aria-live="polite" hidden></div>
-
-              <p id="snapshot-empty" class="summary" data-i18n="snapshotsEmpty">No snapshots yet.</p>
-              <ul id="snapshot-list" class="snapshot-list"></ul>
-            </section>
-
-            <section id="durability" class="card" aria-labelledby="durability-legend">
-              <h2 class="legend" id="durability-legend" data-i18n="durabilityLegend">Automatic protection</h2>
-              <div class="control-grid">
-                <span class="control-label" data-i18n="recoveryLabel">Recovery</span>
-                <div class="check-row">
-                  <label class="check"><input type="checkbox" id="opt-recovery" /> <span data-i18n="optRecovery">Keep a recovery copy of my open tabs</span></label>
-                  <span class="hint" data-i18n="optRecoveryHint">Updated about half a minute after your tabs change, and kept on this machine only.</span>
-                </div>
-
-                <label class="control-label" for="opt-auto-interval" data-i18n="autoIntervalLabel">Automatic snapshots</label>
-                <div class="check-row">
-                  <select id="opt-auto-interval">
-                    <option value="0" data-i18n="autoOff">Off</option>
-                    <option value="1" data-i18n="autoHourly">Every hour</option>
-                    <option value="4" data-i18n="autoFourHours">Every 4 hours</option>
-                    <option value="24" data-i18n="autoDaily">Every day</option>
-                  </select>
-                  <span class="inline-field">
-                    <label for="opt-auto-keep" data-i18n="autoKeepLabel">Keep the newest</label>
-                    <input id="opt-auto-keep" class="number" type="number" min="1" max="100" step="1" />
-                  </span>
-                  <span class="hint" data-i18n="autoKeepHint">Older automatic snapshots are removed as new ones arrive. Snapshots you save or rename are never removed.</span>
-                </div>
-              </div>
-              <p id="auto-status" class="hint"></p>
-
-              <div class="recent-sessions">
-                <h3 class="sublegend" data-i18n="recentSessionsLabel">Recent sessions</h3>
-                <p class="hint" data-i18n="recentSessionsHint">Your last five browser sessions, each as it stood when the browser closed. The oldest goes when a new one arrives.</p>
-                <p id="current-session" class="hint current-session" hidden></p>
-                <div id="sessions-report" class="report" role="status" aria-live="polite"></div>
-                <ul id="recent-sessions" class="snapshot-list"></ul>
-              </div>
-
-              <div class="row">
-                <button id="recent-closed" class="btn btn-secondary" type="button" data-i18n="recentClosedButton">Show recently closed</button>
-                <span class="hint" data-i18n="recentClosedHint">The browser's own list of windows and tabs you closed.</span>
-              </div>
-              <div id="recent-report" class="report" role="status" aria-live="polite"></div>
-              <ul id="recent-list" class="snapshot-list" hidden></ul>
-            </section>
+            <div id="feedback-bar" class="fbar" hidden></div>
+            <div id="drag-hint" class="draghint" aria-hidden="true" hidden></div>
           </div>
 
           <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="panel" hidden>
-            <div class="pane-head">
-              <h2 class="pane-title" id="settings-title" data-i18n="settingsTitle">Settings</h2>
-              <p class="hint" data-i18n="settingsLead">Changes save as you make them. Export and import options stay with those pages.</p>
+            <div class="titlebar">
+              <h1 class="pane-title" id="settings-title" data-i18n="settingsTitle">Settings</h1>
+              <span class="theme-slot"></span>
             </div>
+            <p class="hint pane-lead" data-i18n="settingsLead">Changes save as you make them.</p>
 
             <section class="card rows" aria-labelledby="settings-title">
               <div class="setting-row">
@@ -444,86 +208,9 @@
                 <ul id="shortcuts" class="shortcut-list setting-wide"></ul>
                 <p id="shortcuts-fallback" class="hint setting-wide" hidden data-i18n="shortcutsFallback">Open about:addons, choose the gear, then Manage Extension Shortcuts.</p>
               </div>
-
-              <div class="setting-row">
-                <div class="setting-text">
-                  <span class="setting-label" data-i18n="settingsSyncLabel">Sync</span>
-                  <span id="settings-sync-status" class="setting-desc" data-i18n="settingsSyncOff">Off</span>
-                </div>
-                <button id="settings-manage-devices" class="btn btn-secondary" type="button" data-i18n="syncManageDevices">Manage devices</button>
-              </div>
             </section>
 
-            <section class="card rows" aria-labelledby="reset-label">
-              <div class="setting-row">
-                <div class="setting-text">
-                  <span class="setting-label" id="reset-label" data-i18n="resetSettingsLabel">Reset settings</span>
-                  <span class="setting-desc" data-i18n="optionsResetHint">Puts every option back to its default. Snapshots, files and sync are not touched. You can undo it.</span>
-                </div>
-                <button id="reset" class="btn btn-danger" type="button" data-i18n="optionsReset">Reset</button>
-                <div id="settings-report" class="report setting-wide" role="status" aria-live="polite"></div>
-              </div>
-            </section>
-          </div>
-
-          <div id="panel-support" role="tabpanel" aria-labelledby="tab-support" class="panel" hidden>
-            <section class="card" aria-labelledby="support-legend">
-              <h2 class="legend" id="support-legend" data-i18n="supportLegend">Get in touch</h2>
-              <p class="hint" data-i18n="supportLead">Tell us what broke or what would help. A real person reads these.</p>
-
-              <div class="control-grid">
-                <span class="control-label" id="support-topic-label" data-i18n="supportTopicLabel">About</span>
-                <div id="support-topic" class="segmented scope" role="radiogroup" aria-labelledby="support-topic-label">
-                  <button type="button" role="radio" data-value="broken" aria-checked="true" data-i18n="supportTopicBroken">Problem</button>
-                  <button type="button" role="radio" data-value="idea" aria-checked="false" data-i18n="supportTopicIdea">Idea</button>
-                  <button type="button" role="radio" data-value="question" aria-checked="false" data-i18n="supportTopicQuestion">Question</button>
-                  <button type="button" role="radio" data-value="other" aria-checked="false" data-i18n="supportTopicOther">Other</button>
-                </div>
-
-                <label class="control-label" for="support-message" data-i18n="supportMessageLabel">Message</label>
-                <div>
-                  <textarea
-                    id="support-message"
-                    class="exclude support-message"
-                    rows="6"
-                    spellcheck="true"
-                    data-i18n-attr="placeholder:supportMessagePlaceholder"
-                  ></textarea>
-                  <span class="hint" data-i18n="supportMessageHint">What you did, what you expected, and what happened instead.</span>
-                </div>
-
-                <label class="control-label" for="support-reply" data-i18n="supportReplyLabel">Your email</label>
-                <div>
-                  <input id="support-reply" class="search support-reply" type="email" autocomplete="email" spellcheck="false" />
-                  <span id="support-reply-hint" class="hint" data-i18n="supportReplyHint">Optional. Without it we cannot reply.</span>
-                </div>
-              </div>
-
-              <details class="support-context" open>
-                <summary class="support-context-summary">
-                  <label class="check">
-                    <input type="checkbox" id="support-include" checked />
-                    <span data-i18n="supportIncludeContext">Include which browser I am using</span>
-                  </label>
-                </summary>
-                <pre id="support-diagnostics" class="support-diagnostics"></pre>
-              </details>
-
-              <div class="actions">
-                <button id="support-send" class="btn btn-primary action" type="button" disabled data-i18n="supportSend">Send</button>
-                <button id="support-mail" class="btn btn-secondary" type="button" disabled data-i18n="supportMailApp">Use my email app</button>
-                <button id="support-copy" class="btn btn-secondary" type="button" data-i18n="supportCopy">Copy instead</button>
-              </div>
-              <p class="hint support-send-hint" data-i18n="supportSendHint">
-                Send delivers it to us directly. It is the only part of TabsPack that uses the internet, so your browser
-                asks your permission the first time. Say no and the message goes to your email app instead.
-              </p>
-
-              <div id="support-report" class="report" role="status" aria-live="polite"></div>
-            </section>
-          </div>
-
-          <div id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" class="panel" hidden>
+            <h2 class="pane-subtitle" id="sync-title" data-i18n="settingsSyncLabel">Sync</h2>
             <div id="sync-requests" class="sync-requests" aria-live="polite" hidden></div>
 
             <section id="sync-signin" class="card" aria-labelledby="sync-signin-legend" hidden>
@@ -592,33 +279,7 @@
               </div>
               <div id="sync-report" class="report" role="status" aria-live="polite"></div>
               <button id="sync-fix" class="btn btn-secondary sync-fix" type="button" hidden></button>
-
-              <div class="sync-columns">
-                <ul id="sync-device-list" class="sync-device-list" data-i18n-attr="aria-label:syncDevicesLegend"></ul>
-                <div id="sync-detail" class="sync-detail">
-                  <div class="sync-detail-head">
-                    <div class="sync-detail-title">
-                      <h3 id="sync-detail-name" class="sync-subhead"></h3>
-                      <p id="sync-detail-meta" class="hint"></p>
-                    </div>
-                    <button id="sync-remove" class="btn btn-secondary danger" type="button" hidden data-i18n="syncRemoveDevice">Remove device</button>
-                  </div>
-                  <p id="sync-detail-note" class="hint sync-detail-note"></p>
-                  <div id="sync-detail-body" hidden>
-                    <div class="actions preview-actions">
-                      <button id="sync-select-all" class="btn btn-secondary" type="button" data-i18n="selectAll">Select all</button>
-                      <button id="sync-select-none" class="btn btn-secondary" type="button" data-i18n="selectNone">Select none</button>
-                      <span id="sync-selection" class="summary"></span>
-                    </div>
-                    <div id="sync-tree" class="tree" data-i18n-attr="aria-label:treeLabel"></div>
-                    <div class="actions">
-                      <button id="sync-open-selected" class="btn btn-primary action" type="button" disabled data-i18n="syncOpenSelected">Open selected</button>
-                      <button id="sync-open-all" class="btn btn-secondary" type="button" data-i18n="syncOpenAll">Open all</button>
-                      <span class="hint" data-i18n="syncOpenHint">Opens in the import preview. Nothing opens until you press Restore there.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <ul id="sync-device-list" class="sync-device-list" data-i18n-attr="aria-label:syncDevicesLegend"></ul>
             </section>
 
             <section id="sync-account" class="card" aria-labelledby="sync-account-legend" hidden>
@@ -641,9 +302,85 @@
               </details>
               <div id="sync-account-report" class="report" role="status" aria-live="polite"></div>
             </section>
+
+            <section class="card rows" aria-labelledby="reset-label">
+              <div class="setting-row">
+                <div class="setting-text">
+                  <span class="setting-label" id="reset-label" data-i18n="resetSettingsLabel">Reset settings</span>
+                  <span class="setting-desc" data-i18n="optionsResetHint">Puts every option back to its default. Snapshots, files and sync are not touched. You can undo it.</span>
+                </div>
+                <button id="reset" class="btn btn-danger" type="button" data-i18n="optionsReset">Reset</button>
+                <div id="settings-report" class="report setting-wide" role="status" aria-live="polite"></div>
+              </div>
+            </section>
+          </div>
+
+          <div id="panel-support" role="tabpanel" aria-labelledby="tab-support" class="panel" hidden>
+            <div class="titlebar">
+              <h1 class="pane-title" data-i18n="taskSupport">Support</h1>
+              <span class="theme-slot"></span>
+            </div>
+            <section class="card" aria-labelledby="support-legend">
+              <h2 class="legend" id="support-legend" data-i18n="supportLegend">Get in touch</h2>
+              <p class="hint" data-i18n="supportLead">Tell us what broke or what would help. A real person reads these.</p>
+
+              <div class="control-grid">
+                <span class="control-label" id="support-topic-label" data-i18n="supportTopicLabel">About</span>
+                <div id="support-topic" class="segmented scope" role="radiogroup" aria-labelledby="support-topic-label">
+                  <button type="button" role="radio" data-value="broken" aria-checked="true" data-i18n="supportTopicBroken">Problem</button>
+                  <button type="button" role="radio" data-value="idea" aria-checked="false" data-i18n="supportTopicIdea">Idea</button>
+                  <button type="button" role="radio" data-value="question" aria-checked="false" data-i18n="supportTopicQuestion">Question</button>
+                  <button type="button" role="radio" data-value="other" aria-checked="false" data-i18n="supportTopicOther">Other</button>
+                </div>
+
+                <label class="control-label" for="support-message" data-i18n="supportMessageLabel">Message</label>
+                <div>
+                  <textarea
+                    id="support-message"
+                    class="exclude support-message"
+                    rows="6"
+                    spellcheck="true"
+                    data-i18n-attr="placeholder:supportMessagePlaceholder"
+                  ></textarea>
+                  <span class="hint" data-i18n="supportMessageHint">What you did, what you expected, and what happened instead.</span>
+                </div>
+
+                <label class="control-label" for="support-reply" data-i18n="supportReplyLabel">Your email</label>
+                <div>
+                  <input id="support-reply" class="search support-reply" type="email" autocomplete="email" spellcheck="false" />
+                  <span id="support-reply-hint" class="hint" data-i18n="supportReplyHint">Optional. Without it we cannot reply.</span>
+                </div>
+              </div>
+
+              <details class="support-context" open>
+                <summary class="support-context-summary">
+                  <label class="check">
+                    <input type="checkbox" id="support-include" checked />
+                    <span data-i18n="supportIncludeContext">Include which browser I am using</span>
+                  </label>
+                </summary>
+                <pre id="support-diagnostics" class="support-diagnostics"></pre>
+              </details>
+
+              <div class="actions">
+                <button id="support-send" class="btn btn-primary action" type="button" disabled data-i18n="supportSend">Send</button>
+                <button id="support-mail" class="btn btn-secondary" type="button" disabled data-i18n="supportMailApp">Use my email app</button>
+                <button id="support-copy" class="btn btn-secondary" type="button" data-i18n="supportCopy">Copy instead</button>
+              </div>
+              <p class="hint support-send-hint" data-i18n="supportSendHint">
+                Send delivers it to us directly. It is the only part of TabsPack that uses the internet, so your browser
+                asks your permission the first time. Say no and the message goes to your email app instead.
+              </p>
+
+              <div id="support-report" class="report" role="status" aria-live="polite"></div>
+            </section>
           </div>
 
           <div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="panel" hidden>
+            <div class="titlebar">
+              <h1 class="pane-title" data-i18n="taskAbout">About</h1>
+              <span class="theme-slot"></span>
+            </div>
             <section class="card" aria-labelledby="about-legend">
               <h2 class="legend" id="about-legend" data-i18n="taskAbout">About</h2>
               <p class="summary"><span id="version"></span></p>
@@ -655,9 +392,22 @@
               <a id="maker-link" class="maker-link" target="_blank" rel="noopener noreferrer" data-i18n="makerName">palworks.ai</a>
             </p>
           </div>
-        </div>
+        </main>
       </div>
+      <p class="page-trust" data-i18n="trustLine">Your tabs stay on this device unless you turn on sync.</p>
     </div>
+
+    <dialog id="sessions-dialog" class="dialog" aria-labelledby="sessions-dialog-title">
+      <div class="dialog-head">
+        <div class="dialog-words">
+          <h2 id="sessions-dialog-title" class="dialog-title"></h2>
+          <p id="sessions-dialog-hint" class="hint"></p>
+        </div>
+        <button id="sessions-dialog-close" class="ib" type="button" data-i18n-attr="aria-label:dialogClose,title:dialogClose"></button>
+      </div>
+      <div id="sessions-dialog-body" class="dialog-body"></div>
+      <div id="sessions-dialog-foot" class="dialog-foot"></div>
+    </dialog>
     <script src="manager/manager.js" defer></script>
   </body>
 </html>

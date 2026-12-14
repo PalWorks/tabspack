@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The Sessions page's data, as pure functions: task T-722, ADR-056.
+ *
+ * Everything here is decided without a browser or a translation, so the rules
+ * that make the page trustworthy are unit tested in node: which windows and
+ * tabs this browser has and in what order (the same order `collectSession`
+ * reads them, so a position means the same window to `transferTabs`), the
+ * opened time and how long a tab has been open, what counts as asleep, how
+ * devices group under a computer, which tabs repeat, and how a Shift-click
+ * range is drawn. The page supplies the words.
+ */
+import type { RawWindow } from "../../core/adapter/types.js";
+import { tabUrl } from "../../core/collect.js";
+import { dedupeKey } from "../../core/filters.js";
+import type { OpenedMap } from "../../core/opened.js";
+import { unsuspend } from "../../core/unsuspend.js";
+import type { Session, SessionTab, SessionWindow } from "../../types/session.js";
+
+/** One tab as a row shows it, wherever it lives. */
+export interface TabView {
+  /** `deviceId|w:t`, unique on the page and stable until the list is read again. */
+  key: string;
+  deviceId: string;
+  /** Positions in that device's own capture: what `transferTabs` takes. */
+  w: number;
+  t: number;
+  url: string;
+  title: string;
+  pinned: boolean;
+  /** Discarded by the browser, or parked on a suspender's page. */
+  asleep: boolean;
+  /** Epoch milliseconds, absent when unknown. Unknown is not a value: DOMAIN rule 7. */
+  openedAt?: number;
+  openedAtExact?: boolean;
+  /** The live tab, on this browser only. */
+  tabId?: number;
+}
+
+export interface WindowView {
+  deviceId: string;
+  w: number;
+  focused: boolean;
+  /** The live window, on this browser only. */
+  windowId?: number;
+  tabs: TabView[];
+}
+
+export function tabKey(deviceId: string, w: number, t: number): string {
+  return `${deviceId}|${w}:${t}`;
+}
+
+/** A suspender's page counts as asleep: the page it stands for is not loaded. */
+export function isAsleep(tab: { url: string; discarded?: boolean }): boolean {
+  return tab.discarded === true || unsuspend(tab.url) !== null;
+}
+
+/**
+ * This browser's windows, read once from `getWindows(true)`, filtered exactly
+ * as `collectSession` filters them: normal windows only, private ones only when
+ * the export settings include them, and tabs with no address left out. Keeping
+ * the same rules is what makes window 2 here the window `transferTabs` means.
+ */
+export function localWindows(
+  raw: RawWindow[],
+  opened: OpenedMap,
+  options: { deviceId: string; includeIncognito: boolean },
+): WindowView[] {
+  const out: WindowView[] = [];
+  for (const win of raw) {
+    const type = win.type ?? "normal";
+    if (type === "popup" || type === "app") continue;
+    if (win.incognito === true && !options.includeIncognito) continue;
+    const tabs = [...(win.tabs ?? [])].sort((a, b) => a.index - b.index).filter((tab) => tabUrl(tab) !== "");
+    if (tabs.length === 0) continue;
+    const w = out.length;
+    out.push({
+      deviceId: options.deviceId,
+      w,
+      focused: win.focused === true,
+      ...(win.id !== undefined ? { windowId: win.id } : {}),
+      tabs: tabs.map((tab, t) => {
+        const url = tabUrl(tab);
+        const note = tab.id !== undefined ? opened[String(tab.id)] : undefined;
+        return {
+          key: tabKey(options.deviceId, w, t),
+          deviceId: options.deviceId,
+          w,
+          t,
+          url,
+          title: tab.title ?? "",
+          pinned: tab.pinned === true,
+          asleep: isAsleep({ url, discarded: tab.discarded === true }),
+          ...(note ? { openedAt: note.at, openedAtExact: note.exact } : {}),
+          ...(tab.id !== undefined ? { tabId: tab.id } : {}),
+        };
+      }),
+    });
+  }
+  return out;
+}
+
+/** A session, from a file, a snapshot or another device's record, as rows. */
+export function sessionWindows(session: Session, deviceId: string): WindowView[] {
+  return session.windows.map((win, w) => ({
+    deviceId,
+    w,
+    focused: win.focused,
+    tabs: win.tabs.map((tab, t) => tabOfSession(tab, deviceId, w, t)),
+  }));
+}
+
+function tabOfSession(tab: SessionTab, deviceId: string, w: number, t: number): TabView {
+  return {
+    key: tabKey(deviceId, w, t),
+    deviceId,
+    w,
+    t,
+    url: tab.url,
+    title: tab.title,
+    pinned: tab.pinned,
+    asleep: isAsleep(tab),
+    ...(tab.openedAt !== undefined ? { openedAt: tab.openedAt } : {}),
+    ...(tab.openedAtExact !== undefined ? { openedAtExact: tab.openedAtExact } : {}),
+  };
+}
+
+/**
+ * Rows back into a session, one window per source window, in the order given.
+ * Used for Save, Export and Open on a choice that may span devices.
+ */
+export function sessionOfViews(groups: { tabs: TabView[] }[], now: number, name?: string): Session {
+  const windows: SessionWindow[] = [];
+  for (const group of groups) {
+    if (group.tabs.length === 0) continue;
+    windows.push({
+      key: `w${windows.length + 1}`,
+      focused: windows.length === 0,
+      incognito: false,
+      type: "normal",
+      groups: [],
+      tabs: group.tabs.map((tab, index) => ({
+        index,
+        url: tab.url,
+        title: tab.title,
+        pinned: tab.pinned,
+        active: index === 0,
+        muted: false,
+        discarded: false,
+        openerIndex: null,
+        cookieStoreId: null,
+        lastAccessed: null,
+        ...(tab.openedAt !== undefined ? { openedAt: tab.openedAt, openedAtExact: tab.openedAtExact !== false } : {}),
+      })),
+    });
+  }
+  return { windows, source: {}, capturedAt: now, ...(name ? { name } : {}) };
+}
+
+/** Chosen keys grouped by the window they sit in, in screen order. */
+export function groupChosen(windows: WindowView[], chosen: ReadonlySet<string>): { window: WindowView; tabs: TabView[] }[] {
+  const out: { window: WindowView; tabs: TabView[] }[] = [];
+  for (const win of windows) {
+    const tabs = win.tabs.filter((tab) => chosen.has(tab.key));
+    if (tabs.length > 0) out.push({ window: win, tabs });
+  }
+  return out;
+}
+
+/* Time ------------------------------------------------------------------------ */
+
+/**
+ * `06-Dec, 14:30` on a wide screen, `06-Dec 14:30` on a phone: day, short
+ * month in the reader's language, and a 24 hour time. No day name, no year.
+ */
+export function openedClock(when: number, options: { short?: boolean; locale?: string } = {}): string {
+  const date = new Date(when);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = date.toLocaleString(options.locale, { month: "short" }).replace(/\.$/, "");
+  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return options.short ? `${day}-${month} ${time}` : `${day}-${month}, ${time}`;
+}
+
+/**
+ * How long open, as parts the page turns into `12m`, `3h 10m`, `8d` or `2w`.
+ * Minutes under an hour, hours and minutes under a day, days under two weeks,
+ * weeks after that.
+ */
+export type DurationParts =
+  | { unit: "m"; m: number }
+  | { unit: "h"; h: number; m: number }
+  | { unit: "d"; d: number }
+  | { unit: "w"; w: number };
+
+export function durationParts(ms: number): DurationParts {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes < 60) return { unit: "m", m: minutes };
+  if (minutes < 24 * 60) return { unit: "h", h: Math.floor(minutes / 60), m: minutes % 60 };
+  const days = Math.floor(minutes / 1440);
+  if (days < 14) return { unit: "d", d: days };
+  return { unit: "w", w: Math.floor(days / 7) };
+}
+
+/** The oldest known opening in a window, or null when no tab says. */
+export function oldestOpened(tabs: { openedAt?: number }[]): number | null {
+  let oldest: number | null = null;
+  for (const tab of tabs) {
+    if (tab.openedAt === undefined) continue;
+    if (oldest === null || tab.openedAt < oldest) oldest = tab.openedAt;
+  }
+  return oldest;
+}
+
+/* Icons ----------------------------------------------------------------------- */
+
+export function hostOf(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    return host || url;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * What a site icon falls back to: the initials of the title's first two words,
+ * else the first letter of the host. `RL` for "Recipe: lentil soup", `M` for a
+ * page titled "mail.example.com" with nothing else to go on.
+ */
+export function initialsOf(title: string, url: string): string {
+  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length > 1) return `${firstChar(words[0] as string)}${firstChar(words[1] as string)}`.toUpperCase();
+  const host = hostOf(url);
+  return (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+}
+
+function firstChar(word: string): string {
+  return [...word][0] ?? "";
+}
+
+/** Up to `max` distinct sites, first seen first, for the row's little faces. */
+export function faces<T extends { url: string }>(tabs: T[], max = 3): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const tab of tabs) {
+    const host = hostOf(tab.url);
+    if (seen.has(host)) continue;
+    seen.add(host);
+    out.push(tab);
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+/** A stable tint for a letter avatar, picked from the host so a site keeps its colour. */
+export function tintOf(url: string, count = 8): number {
+  let sum = 0;
+  for (const char of hostOf(url)) sum = (sum + (char.codePointAt(0) ?? 0)) % 9973;
+  return sum % count;
+}
+
+/* Devices ---------------------------------------------------------------------- */
+
+export interface ComputerGroup<T> {
+  computer: string;
+  members: T[];
+}
+
+/**
+ * Browser profiles under their computer, in the order first met, so this
+ * browser's computer, which the caller puts first, stays first.
+ */
+export function groupByComputer<T>(items: T[], computerOf: (item: T) => string): ComputerGroup<T>[] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const name = computerOf(item);
+    const list = groups.get(name) ?? [];
+    list.push(item);
+    groups.set(name, list);
+  }
+  return [...groups].map(([computer, members]) => ({ computer, members }));
+}
+
+/* Duplicates ------------------------------------------------------------------- */
+
+export interface DuplicateSet {
+  url: string;
+  title: string;
+  /** Every copy, first first. The first is kept. */
+  copies: TabView[];
+}
+
+/** Tabs open more than once in this browser, by the same rule an export dedupes with. */
+export function openDuplicates(windows: WindowView[]): DuplicateSet[] {
+  const found = new Map<string, DuplicateSet>();
+  for (const win of windows) {
+    for (const tab of win.tabs) {
+      const key = dedupeKey(tab.url);
+      const set = found.get(key) ?? { url: tab.url, title: tab.title, copies: [] };
+      set.copies.push(tab);
+      found.set(key, set);
+    }
+  }
+  return [...found.values()].filter((set) => set.copies.length > 1);
+}
+
+/** How many extra copies a session holds: what removing its duplicates would remove. */
+export function extraCopies(session: Session): number {
+  const seen = new Set<string>();
+  let extra = 0;
+  for (const win of session.windows) {
+    for (const tab of win.tabs) {
+      const key = dedupeKey(tab.url);
+      if (seen.has(key)) extra += 1;
+      else seen.add(key);
+    }
+  }
+  return extra;
+}
+
+/** The session with every repeat removed, the first copy kept where it was. */
+export function withoutDuplicates(session: Session): Session {
+  const seen = new Set<string>();
+  const windows: SessionWindow[] = [];
+  for (const win of session.windows) {
+    const tabs = win.tabs.filter((tab) => {
+      const key = dedupeKey(tab.url);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (tabs.length === 0) continue;
+    const used = new Set(tabs.map((tab) => tab.groupKey).filter(Boolean));
+    windows.push({
+      ...win,
+      key: `w${windows.length + 1}`,
+      groups: win.groups.filter((group) => used.has(group.key)),
+      tabs: tabs.map((tab, index) => ({ ...tab, index, openerIndex: null })),
+    });
+  }
+  return { ...session, windows };
+}
+
+/* Choosing --------------------------------------------------------------------- */
+
+/** Every key from one to the other, inclusive, in screen order. Empty if either is not shown. */
+export function rangeKeys(order: string[], from: string, to: string): string[] {
+  const a = order.indexOf(from);
+  const b = order.indexOf(to);
+  if (a < 0 || b < 0) return [];
+  return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
+/** All, some or none of a window's tabs chosen, for its tri-state box. */
+export function chosenState(keys: string[], chosen: ReadonlySet<string>): "all" | "some" | "none" {
+  let count = 0;
+  for (const key of keys) if (chosen.has(key)) count += 1;
+  if (count === 0) return "none";
+  return count === keys.length ? "all" : "some";
+}
+
+/** A web address without its scheme, and anything else as it is, cut to 90 characters. */
+export function shortUrl(url: string): string {
+  const shortened = url.replace(/^https?:\/\//i, "");
+  return shortened.length > 90 ? `${shortened.slice(0, 87)}...` : shortened;
+}
+
+/**
+ * The chosen tabs out of the session they came from, keeping what the rows do
+ * not show: groups, last used times, mute. A tab whose position no longer
+ * holds the same address, because the browser moved on between two reads, is
+ * rebuilt from its row instead, so nothing chosen is dropped.
+ */
+export function pickFromSession(session: Session | null, picks: TabView[], now: number): Session {
+  const byWindow = new Map<number, TabView[]>();
+  for (const pick of picks) {
+    const list = byWindow.get(pick.w) ?? [];
+    list.push(pick);
+    byWindow.set(pick.w, list);
+  }
+  const windows: SessionWindow[] = [];
+  for (const [w, list] of [...byWindow].sort((a, b) => a[0] - b[0])) {
+    const source = session?.windows[w];
+    const tabs: SessionTab[] = [];
+    const missing: TabView[] = [];
+    for (const pick of list.sort((a, b) => a.t - b.t)) {
+      const found = source?.tabs[pick.t];
+      if (found && found.url === pick.url) tabs.push(found);
+      else missing.push(pick);
+    }
+    const rebuilt = sessionOfViews([{ tabs: missing }], now).windows[0]?.tabs ?? [];
+    const all = [...tabs, ...rebuilt];
+    if (all.length === 0) continue;
+    const used = new Set(all.map((tab) => tab.groupKey).filter(Boolean));
+    windows.push({
+      ...(source ?? { focused: false, incognito: false, type: "normal" as const, groups: [] }),
+      key: `w${windows.length + 1}`,
+      groups: (source?.groups ?? []).filter((group) => used.has(group.key)),
+      tabs: all.map((tab, index) => ({ ...tab, index, openerIndex: null })),
+    });
+  }
+  return { windows, source: session?.source ?? {}, capturedAt: now };
+}
