@@ -1,6 +1,6 @@
 # Implementation plan: one Sessions page, devices and profiles, send between devices, support attachments
 
-Written 2026-12-14T19:51:09+00:00. Approved design: version 4 of the clickable preview the owner signed off on 2026-12-14 (four rounds, v1 to v4). Owner decisions taken with it: drag to copy with Shift to move (Table D1 option A), computer and profile names asked once on each browser profile after it can read the account (Table M2 option A), required email and attachments with a privacy policy update in the same change (Table R3 option A).
+Written 2026-12-14T19:51:09+00:00. Approved design: version 4 of the clickable preview the owner signed off on 2026-12-14 (four rounds, v1 to v4), kept beside this file as [sessions-redesign-preview-v4.html](sessions-redesign-preview-v4.html). Open it in a browser; its layout, wording and behaviour are the target, its sample data and simulated actions are not. Owner decisions taken with it: drag to copy with Shift to move (Table D1 option A), computer and profile names asked once on each browser profile after it can read the account (Table M2 option A), required email and attachments with a privacy policy update in the same change (Table R3 option A).
 
 Tasks: T-722, T-723, T-724, T-725, T-726 in [ROADMAP.md](../ROADMAP.md) Table R1. Decisions: ADR-056 to ADR-061 in [DECISIONS.md](../DECISIONS.md). This file is the build brief. When the build and this file disagree, the ADRs win and this file is corrected.
 
