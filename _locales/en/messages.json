@@ -86,9 +86,6 @@
       }
     }
   },
-  "unitMilliseconds": {
-    "message": "ms"
-  },
   "windowOrdinal": {
     "message": "Window $number$",
     "placeholders": {
@@ -138,12 +135,6 @@
         "content": "$1"
       }
     }
-  },
-  "optionsRecoverLabel": {
-    "message": "Recover suspended tabs"
-  },
-  "optionsRecoverHint": {
-    "message": "Finds the real address of a tab another extension parked to save memory."
   },
   "copyButton": {
     "message": "Copy"
@@ -684,15 +675,6 @@
   "clipboardRefused": {
     "message": "The clipboard was refused. Select the addresses and copy them."
   },
-  "optionsBatchLabel": {
-    "message": "Open in batches of"
-  },
-  "optionsBatchPausing": {
-    "message": "tabs, pausing"
-  },
-  "optionsBatchHint": {
-    "message": "Smaller batches and a longer pause keep the browser responsive on an older machine."
-  },
   "themeSystem": {
     "message": "System"
   },
@@ -702,25 +684,11 @@
   "themeDark": {
     "message": "Dark"
   },
-  "shortcutsLabel": {
-    "message": "Keyboard shortcuts"
-  },
-  "shortcutsHint": {
-    "message": "Your browser owns these keys. Change them there."
-  },
   "shortcutsNone": {
     "message": "This browser does not report keyboard shortcuts."
   },
   "shortcutUnset": {
     "message": "not set"
-  },
-  "optionsVersion": {
-    "message": "TabsPack $version$.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
   },
   "optionsPrivacy": {
     "message": "No tracking. Your tabs leave this browser only when you export a file or turn on sync, and sync encrypts them here first, so we cannot read them. The only other thing TabsPack sends is a message you have written and pressed Send on."
@@ -730,9 +698,6 @@
   },
   "optionsResetDone": {
     "message": "Every setting is back to its default."
-  },
-  "optionsSaved": {
-    "message": "Saved"
   },
   "startupFailed": {
     "message": "TabsPack could not start on this page: $reason$",
@@ -750,16 +715,8 @@
     "message": "About",
     "description": "Rail item for the about pane."
   },
-  "settingsLead": {
-    "message": "Changes save as you make them.",
-    "description": "Line at the top of the settings pane, saying where the other settings are."
-  },
-  "optionsPace": {
-    "message": "Restore speed",
-    "description": "Heading for the batch size and pause settings."
-  },
   "optionsResetHint": {
-    "message": "Puts every option back to its default. Snapshots, files and sync are not touched. You can undo it.",
+    "message": "Puts every setting back to its default. Saved sessions, files and sync are not touched. You can undo it.",
     "description": "Reassurance beside the reset button."
   },
   "groupsNeededExport": {
@@ -850,53 +807,14 @@
   "taskSupport": {
     "message": "Support"
   },
-  "supportLegend": {
-    "message": "Get in touch"
-  },
-  "supportLead": {
-    "message": "Tell us what broke or what would help. A real person reads these."
-  },
-  "supportTopicLabel": {
-    "message": "About"
-  },
-  "supportTopicBroken": {
-    "message": "Problem"
-  },
-  "supportTopicIdea": {
-    "message": "Idea"
-  },
-  "supportTopicQuestion": {
-    "message": "Question"
-  },
-  "supportTopicOther": {
-    "message": "Other"
-  },
   "supportMessageLabel": {
     "message": "Message"
   },
   "supportMessagePlaceholder": {
-    "message": "What happened?"
-  },
-  "supportMessageHint": {
-    "message": "What you did, what you expected, and what happened instead."
-  },
-  "supportReplyLabel": {
-    "message": "Your email"
-  },
-  "supportReplyHint": {
-    "message": "Optional. Without it we cannot reply."
-  },
-  "supportReplyBad": {
-    "message": "That does not look like an email address."
-  },
-  "supportIncludeContext": {
-    "message": "Include which browser I am using"
+    "message": "What happened, and what did you expect?"
   },
   "supportSend": {
     "message": "Send"
-  },
-  "supportMailApp": {
-    "message": "Use my email app"
   },
   "supportSending": {
     "message": "Sending…"
@@ -909,24 +827,6 @@
         "example": "you@example.com"
       }
     }
-  },
-  "supportSentNoReply": {
-    "message": "Sent. Thank you. You did not leave an email address, so we cannot write back."
-  },
-  "supportRelayDenied": {
-    "message": "TabsPack was not allowed to connect, so the message is going to your email app instead."
-  },
-  "supportRelayBusy": {
-    "message": "Our inbox is taking too many messages right now, so this one is going to your email app instead."
-  },
-  "supportRelayFailed": {
-    "message": "That did not reach us, so the message is going to your email app instead."
-  },
-  "supportCopy": {
-    "message": "Copy instead"
-  },
-  "supportSendHint": {
-    "message": "Send delivers it to us directly. It is the only part of TabsPack that uses the internet, so your browser asks your permission the first time. Say no and the message goes to your email app instead."
   },
   "supportHandedOff": {
     "message": "Your email app is open with the message ready to send to $to$.",
@@ -951,9 +851,6 @@
         "example": "support@palworks.ai"
       }
     }
-  },
-  "supportFailed": {
-    "message": "That did not go through. Copy the message and email it instead."
   },
   "ratingTitle": {
     "message": "Is TabsPack working out for you?"
@@ -1083,17 +980,6 @@
   "syncNeverUpdated": {
     "message": "Nothing sent yet"
   },
-  "syncBrowserOnOs": {
-    "message": "$browser$ on $os$",
-    "placeholders": {
-      "browser": {
-        "content": "$1"
-      },
-      "os": {
-        "content": "$2"
-      }
-    }
-  },
   "syncUnnamedDevice": {
     "message": "Unnamed device"
   },
@@ -1125,9 +1011,6 @@
       }
     }
   },
-  "syncUpdatedNow": {
-    "message": "Up to date"
-  },
   "syncRefreshing": {
     "message": "Checking your devices"
   },
@@ -1137,34 +1020,8 @@
   "syncDeviceEmpty": {
     "message": "This device has not sent its tabs yet."
   },
-  "syncThisDevice": {
-    "message": "This device"
-  },
-  "syncRefresh": {
-    "message": "Refresh"
-  },
-  "syncRemoveDevice": {
-    "message": "Remove device"
-  },
-  "syncRemoveConfirm": {
-    "message": "Press again to remove"
-  },
-  "syncRemoved": {
-    "message": "Removed $name$. It is signed out of sync, and its tabs are gone from the server.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "syncDevicesLegend": {
     "message": "Your devices"
-  },
-  "syncSignInLegend": {
-    "message": "Sync your tabs across browsers"
-  },
-  "syncSignInLead": {
-    "message": "See the open tabs of your other browsers and computers, and open them here. They are encrypted on this device before they leave, so we cannot read them. There is no password to remember."
   },
   "syncStep": {
     "message": "Step $step$ of 2",
@@ -1202,35 +1059,6 @@
   },
   "syncDifferentEmail": {
     "message": "Use a different email"
-  },
-  "syncDeviceNameLabel": {
-    "message": "Device name"
-  },
-  "syncDeviceNameHint": {
-    "message": "Shown on your other devices. Only your devices can read it."
-  },
-  "syncNowOn": {
-    "message": "Sync is on. Your other devices see this browser's tabs now, and again a few minutes after they change."
-  },
-  "syncAccountLegend": {
-    "message": "Sync account"
-  },
-  "syncSignedInAs": {
-    "message": "Signed in as $email$. This browser shows as $name$.",
-    "placeholders": {
-      "email": {
-        "content": "$1"
-      },
-      "name": {
-        "content": "$2"
-      }
-    }
-  },
-  "syncSignOut": {
-    "message": "Sign out"
-  },
-  "syncSignedOutDone": {
-    "message": "Signed out. This browser's tabs were removed from sync."
   },
   "syncResetSummary": {
     "message": "Start fresh"
@@ -1360,17 +1188,11 @@
   "syncFreshNeedsCode": {
     "message": "To confirm, we emailed you a code. Enter it, then press Start fresh."
   },
-  "syncDoneTitle": {
-    "message": "Sync is on"
-  },
   "syncDoneCreatedLead": {
     "message": "This browser now holds the key that encrypts your tabs. Turn on sync in another browser and approve it here."
   },
   "syncDoneJoinedLead": {
     "message": "This browser was approved. Its tabs are encrypted with the same key as your other devices."
-  },
-  "syncDoneButton": {
-    "message": "Show my devices"
   },
   "syncRequestTitle": {
     "message": "A new browser wants to sync"
@@ -1502,25 +1324,6 @@
       }
     }
   },
-  "optionsPaceHint": {
-    "message": "How fast a restore opens tabs. Gentle suits an older machine."
-  },
-  "speedGentle": {
-    "message": "Gentle",
-    "description": "Restore speed preset: small batches, longer pauses."
-  },
-  "speedBalanced": {
-    "message": "Balanced",
-    "description": "Restore speed preset: the default."
-  },
-  "speedFast": {
-    "message": "Fast",
-    "description": "Restore speed preset: large batches, no pause."
-  },
-  "speedCustom": {
-    "message": "Custom",
-    "description": "Restore speed when the stored numbers match no preset, and the disclosure holding those numbers."
-  },
   "shortcutsChange": {
     "message": "Change in browser"
   },
@@ -1536,9 +1339,6 @@
   },
   "undoButton": {
     "message": "Undo"
-  },
-  "optionsResetUndone": {
-    "message": "Your earlier settings are back."
   },
   "taskSessions": {
     "message": "Sessions",
@@ -2654,6 +2454,550 @@
     "placeholders": {
       "tabs": {
         "content": "$1"
+      }
+    }
+  },
+  "syncSwitchLabel": {
+    "message": "Sync tabs across devices"
+  },
+  "syncLineOff": {
+    "message": "Off. Only this browser shows on Sessions."
+  },
+  "syncLineSigningIn": {
+    "message": "Sign in with your email to turn it on."
+  },
+  "syncLineJoining": {
+    "message": "Almost on. Approve this browser on a device that already syncs."
+  },
+  "syncLineOn": {
+    "message": "On as $email$. Tabs update by themselves, encrypted before they leave this browser.",
+    "placeholders": {
+      "email": {
+        "content": "$1",
+        "example": "you@example.com"
+      }
+    }
+  },
+  "syncOffPending": {
+    "message": "Sync is off. This browser's tabs leave the server in a moment; the tabs here are kept."
+  },
+  "renameComputer": {
+    "message": "Rename $computer$",
+    "description": "The pencil on this browser's computer in the device list.",
+    "placeholders": {
+      "computer": {
+        "content": "$1",
+        "example": "Home PC"
+      }
+    }
+  },
+  "renameProfile": {
+    "message": "Rename the $profile$ profile",
+    "description": "The pencil on this browser's own profile row.",
+    "placeholders": {
+      "profile": {
+        "content": "$1",
+        "example": "Personal"
+      }
+    }
+  },
+  "renameTip": {
+    "message": "Rename"
+  },
+  "removeTip": {
+    "message": "Remove"
+  },
+  "removeDeviceNamed": {
+    "message": "Remove $device$",
+    "placeholders": {
+      "device": {
+        "content": "$1",
+        "example": "Edge, Work profile on Office laptop"
+      }
+    }
+  },
+  "profileOn": {
+    "message": "$browser$, $profile$ profile on $computer$",
+    "placeholders": {
+      "browser": {
+        "content": "$1",
+        "example": "Edge"
+      },
+      "profile": {
+        "content": "$2",
+        "example": "Work"
+      },
+      "computer": {
+        "content": "$3",
+        "example": "Office laptop"
+      }
+    }
+  },
+  "computerNameLabel": {
+    "message": "Computer name"
+  },
+  "profileNameLabel": {
+    "message": "Profile name"
+  },
+  "computerRenamed": {
+    "message": "Renamed this computer to $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "Home PC"
+      }
+    }
+  },
+  "computerRenamedOthers": {
+    "message": "This browser now says it is on $name$. Your other browsers on this computer keep the old name until you rename it in them too.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "Home PC"
+      }
+    }
+  },
+  "profileRenamed": {
+    "message": "Renamed this profile to $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "Work"
+      }
+    }
+  },
+  "deviceRemovedPending": {
+    "message": "Removed $device$. It is signed out of sync, and its tabs leave the server.",
+    "placeholders": {
+      "device": {
+        "content": "$1",
+        "example": "Edge, Work profile on Office laptop"
+      }
+    }
+  },
+  "deviceRemoveFailed": {
+    "message": "$device$ was not removed: $reason$",
+    "placeholders": {
+      "device": {
+        "content": "$1",
+        "example": "Edge, Work profile on Office laptop"
+      },
+      "reason": {
+        "content": "$2",
+        "example": "You are offline. Try again when you are back online."
+      }
+    }
+  },
+  "savingTitle": {
+    "message": "Saving"
+  },
+  "autosaveLabel": {
+    "message": "Save sessions automatically"
+  },
+  "autosaveHint": {
+    "message": "Always on, so a crash or a closed window never loses your tabs."
+  },
+  "autosave5": {
+    "message": "Every 5 minutes"
+  },
+  "autosave15": {
+    "message": "Every 15 minutes"
+  },
+  "autosave30": {
+    "message": "Every 30 minutes"
+  },
+  "autosave60": {
+    "message": "Every hour"
+  },
+  "autosave1440": {
+    "message": "Every day"
+  },
+  "autosave10080": {
+    "message": "Every week"
+  },
+  "autosaveCustom": {
+    "message": "Custom"
+  },
+  "autosaveEvery": {
+    "message": "Save every"
+  },
+  "autosaveUnit": {
+    "message": "Unit"
+  },
+  "unitMinutes": {
+    "message": "minutes"
+  },
+  "unitHours": {
+    "message": "hours"
+  },
+  "unitDays": {
+    "message": "days"
+  },
+  "autosaveRange": {
+    "message": "Choose from 1 minute to 7 days, in whole numbers."
+  },
+  "autosaveSaved": {
+    "message": "Sessions are saved $every$.",
+    "placeholders": {
+      "every": {
+        "content": "$1",
+        "example": "every 15 minutes"
+      }
+    }
+  },
+  "unit_everyMinutes_one": {
+    "message": "every minute"
+  },
+  "unit_everyMinutes_other": {
+    "message": "every $count$ minutes",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "45"
+      }
+    }
+  },
+  "unit_everyHours_one": {
+    "message": "every hour"
+  },
+  "unit_everyHours_other": {
+    "message": "every $count$ hours",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "unit_everyDays_one": {
+    "message": "every day"
+  },
+  "unit_everyDays_other": {
+    "message": "every $count$ days",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "keepBefore": {
+    "message": "Keep the last"
+  },
+  "keepAfter": {
+    "message": "automatic saves. Ones you save yourself are never removed."
+  },
+  "keepLabel": {
+    "message": "How many automatic saves to keep"
+  },
+  "keepRange": {
+    "message": "Choose a whole number from $min$ to $max$.",
+    "placeholders": {
+      "min": {
+        "content": "$1",
+        "example": "1"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "unit_keepSaves_one": {
+    "message": "Keeping the last automatic save."
+  },
+  "unit_keepSaves_other": {
+    "message": "Keeping the last $count$ automatic saves.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "shortcutLabel": {
+    "message": "Keyboard shortcut"
+  },
+  "shortcutsChangeShort": {
+    "message": "Change"
+  },
+  "namingTitle": {
+    "message": "Name this browser"
+  },
+  "namingLead": {
+    "message": "Your devices are grouped by these names. Only your devices can read them."
+  },
+  "namingComputerLabel": {
+    "message": "Which computer is this?"
+  },
+  "namingNewComputer": {
+    "message": "A new computer"
+  },
+  "namingNewComputerName": {
+    "message": "New computer name"
+  },
+  "namingProfileLabel": {
+    "message": "Name this profile"
+  },
+  "namingProfileHint": {
+    "message": "For example Personal or Work."
+  },
+  "namingSave": {
+    "message": "Save names"
+  },
+  "namingClose": {
+    "message": "Close and keep these names"
+  },
+  "namingSaved": {
+    "message": "Saved. This browser shows as the $profile$ profile on $computer$.",
+    "placeholders": {
+      "profile": {
+        "content": "$1",
+        "example": "Personal"
+      },
+      "computer": {
+        "content": "$2",
+        "example": "Home PC"
+      }
+    }
+  },
+  "supportSubjectLabel": {
+    "message": "Subject"
+  },
+  "supportSubjectPlaceholder": {
+    "message": "Something is broken / Idea / Question"
+  },
+  "supportSubjectMissing": {
+    "message": "Add a short subject."
+  },
+  "supportMessageShort": {
+    "message": "Write a few more words, at least 10 characters, so we know how to help."
+  },
+  "supportCount": {
+    "message": "$count$ / $max$",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "120"
+      },
+      "max": {
+        "content": "$2",
+        "example": "4000"
+      }
+    }
+  },
+  "supportEmailLabel": {
+    "message": "Email, so we can reply"
+  },
+  "supportEmailPlaceholder": {
+    "message": "you@example.com"
+  },
+  "supportEmailMissing": {
+    "message": "Add your email so we can reply."
+  },
+  "supportEmailBad": {
+    "message": "That address looks incomplete, for example you@example.com."
+  },
+  "supportFilesLabel": {
+    "message": "Screenshots or a screen recording"
+  },
+  "supportDropHint": {
+    "message": "Drop files here. PNG, JPEG, WebP or GIF up to $image$ MB, MP4 or WebM up to $video$ MB. Up to $files$ files.",
+    "placeholders": {
+      "image": {
+        "content": "$1",
+        "example": "10"
+      },
+      "video": {
+        "content": "$2",
+        "example": "20"
+      },
+      "files": {
+        "content": "$3",
+        "example": "3"
+      }
+    }
+  },
+  "supportAttach": {
+    "message": "Attach"
+  },
+  "supportFileRemove": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "screenshot.png"
+      }
+    }
+  },
+  "supportFileRemoveTip": {
+    "message": "Remove"
+  },
+  "supportFileType": {
+    "message": "\"$name$\" is not a PNG, JPEG, WebP, GIF, MP4 or WebM file.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "drawing.svg"
+      }
+    }
+  },
+  "supportFileTooLarge": {
+    "message": "\"$name$\" is too big. Images can be up to $image$ MB and videos up to $video$ MB.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "recording.mp4"
+      },
+      "image": {
+        "content": "$2",
+        "example": "10"
+      },
+      "video": {
+        "content": "$3",
+        "example": "20"
+      }
+    }
+  },
+  "supportFileTooMany": {
+    "message": "Only $files$ files can be attached. Remove one to add another.",
+    "placeholders": {
+      "files": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "supportFileTotal": {
+    "message": "\"$name$\" would take the files over $total$ MB together. Remove one to make room.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "recording.mp4"
+      },
+      "total": {
+        "content": "$2",
+        "example": "25"
+      }
+    }
+  },
+  "supportFileUnreadable": {
+    "message": "That file could not be read. Try saving it again, then attach it."
+  },
+  "supportStillReading": {
+    "message": "Still reading the attached files. Press Send again in a moment."
+  },
+  "sizeKb": {
+    "message": "$size$ KB",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "240"
+      }
+    }
+  },
+  "sizeMb": {
+    "message": "$size$ MB",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.2"
+      }
+    }
+  },
+  "supportDetailsSummary": {
+    "message": "What the details include"
+  },
+  "supportIncludeDetails": {
+    "message": "Include version and browser details"
+  },
+  "supportRelayDeniedShort": {
+    "message": "TabsPack was not allowed to connect."
+  },
+  "supportRelayBusyShort": {
+    "message": "Our inbox is taking too many messages right now."
+  },
+  "supportRelayFailedShort": {
+    "message": "That did not reach us."
+  },
+  "supportAttachmentsLeftOut": {
+    "message": "Your attachments were not included: attach them in the email."
+  },
+  "supportFailedRetry": {
+    "message": "That did not go through. Press Retry, or write to $to$ yourself. Your message is still here.",
+    "placeholders": {
+      "to": {
+        "content": "$1",
+        "example": "support@palworks.ai"
+      }
+    }
+  },
+  "barRetry": {
+    "message": "Retry"
+  },
+  "rateTitle": {
+    "message": "Enjoying TabsPack?"
+  },
+  "rateText": {
+    "message": "A review helps other people find it."
+  },
+  "rateButton": {
+    "message": "Review on the Chrome Web Store"
+  },
+  "aboutVersion": {
+    "message": "TabsPack $version$",
+    "placeholders": {
+      "version": {
+        "content": "$1",
+        "example": "1.3.0"
+      }
+    }
+  },
+  "aboutLicence": {
+    "message": "Free and open source under AGPL 3.0."
+  },
+  "aboutWhatsNew": {
+    "message": "What's new"
+  },
+  "aboutPrivacy": {
+    "message": "Privacy"
+  },
+  "aboutRead": {
+    "message": "Read"
+  },
+  "aboutReadPrivacy": {
+    "message": "Read the privacy policy"
+  },
+  "deviceRenameFailed": {
+    "message": "That name was not saved because this browser is signed out of sync. Turn sync on again, then rename it."
+  },
+  "syncThisBrowserNamed": {
+    "message": "This browser: $browser$, $profile$ profile on $computer$",
+    "placeholders": {
+      "browser": {
+        "content": "$1",
+        "example": "Chrome"
+      },
+      "profile": {
+        "content": "$2",
+        "example": "Personal"
+      },
+      "computer": {
+        "content": "$3",
+        "example": "Home PC"
+      }
+    }
+  },
+  "browserProfile": {
+    "message": "$browser$, $profile$ profile",
+    "placeholders": {
+      "browser": {
+        "content": "$1",
+        "example": "Edge"
+      },
+      "profile": {
+        "content": "$2",
+        "example": "Work"
       }
     }
   }

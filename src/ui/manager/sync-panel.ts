@@ -1,21 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Sync on the Settings page, tasks T-719 and T-720, moved here from the retired
- * Devices pane by T-722 (ADR-056): sign in, getting the key, approving other
- * browsers, the list of devices with Remove, and the account. The devices'
- * tabs are on the Sessions page now, under Open now. Lane 4 rebuilds this
- * section; until then it works exactly as it did on the Devices pane.
+ * Sync on the Settings page, tasks T-719, T-720 and T-724, rebuilt by lane 4
+ * of the Sessions redesign (ADR-056, ADR-059).
  *
- * Signed out, it is a two step sign in: an email, and the code sent to it.
- * Then the first device makes the key by itself, and every later one shows a
- * two digit number and waits to be approved on a device that already syncs
- * (ADR-053). Signed in, it is the list of devices, and above it a banner for
- * each browser waiting to join.
+ * One switch. Off and pressed, it opens the sign in where it is: an email, the
+ * code sent to it, then the first device makes the key by itself and every
+ * later one shows a two digit number and waits to be approved on a device that
+ * already syncs (ADR-053). On, it is the list of devices, grouped by computer:
+ * each computer with its icon and name, each browser profile beneath it with
+ * its browser, profile name and when it last synced. This browser's computer
+ * and profile can be renamed here through `setDeviceNames`; every other
+ * browser profile has a bin. Above the list, a banner for each browser waiting
+ * to join.
+ *
+ * Removing a device and turning sync off cannot be taken back by the server,
+ * so both are deferred: the row goes at once with Undo in the bar, and the
+ * request is made when the message leaves without Undo being pressed, or when
+ * the page is hidden. Undo is honest because nothing has happened yet.
  *
  * The sync host is asked for inside the click on "Email me a code", with
  * nothing awaited before it, because Chromium honours a permission request only
- * inside the gesture that caused it. The Firefox data consent and its retry for
- * versions 115 to 139 are in the adapter, as for the support pane.
+ * inside the gesture that caused it.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import {
@@ -25,11 +30,9 @@ import {
   denyJoinRequest,
   emailLooksUsable,
   listJoinRequests,
-  osName,
   pollJoin,
   refreshDevices,
   removeDevice,
-  renameDevice,
   requestCode,
   requestResetCode,
   runSync,
@@ -38,40 +41,59 @@ import {
   startFresh,
   syncStatus,
   verifyCode,
+  osName,
   type KeyStep,
   type PendingJoin,
   type SyncStatus,
 } from "../../core/sync/engine.js";
 import { randomId } from "../../core/sync/crypto.js";
+import { deviceNames, labelComputer, labelProfile, setDeviceNames } from "../../core/sync/names.js";
 import { loadCache, type CachedDevice, type SyncCache } from "../../core/sync/state.js";
-import { SYNC_DATA_COLLECTION, SYNC_PERMISSION, createTransport, type SyncError } from "../../core/sync/transport.js";
-import { clear, el, must } from "../shared/dom.js";
-import { t } from "../shared/i18n.js";
+import { SYNC_DATA_COLLECTION, SYNC_PERMISSION, createTransport } from "../../core/sync/transport.js";
+import { el, must } from "../shared/dom.js";
 import { clearReport, renderError, renderNote, renderSuccess } from "../shared/report-view.js";
-import {
-  browserOnOs,
-  clock,
-  deviceMeta,
-  deviceName,
-  errorText,
-  joinWords,
-  renderJoinRequests,
-  wireCodeInput,
-} from "../shared/sync-view.js";
+import { ago, errorText, joinWords, renderJoinRequests, wireCodeInput } from "../shared/sync-view.js";
+import { plural, t } from "../shared/i18n.js";
+import type { FeedbackBar } from "./feedback-bar.js";
+import { groupByComputer, tintOf } from "./sessions-model.js";
+import { stroke } from "./sessions-icons.js";
 
 export interface SyncPanel {
-  /** Paints sync again, after the Sessions page refreshed or signed in elsewhere. */
+  /** Paints sync again: the Settings page was shown, or the Sessions page changed something. */
   render(): Promise<void>;
+  /** "Turn on sync" from Sessions or the popup: the sign in, open, with the email field focused. */
+  turnOn(): void;
 }
 
-type Step = "email" | "code" | "join" | "done";
+export interface SyncHooks {
+  /** Something the Sessions page shows changed: devices, names, signed in or out. */
+  changed(): void;
+  /** The key just arrived, or the page opened with names never asked: show the naming card. */
+  askNames(): void;
+}
+
+type Step = "email" | "code" | "join";
 
 /** How often a waiting browser asks whether it was approved, while the page shows. */
 const POLL_MS = 3000;
 
-export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void }): SyncPanel {
+/** A browser profile in the list: this one from its own state, the others from the cache. */
+interface ProfileRow {
+  deviceId: string;
+  self: boolean;
+  computer: string;
+  profile: string;
+  browser: string;
+  os: string;
+  syncedAt: number | null;
+  read: CachedDevice["read"];
+}
+
+export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: SyncHooks): SyncPanel {
   const ui = {
-    signin: must<HTMLElement>("#sync-signin"),
+    toggle: must<HTMLButtonElement>("#sync-switch"),
+    line: must<HTMLSpanElement>("#sync-line"),
+    flow: must<HTMLDivElement>("#sync-flow"),
     step: must<HTMLParagraphElement>("#sync-step"),
     emailForm: must<HTMLFormElement>("#sync-email-form"),
     email: must<HTMLInputElement>("#sync-email"),
@@ -82,8 +104,6 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     codeSubmit: must<HTMLButtonElement>("#sync-code-submit"),
     codeResend: must<HTMLButtonElement>("#sync-code-resend"),
     codeBack: must<HTMLButtonElement>("#sync-code-back"),
-    signinLegend: must<HTMLHeadingElement>("#sync-signin-legend"),
-    signinLead: must<HTMLParagraphElement>("#sync-signin-lead"),
     join: must<HTMLDivElement>("#sync-join"),
     joinTitle: must<HTMLHeadingElement>("#sync-join-title"),
     joinLead: must<HTMLParagraphElement>("#sync-join-lead"),
@@ -95,24 +115,14 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     freshCodeRow: must<HTMLDivElement>("#sync-fresh-code-row"),
     freshCode: must<HTMLInputElement>("#sync-fresh-code"),
     freshStart: must<HTMLButtonElement>("#sync-fresh-start"),
-    doneForm: must<HTMLFormElement>("#sync-done-form"),
-    doneLead: must<HTMLParagraphElement>("#sync-done-lead"),
-    deviceName: must<HTMLInputElement>("#sync-device-name"),
-    doneSubmit: must<HTMLButtonElement>("#sync-done-submit"),
     signinReport: must<HTMLDivElement>("#sync-signin-report"),
 
     requests: must<HTMLDivElement>("#sync-requests"),
-
-    devices: must<HTMLElement>("#sync-devices"),
-    status: must<HTMLSpanElement>("#sync-status"),
-    refresh: must<HTMLButtonElement>("#sync-refresh"),
     report: must<HTMLDivElement>("#sync-report"),
     fix: must<HTMLButtonElement>("#sync-fix"),
     list: must<HTMLUListElement>("#sync-device-list"),
 
-    account: must<HTMLElement>("#sync-account"),
-    accountLine: must<HTMLParagraphElement>("#sync-account-line"),
-    signout: must<HTMLButtonElement>("#sync-signout"),
+    account: must<HTMLDetailsElement>("#sync-reset"),
     resetSend: must<HTMLButtonElement>("#sync-reset-send"),
     resetCode: must<HTMLInputElement>("#sync-reset-code"),
     resetConfirm: must<HTMLButtonElement>("#sync-reset-confirm"),
@@ -123,15 +133,79 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
   /** The sign in in progress. Held in the page, because nothing about it is worth keeping. */
   let pendingEmail = "";
   let pendingDevice = "";
+  /** The switch was pressed while signed out: the sign in shows. */
+  let signingIn = false;
   let busy = false;
-  /** The 3 s poll while this browser waits to be approved. */
   let poller: ReturnType<typeof setInterval> | null = null;
-  /** Shown once after the key arrived, so the device can be named. */
-  let doneShown = false;
-  let defaultName = "";
+  let status: SyncStatus | null = null;
   let cache: SyncCache | null = null;
-  /** The device whose Remove was pressed once, waiting for the second press. */
-  let armed: string | null = null;
+  let self: { computer: string; profile: string; confirmed: boolean } | null = null;
+  let browser = "";
+  let os = "";
+  /** Removals and a sign out waiting for their Undo to run out. */
+  const removing = new Set<string>();
+  let leaving = false;
+  /** Which name is being edited in place. */
+  let editing: "computer" | "profile" | null = null;
+  /** The list is fetched once per showing, not on every paint. */
+  let fetching: Promise<void> | null = null;
+
+  /* The switch ----------------------------------------------------------------------- */
+
+  ui.toggle.addEventListener("click", () => {
+    if (busy) return;
+    if (!status || status.kind === "signed_out") {
+      if (signingIn) {
+        signingIn = false;
+        pendingEmail = "";
+        pendingDevice = "";
+        clearReport(ui.signinReport);
+        paint();
+        return;
+      }
+      turnOn();
+      return;
+    }
+    if (leaving) return;
+    turnOff();
+  });
+
+  function turnOn(): void {
+    if (status && status.kind !== "signed_out") return;
+    signingIn = true;
+    paint();
+    if (!ui.emailForm.hidden) ui.email.focus();
+  }
+
+  /** Sign out, deferred until the Undo in the bar runs out. */
+  function turnOff(): void {
+    leaving = true;
+    paint();
+    bar.say({
+      tone: "success",
+      text: t("syncOffPending"),
+      undo: async () => {
+        leaving = false;
+        paint();
+      },
+      settle: () => void leave(),
+    });
+  }
+
+  async function leave(): Promise<void> {
+    if (!leaving) return;
+    const result = await signOut(adapter, transport);
+    leaving = false;
+    if (!result.ok) {
+      bar.say({ tone: "error", text: result.error.code === "offline" ? t("syncErrSignOutOffline") : errorText(result.error) });
+      await render();
+      return;
+    }
+    cache = null;
+    ui.email.value = "";
+    hooks.changed();
+    await render();
+  }
 
   /* Sign in ------------------------------------------------------------------------ */
 
@@ -162,6 +236,8 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
   });
   ui.codeBack.addEventListener("click", () => {
     clearReport(ui.signinReport);
+    pendingEmail = "";
+    pendingDevice = "";
     showStep("email");
     ui.email.focus();
   });
@@ -179,20 +255,8 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
   );
   ui.freshStart.addEventListener("click", () => void beginFresh());
 
-  ui.doneForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void working(ui.doneSubmit, async () => {
-      const name = ui.deviceName.value.trim();
-      if (name !== "") await renameDevice(adapter, transport, name).catch(() => undefined);
-      doneShown = false;
-      await render({ tone: "success", text: t("syncNowOn") });
-      hooks.changed();
-    });
-  });
-
   /* Signed in ----------------------------------------------------------------------- */
 
-  ui.refresh.addEventListener("click", () => void refresh());
   ui.fix.addEventListener("click", () => {
     // Asked for in the click, as at sign in.
     const permitted = adapter.requestOrigins([SYNC_PERMISSION], SYNC_DATA_COLLECTION).catch(() => false);
@@ -205,7 +269,6 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     })();
   });
 
-  ui.signout.addEventListener("click", () => void leave());
   ui.resetSend.addEventListener("click", () => void sendResetCode());
   wireCodeInput(
     ui.resetCode,
@@ -214,75 +277,89 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
   );
   ui.resetConfirm.addEventListener("click", () => void reset());
 
-  // Coming back from the email app is when a new code or a changed device matters.
+  // Coming back from the email app is when a new code, a join request or a changed device matters.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !ui.devices.hidden) void refresh();
+    if (document.visibilityState === "hidden") {
+      // A deferred removal or sign out becomes final when the page goes away.
+      bar.settle();
+      return;
+    }
+    void render();
   });
 
   void start();
 
   async function start(): Promise<void> {
     const platform = await adapter.platform().catch(() => null);
-    defaultName = platform ? browserOnOs(platform.browser, osName(platform.os)) : "";
+    browser = platform?.browser ?? "";
+    os = platform ? osName(platform.os) : "";
     await render();
   }
 
   /** Paints whichever state sync is in, from storage, then fetches what it needs. */
-  async function render(note?: { tone: "success" | "note"; text: string }): Promise<void> {
-    const status = await syncStatus(adapter);
+  async function render(): Promise<void> {
+    status = await syncStatus(adapter);
     if (status.kind !== "needs_key") stopPolling();
-    if (status.kind === "ready" && doneShown) return;
-    ui.signin.hidden = status.kind === "ready" || status.kind === "no_permission";
-    ui.devices.hidden = status.kind !== "ready" && status.kind !== "no_permission";
-    ui.account.hidden = status.kind === "signed_out";
-    if (status.kind !== "signed_out") paintAccount(status);
-    if (status.kind !== "ready") renderJoinRequests(ui.requests, [], () => undefined);
-
-    if (status.kind === "signed_out") {
-      ui.email.value = ui.email.value || status.email;
-      showStep(pendingEmail && pendingDevice ? "code" : "email");
-      if (status.reason === "unauthorized") renderNote(ui.signinReport, t("syncErrUnauthorized"));
-      else if (note) say(ui.signinReport, note);
-      return;
-    }
+    if (status.kind !== "signed_out") signingIn = false;
+    cache = status.kind === "signed_out" ? null : await loadCache(adapter);
+    self = status.kind === "signed_out" ? null : await deviceNames(adapter);
+    paint();
     if (status.kind === "needs_key") {
       showStep("join");
       paintWaiting(status.reason === "key_mismatch", t("syncJoinPreparing"));
-      if (note) say(ui.signinReport, note);
       paintKeyStep(await setUpKey(adapter, transport));
       return;
     }
-    if (status.kind === "no_permission") {
-      clear(ui.list);
-      renderError(ui.report, t("syncErrNoPermission"));
-      ui.fix.textContent = t("syncAllowAction");
-      ui.fix.hidden = false;
-      ui.status.textContent = "";
-      return;
+    if (status.kind === "ready") {
+      if (self && !self.confirmed) hooks.askNames();
+      await refresh();
     }
-    ui.fix.hidden = true;
-    clearReport(ui.report);
-    if (note) say(ui.report, note);
-    cache = await loadCache(adapter);
-    paintList();
-    await refresh(note !== undefined);
+  }
+
+  /** Lays the section out for the state it is in. Fetches nothing. */
+  function paint(): void {
+    const kind = status?.kind ?? "signed_out";
+    const on = (kind !== "signed_out" && !leaving) || signingIn;
+    ui.toggle.setAttribute("aria-checked", on ? "true" : "false");
+    ui.line.textContent =
+      kind === "signed_out" || leaving
+        ? t(signingIn ? "syncLineSigningIn" : "syncLineOff")
+        : kind === "needs_key"
+          ? t("syncLineJoining")
+          : t("syncLineOn", status && status.kind !== "signed_out" ? status.state.email : "");
+
+    ui.flow.hidden = !(signingIn || (kind === "needs_key" && !leaving));
+    if (signingIn) {
+      showStep(pendingEmail && pendingDevice ? "code" : "email");
+      if (status?.kind === "signed_out" && status.reason === "unauthorized") renderNote(ui.signinReport, t("syncErrUnauthorized"));
+    }
+    if (status?.kind === "signed_out" && !ui.email.value) ui.email.value = status.email;
+
+    const listed = kind === "ready" && !leaving;
+    ui.list.hidden = !listed;
+    ui.account.hidden = !listed;
+    ui.fix.hidden = kind !== "no_permission" || leaving;
+    if (kind === "no_permission" && !leaving) renderError(ui.report, t("syncErrNoPermission"));
+    else if (!listed) clearReport(ui.report);
+    if (!listed) renderJoinRequests(ui.requests, [], () => undefined);
+    if (listed) paintList();
+    else ui.list.replaceChildren();
   }
 
   /* Getting the key: made here, or approved on another device ------------------------ */
 
-  function paintWaiting(again: boolean, status: string): void {
-    const words = joinWords(again);
-    ui.joinTitle.textContent = words.title;
-    ui.joinLead.textContent = words.lead;
+  function paintWaiting(again: boolean, words: string): void {
+    const shown = joinWords(again);
+    ui.joinTitle.textContent = shown.title;
+    ui.joinLead.textContent = shown.lead;
     ui.joinNumber.textContent = "";
     ui.joinNumber.hidden = true;
     ui.joinStatus.hidden = false;
     ui.joinStatus.dataset.state = "busy";
-    ui.joinStatusText.textContent = status;
+    ui.joinStatusText.textContent = words;
     ui.joinRetry.hidden = true;
   }
 
-  /** Paints where getting the key stands, and keeps polling while it waits. */
   function paintKeyStep(step: KeyStep): void {
     if (step.kind === "ready") {
       stopPolling();
@@ -332,22 +409,15 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     poller = null;
   }
 
-  /** The key is here: send this browser's tabs at once, then let it be named. */
+  /** The key is here: send this browser's tabs at once, show the list, and ask for names. */
   async function finishKey(created: boolean): Promise<void> {
     clearReport(ui.signinReport);
     await runSync(adapter, transport).catch(() => undefined);
-    const status = await syncStatus(adapter);
-    doneShown = true;
-    ui.signin.hidden = false;
-    ui.devices.hidden = true;
-    ui.account.hidden = true;
-    showStep("done");
-    ui.doneLead.textContent = t(created ? "syncDoneCreatedLead" : "syncDoneJoinedLead");
-    ui.deviceName.value = (status.kind === "signed_out" ? "" : status.state.deviceName) || defaultName;
-    ui.doneSubmit.focus();
+    bar.say({ tone: "success", text: t(created ? "syncDoneCreatedLead" : "syncDoneJoinedLead") });
+    hooks.changed();
+    await render();
   }
 
-  /** Start fresh from the join screen: the sign in just done is fresh enough, or a code. */
   async function beginFresh(): Promise<void> {
     const code = ui.freshCodeRow.hidden ? null : ui.freshCode.value;
     if (code !== null && !codeLooksUsable(code)) {
@@ -378,39 +448,13 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     });
   }
 
-  /* Approving other browsers --------------------------------------------------------- */
-
-  async function paintRequests(): Promise<void> {
-    const listed = await listJoinRequests(adapter, transport);
-    if (!listed.ok) return;
-    renderJoinRequests(ui.requests, listed.value, (request, approve, button) => {
-      void working(button, async () => {
-        const pending = listed.value.find((candidate) => candidate.joinId === request.joinId) as PendingJoin;
-        const result = approve
-          ? await approveJoinRequest(adapter, transport, pending)
-          : await denyJoinRequest(adapter, transport, pending.joinId);
-        if (!result.ok) renderError(ui.report, errorText(result.error));
-        else renderSuccess(ui.report, t(approve ? "syncRequestApproved" : "syncRequestDenied"));
-        await paintRequests();
-      });
-    });
-  }
-
-  function say(node: HTMLElement, note: { tone: "success" | "note"; text: string }): void {
-    if (note.tone === "success") renderSuccess(node, note.text);
-    else renderNote(node, note.text);
-  }
-
   function showStep(step: Step): void {
-    const signingIn = step === "email" || step === "code";
+    const entering = step === "email" || step === "code";
     ui.emailForm.hidden = step !== "email";
     ui.codeForm.hidden = step !== "code";
     ui.join.hidden = step !== "join";
-    ui.doneForm.hidden = step !== "done";
-    ui.step.hidden = !signingIn;
-    ui.signinLegend.hidden = !signingIn;
-    ui.signinLead.hidden = !signingIn;
-    ui.step.textContent = signingIn ? t("syncStep", String(step === "email" ? 1 : 2)) : "";
+    ui.step.hidden = !entering;
+    ui.step.textContent = entering ? t("syncStep", String(step === "email" ? 1 : 2)) : "";
     if (step === "email") paintEmail();
     if (step === "code") ui.codeSent.textContent = t("syncCodeSentTo", pendingEmail);
   }
@@ -450,7 +494,7 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
         email: pendingEmail,
         code: ui.code.value,
         deviceId: pendingDevice,
-        deviceName: defaultName,
+        deviceName: "",
       });
       if (!verified.ok) {
         renderError(ui.signinReport, errorText(verified.error));
@@ -462,123 +506,268 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
       }
       pendingEmail = "";
       pendingDevice = "";
+      signingIn = false;
       ui.code.value = "";
       ui.fresh.open = false;
       ui.freshCodeRow.hidden = true;
+      status = await syncStatus(adapter);
+      paint();
       showStep("join");
       paintWaiting(false, t("syncJoinPreparing"));
       paintKeyStep(await setUpKey(adapter, transport));
     });
   }
 
+  /* Approving other browsers --------------------------------------------------------- */
+
+  async function paintRequests(): Promise<void> {
+    const listed = await listJoinRequests(adapter, transport);
+    if (!listed.ok) return;
+    renderJoinRequests(ui.requests, listed.value, (request, approve, button) => {
+      void working(button, async () => {
+        const pending = listed.value.find((candidate) => candidate.joinId === request.joinId) as PendingJoin;
+        const result = approve
+          ? await approveJoinRequest(adapter, transport, pending)
+          : await denyJoinRequest(adapter, transport, pending.joinId);
+        if (!result.ok) bar.say({ tone: "error", text: errorText(result.error) });
+        else bar.say({ tone: "success", text: t(approve ? "syncRequestApproved" : "syncRequestDenied") });
+        await paintRequests();
+      });
+    });
+  }
+
   /* The device list ------------------------------------------------------------------ */
 
-  async function refresh(quiet = false): Promise<void> {
-    if (ui.devices.hidden) return;
-    ui.status.textContent = t("syncRefreshing");
-    ui.refresh.disabled = true;
-    try {
+  async function refresh(): Promise<void> {
+    if (fetching) return fetching;
+    fetching = (async () => {
       const view = await refreshDevices(adapter, transport);
       if (view.status.kind !== "ready") {
-        await render();
+        status = view.status;
+        paint();
         return;
       }
+      status = view.status;
       cache = view.cache;
-      ui.status.textContent = view.error ? t("syncAsOf", clock(cache?.fetchedAt ?? Date.now())) : t("syncUpdatedNow");
       if (view.error?.code === "offline" && !cache) renderError(ui.report, t("syncErrOfflineNoList"));
       else if (view.error) renderError(ui.report, errorText(view.error, cache?.fetchedAt ?? null));
-      else if (!quiet) paintProblem(view.status);
-      paintAccount(view.status);
-      paintList();
+      else {
+        const problem = view.status.state.lastError;
+        if (problem && problem.code !== "offline") renderError(ui.report, errorText(problem));
+        else clearReport(ui.report);
+      }
+      paint();
       hooks.changed();
       if (!view.error) await paintRequests();
-    } finally {
-      ui.refresh.disabled = false;
+    })().finally(() => {
+      fetching = null;
+    });
+    return fetching;
+  }
+
+  function rows(): ProfileRow[] {
+    if (!status || status.kind !== "ready") return [];
+    const selfId = status.state.deviceId;
+    const own = cache?.devices.find((device) => device.deviceId === selfId)?.label ?? null;
+    const list: ProfileRow[] = [
+      {
+        deviceId: selfId,
+        self: true,
+        computer: self?.computer || labelComputer(own) || t("thisComputer"),
+        profile: self?.profile || labelProfile(own),
+        browser: own?.browser || browser,
+        os: own?.os || os,
+        syncedAt: status.state.lastUploadAt,
+        read: "ok",
+      },
+    ];
+    for (const device of cache?.devices ?? []) {
+      if (device.deviceId === selfId || removing.has(device.deviceId)) continue;
+      list.push({
+        deviceId: device.deviceId,
+        self: false,
+        computer: labelComputer(device.label) || t("syncUnnamedDevice"),
+        profile: labelProfile(device.label),
+        browser: device.label?.browser ?? "",
+        os: device.label?.os ?? "",
+        syncedAt: device.updatedAt,
+        read: device.read,
+      });
     }
+    return list;
   }
 
-  /** Why the last upload did not go, when it did not: too many tabs, a full account. */
-  function paintProblem(status: SyncStatus): void {
-    const problem = status.kind === "ready" ? status.state.lastError : null;
-    if (problem && problem.code !== "offline") renderError(ui.report, errorText(problem));
-    else clearReport(ui.report);
-  }
-
-  function paintAccount(status: SyncStatus): void {
-    if (status.kind === "signed_out") return;
-    ui.accountLine.textContent = t("syncSignedInAs", status.state.email, status.state.deviceName || defaultName);
-  }
-
-  /** Each device, this one first, with Remove on every other one. */
+  /** Every browser profile under its computer, this browser's computer first. */
   function paintList(): void {
-    clear(ui.list);
-    const devices = cache?.devices ?? [];
-    const self = cache?.self ?? "";
-    const ordered = [...devices].sort((a, b) => (a.deviceId === self ? -1 : b.deviceId === self ? 1 : 0));
-    for (const device of ordered) {
-      const item = el("li", { class: "sync-device" });
-      if (device.read !== "ok" && device.read !== "empty") item.dataset.read = device.read;
-      const words = el("div", { class: "sync-device-words" });
-      words.appendChild(el("span", { class: "sync-device-name", text: deviceName(device) }));
+    const groups = groupByComputer(rows(), (row) => row.computer);
+    const items: HTMLLIElement[] = [];
+    for (const group of groups) {
+      const mine = group.members.some((row) => row.self);
+      const item = el("li", { class: "dgroup" });
+      const head = el("div", { class: "set dhead" });
+      head.appendChild(withClass(stroke("computer", 18), "devico"));
+      const words = el("div", { class: "stx" });
+      if (mine && editing === "computer") words.appendChild(nameField("computer", group.computer));
+      else words.appendChild(el("span", { class: "set-label", text: group.computer }));
+      const system = group.members.find((row) => row.os)?.os ?? "";
       words.appendChild(
-        el("span", {
-          class: "sync-device-meta",
-          text: device.read === "unreadable" ? t("syncCantRead") : deviceMeta(device),
-        }),
+        el("span", { class: "set-desc", text: [system, plural(group.members.length, "browserProfiles")].filter(Boolean).join(" · ") }),
       );
-      item.appendChild(words);
-      if (device.deviceId === self) item.appendChild(el("span", { class: "sync-badge", text: t("syncThisDevice") }));
-      else {
-        const remove = el("button", { class: "btn btn-secondary danger", attrs: { type: "button" } });
-        remove.textContent = t(armed === device.deviceId ? "syncRemoveConfirm" : "syncRemoveDevice");
-        remove.dataset.armed = armed === device.deviceId ? "true" : "false";
-        remove.setAttribute("aria-label", `${remove.textContent}: ${deviceName(device)}`);
-        remove.addEventListener("click", () => void removeOne(device, remove));
-        item.appendChild(remove);
+      head.appendChild(words);
+      const acts = el("div", { class: "dacts" });
+      if (mine && editing !== "computer") {
+        acts.appendChild(iconButton("pen", t("renameComputer", group.computer), t("renameTip"), () => edit("computer"), "computer"));
       }
-      ui.list.appendChild(item);
+      head.appendChild(acts);
+      item.appendChild(head);
+
+      const profiles = el("ul", { class: "dprofiles" });
+      for (const row of group.members) profiles.appendChild(profileItem(row));
+      item.appendChild(profiles);
+      items.push(item);
     }
-    if (ordered.length <= 1) ui.list.appendChild(el("li", { class: "hint", text: t("syncNoOtherDevices") }));
+    ui.list.replaceChildren(...items);
+    if (groups.length === 1 && groups[0]?.members.length === 1) {
+      ui.list.appendChild(el("li", { class: "hint dempty", text: t("syncNoOtherDevices") }));
+    }
+    ui.list.querySelector<HTMLInputElement>(".dname-input")?.focus();
   }
 
-  /** Two presses, because a removed device is signed out and its tabs leave the server. */
-  async function removeOne(device: CachedDevice, button: HTMLButtonElement): Promise<void> {
-    if (armed !== device.deviceId) {
-      armed = device.deviceId;
-      paintList();
-      return;
+  function profileItem(row: ProfileRow): HTMLLIElement {
+    const item = el("li", { class: "set drow" });
+    if (row.read !== "ok" && row.read !== "empty") item.dataset.read = row.read;
+    const badge = el("span", { class: "brb", text: (row.browser[0] ?? "?").toUpperCase(), attrs: { "aria-hidden": "true" } });
+    badge.dataset.tint = String(tintOf(row.browser || row.deviceId));
+    item.appendChild(badge);
+    const words = el("div", { class: "stx" });
+    const name = el("span", { class: "set-label dname" });
+    name.appendChild(el("span", { text: row.browser || t("syncUnnamedDevice") }));
+    if (row.self && editing === "profile") name.appendChild(nameField("profile", row.profile));
+    else name.appendChild(el("span", { class: "sub2", text: t("profileTag", row.profile) }));
+    if (row.self) name.appendChild(el("span", { class: "tag", text: t("thisBrowser") }));
+    words.appendChild(name);
+    const meta =
+      row.read === "unreadable"
+        ? t("syncCantRead")
+        : row.syncedAt
+          ? t("syncedWhen", ago(row.syncedAt))
+          : t("syncedNotYet");
+    words.appendChild(el("span", { class: "set-desc", text: meta }));
+    item.appendChild(words);
+
+    const acts = el("div", { class: "dacts" });
+    const label = t("profileOn", row.browser || t("syncUnnamedDevice"), row.profile, row.computer);
+    if (row.self) {
+      if (editing !== "profile") acts.appendChild(iconButton("pen", t("renameProfile", row.profile), t("renameTip"), () => edit("profile"), "profile"));
+    } else {
+      acts.appendChild(iconButton("bin", t("removeDeviceNamed", label), t("removeTip"), () => remove(row, label)));
     }
-    await working(button, async () => {
-      const result = await removeDevice(adapter, transport, device.deviceId);
-      if (!result.ok) {
-        renderError(ui.report, problemSentence(result.error));
-        if (result.error.code === "unauthorized") await render();
+    item.appendChild(acts);
+    return item;
+  }
+
+  /** A name being edited in place: Enter saves, Escape cancels, leaving the field saves. */
+  function nameField(which: "computer" | "profile", value: string): HTMLInputElement {
+    const input = el("input", {
+      class: "input dname-input",
+      attrs: {
+        type: "text",
+        maxlength: "80",
+        autocomplete: "off",
+        spellcheck: "false",
+        "aria-label": t(which === "computer" ? "computerNameLabel" : "profileNameLabel"),
+      },
+    });
+    input.value = value;
+    let done = false;
+    const finish = (save: boolean): void => {
+      if (done) return;
+      done = true;
+      editing = null;
+      const next = input.value.trim();
+      if (!save || next === "" || next === value) {
+        paintList();
+        focusPen(which);
         return;
       }
-      renderSuccess(ui.report, t("syncRemoved", deviceName(device)));
-      cache = await loadCache(adapter);
-      hooks.changed();
+      void rename(which, next);
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        finish(false);
+      }
     });
-    armed = null;
+    input.addEventListener("blur", () => finish(true));
+    queueMicrotask(() => input.select());
+    return input;
+  }
+
+  function edit(which: "computer" | "profile"): void {
+    editing = which;
     paintList();
   }
 
-  /* Leaving ------------------------------------------------------------------------- */
+  function focusPen(which: "computer" | "profile"): void {
+    ui.list.querySelector<HTMLButtonElement>(`button[data-pen="${which}"]`)?.focus();
+  }
 
-  async function leave(): Promise<void> {
-    await working(ui.signout, async () => {
-      clearReport(ui.accountReport);
-      const result = await signOut(adapter, transport);
-      if (!result.ok) {
-        renderError(ui.accountReport, result.error.code === "offline" ? t("syncErrSignOutOffline") : errorText(result.error));
-        return;
-      }
-      cache = null;
-      ui.email.value = "";
-      hooks.changed();
-      await render({ tone: "success", text: t("syncSignedOutDone") });
+  async function rename(which: "computer" | "profile", next: string): Promise<void> {
+    const current = self ?? (await deviceNames(adapter));
+    if (!current) return;
+    const names = which === "computer" ? { computer: next, profile: current.profile } : { computer: current.computer, profile: next };
+    // Shown at once; the label is sealed and uploaded behind it.
+    self = { ...current, ...names, confirmed: true };
+    paintList();
+    focusPen(which);
+    const stored = await setDeviceNames(adapter, names, transport).catch(() => false);
+    if (!stored) {
+      bar.say({ tone: "error", text: t("deviceRenameFailed") });
+      await render();
+      return;
+    }
+    const siblings = which === "computer" && rows().some((row) => !row.self && row.computer === current.computer);
+    bar.say({
+      tone: "success",
+      text: which === "computer" ? t(siblings ? "computerRenamedOthers" : "computerRenamed", next) : t("profileRenamed", next),
+    });
+    hooks.changed();
+  }
+
+  /** The row goes now; the device is removed when the Undo runs out. */
+  function remove(row: ProfileRow, label: string): void {
+    removing.add(row.deviceId);
+    paintList();
+    ui.list.querySelector<HTMLElement>("button")?.focus();
+    bar.say({
+      tone: "success",
+      text: t("deviceRemovedPending", label),
+      undo: async () => {
+        removing.delete(row.deviceId);
+        paintList();
+      },
+      settle: () => void commitRemoval(row.deviceId, label),
     });
   }
+
+  async function commitRemoval(deviceId: string, label: string): Promise<void> {
+    const result = await removeDevice(adapter, transport, deviceId);
+    removing.delete(deviceId);
+    if (!result.ok) {
+      bar.say({ tone: "error", text: t("deviceRemoveFailed", label, errorText(result.error)) });
+      if (result.error.code === "unauthorized") await render();
+      else paintList();
+      return;
+    }
+    cache = await loadCache(adapter);
+    paintList();
+    hooks.changed();
+  }
+
+  /* Start fresh, from a device that syncs --------------------------------------------- */
 
   async function sendResetCode(): Promise<void> {
     await working(ui.resetSend, async () => {
@@ -588,8 +777,8 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
         renderError(ui.accountReport, errorText(sent.error));
         return;
       }
-      const status = await syncStatus(adapter);
-      renderSuccess(ui.accountReport, t("syncCodeSent", status.kind === "signed_out" ? status.email : status.state.email));
+      const now = await syncStatus(adapter);
+      renderSuccess(ui.accountReport, t("syncCodeSent", now.kind === "signed_out" ? now.email : now.state.email));
       ui.resetCode.focus();
     });
   }
@@ -605,15 +794,12 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
         return;
       }
       ui.resetCode.value = "";
-      must<HTMLDetailsElement>("#sync-reset").open = false;
+      ui.account.open = false;
       cache = null;
       hooks.changed();
-      await render({ tone: "success", text: t("syncResetDone") });
+      bar.say({ tone: "success", text: t("syncResetDone") });
+      await render();
     });
-  }
-
-  function problemSentence(error: SyncError): string {
-    return errorText(error, cache?.fetchedAt ?? null);
   }
 
   /** Keeps a button's width while it works, and stops a second press. */
@@ -628,11 +814,10 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     try {
       await run();
     } catch (error) {
-      renderError(ui.signin.hidden ? ui.report : ui.signinReport, error instanceof Error ? error.message : String(error));
+      renderError(ui.flow.hidden ? ui.report : ui.signinReport, error instanceof Error ? error.message : String(error));
     } finally {
       busy = false;
       button.removeAttribute("aria-busy");
-      // A step that relabelled the button, such as Unlock becoming Turn on sync, keeps its new label.
       if (button.textContent === t("working")) button.textContent = label;
       button.style.minWidth = "";
       button.disabled = false;
@@ -642,7 +827,19 @@ export function initSyncPanel(adapter: BrowserAdapter, hooks: { changed(): void 
     }
   }
 
-  return {
-    render: () => render(),
-  };
+  return { render, turnOn };
+}
+
+/** A 40 px icon button with a tooltip and an accessible name. */
+function iconButton(icon: "pen" | "bin", label: string, tip: string, run: () => void, pen?: "computer" | "profile"): HTMLButtonElement {
+  const button = el("button", { class: "ib", attrs: { type: "button", "aria-label": label, title: tip } });
+  if (pen) button.dataset.pen = pen;
+  button.appendChild(stroke(icon, 18));
+  button.addEventListener("click", run);
+  return button;
+}
+
+function withClass<T extends Element>(node: T, name: string): T {
+  node.classList.add(name);
+  return node;
 }

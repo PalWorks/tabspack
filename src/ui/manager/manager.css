@@ -123,16 +123,6 @@
   letter-spacing: -0.01em;
 }
 
-.pane-subtitle {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-heading);
-  font-weight: 600;
-}
-
-.pane-lead {
-  margin: calc(var(--space-2) * -1) 0 0;
-}
-
 .theme-slot {
   display: contents;
 }
@@ -1184,13 +1174,6 @@ hr.div {
   border-top: 0;
 }
 
-.sync-device-words {
-  display: flex;
-  flex: 1 1 220px;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .sync-device-name {
   font-size: var(--text-dense);
   font-weight: 600;
@@ -1379,13 +1362,6 @@ hr.div {
   color: var(--text-muted);
 }
 
-.control-grid {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
-}
-
 /* Level with the first line of what it labels, which is a 40px control. */
 .control-label {
   display: flex;
@@ -1397,13 +1373,6 @@ hr.div {
 
 .segmented.scope {
   max-width: 420px;
-}
-
-.check-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  align-items: center;
 }
 
 .hint {
@@ -1435,10 +1404,6 @@ hr.div {
 }
 
 @media (max-width: 560px) {
-  .control-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
 
   .actions .summary {
     margin-left: 0;
@@ -1514,18 +1479,11 @@ hr.div {
     flex: 1 1 0;
   }
 
-  .support-reply {
-    display: block;
-    width: 100%;
-    max-width: none;
-  }
-
   #support-reply-hint {
     display: block;
     margin-top: var(--space-1);
   }
 }
-
 
 .inline-field {
   display: inline-flex;
@@ -1546,7 +1504,6 @@ hr.div {
   font-size: var(--text-caption);
 }
 
-
 /* Inline notice with an action ------------------------------------------- */
 .notice {
   display: flex;
@@ -1557,12 +1514,6 @@ hr.div {
   border-radius: var(--radius-control);
   background: var(--surface);
   flex-wrap: wrap;
-}
-
-.notice-text {
-  margin: 0;
-  flex: 1 1 260px;
-  font-size: var(--text-dense);
 }
 
 /* Search and the exclude list ------------------------------------------- */
@@ -1626,7 +1577,6 @@ hr.div {
   flex-basis: 100%;
   margin-top: calc(var(--space-1) * -1);
 }
-
 
 /* Shortcuts, a row of Settings ------------------------------------------- */
 .shortcut-list {
@@ -1731,38 +1681,6 @@ hr.div {
   }
 }
 
-
-/* Support -------------------------------------------------------------- */
-.support-message {
-  max-width: 100%;
-  font-family: var(--font);
-  font-size: var(--text-dense);
-}
-
-.support-reply {
-  flex: 0 1 320px;
-  min-width: 0;
-  max-width: 320px;
-  border-radius: var(--radius-control);
-}
-
-.support-context {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface);
-}
-
-.support-context-summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.support-context-summary::marker,
-.support-context-summary::-webkit-details-marker {
-  display: none;
-}
-
 /*
  * Shown whether or not it is switched on, greyed when it is not: a checkbox
  * that says "include which browser I am using" is only a real choice if you
@@ -1831,20 +1749,6 @@ hr.div {
   color: var(--accent);
 }
 
-
-/* Settings, as rows -------------------------------------------------------- */
-
-/*
- * The Settings pane is one card of rows, the pattern people know from their
- * phone's own settings: what it is and one line of why on the left, the
- * control on the right, a hairline between rows. T-721.
- */
-.pane-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
 .pane-title {
   margin: 0;
   font-size: var(--text-display);
@@ -1853,137 +1757,15 @@ hr.div {
   color: var(--text);
 }
 
-.pane-head .hint {
-  margin: 0;
-  font-size: var(--text-dense);
-}
-
 .card.rows {
   gap: 0;
   padding-top: 0;
   padding-bottom: 0;
 }
 
-.setting-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-  /* 18px, the one value off the 4px grid: the row rhythm the design asked for. */
-  padding: 18px 0;
-}
-
-.setting-row + .setting-row {
-  border-top: 1px solid var(--border);
-}
-
-.setting-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.setting-label {
-  font-size: var(--text-body);
-  font-weight: 500;
-  color: var(--text);
-}
-
-.setting-desc {
-  font-size: var(--text-dense);
-  color: var(--text-muted);
-}
-
-/* Anything under the row's own line: the shortcut list, a report, Custom. */
-.setting-wide,
-.setting-more {
-  grid-column: 1 / -1;
-}
-
-.setting-row .report:empty {
-  display: none;
-}
-
-.setting-row .report .headline {
-  align-items: center;
-  flex-wrap: wrap;
-}
-
 .report .undo {
   margin-left: var(--space-2);
 }
-
-.segmented.speed {
-  justify-self: end;
-}
-
-/* Sized to their words where they sit beside text, never cut to "Gen...". */
-.segmented.speed button,
-.theme-switch button {
-  flex: 0 0 auto;
-}
-
-.setting-more > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 var(--space-2);
-  margin-left: calc(var(--space-2) * -1);
-  border-radius: var(--radius-control);
-  color: var(--accent);
-  font-size: var(--text-dense);
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-
-.setting-more > summary::-webkit-details-marker {
-  display: none;
-}
-
-.setting-more > summary::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin-left: var(--space-2);
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-}
-
-.setting-more[open] > summary::after {
-  transform: rotate(225deg) translateY(-2px);
-}
-
-.setting-more-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-}
-
-.setting-more-body .inline-field {
-  flex-wrap: wrap;
-}
-
-@media (max-width: 600px) {
-  .setting-row {
-    gap: var(--space-3);
-  }
-
-  /* A choice of three, and the buttons, take the full width under the words. */
-  .segmented.speed,
-  .setting-row > .btn {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-  }
-
-  .segmented.speed button {
-    flex: 1 1 0;
-  }
-}
-
 
 /*
  * T-719, T-720. The Devices pane. Signed out: a short form, one step at a
@@ -2052,9 +1834,7 @@ hr.div {
 }
 
 .sync-row .btn,
-.sync-bar .btn,
-.sync-fix,
-.sync-detail .btn {
+.sync-fix {
   min-height: 40px;
 }
 
@@ -2197,32 +1977,9 @@ hr.div {
   min-width: 96px;
 }
 
-.sync-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.sync-bar .summary {
-  margin-left: auto;
-}
-
 .sync-fix {
   align-self: flex-start;
 }
-
-
-.sync-badge {
-  margin-top: 2px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-micro);
-  font-weight: 600;
-}
-
 
 .sync-reset-summary {
   min-height: 40px;
@@ -2231,7 +1988,6 @@ hr.div {
   font-size: var(--text-dense);
   font-weight: 600;
 }
-
 
 .tab-avatar {
   flex: 0 0 auto;
@@ -2270,10 +2026,6 @@ hr.div {
     flex: 1 1 0;
   }
 
-  .sync-bar .summary {
-    margin-left: 0;
-    width: 100%;
-  }
 }
 
 .dialog-foot .btn,
@@ -2317,4 +2069,484 @@ hr.div {
 
 .sel-count {
   white-space: nowrap;
+}
+
+/* Settings, Support and About, lane 4 of the Sessions redesign ---------------- */
+
+/*
+ * The same language as Sessions: a section heading at 16 px, then one bordered
+ * list of rows. A row is what it is and one line of why on the left, its
+ * control on the right; anything longer runs full width under the row. On a
+ * phone the control drops under the words. DESIGN section 7.
+ */
+.page-panel {
+  gap: var(--space-6);
+}
+
+.page-panel .titlebar {
+  margin-bottom: calc(var(--space-2) * -1);
+}
+
+/* The page's own feedback bar, in the slot Sessions uses, without Sessions' overlap. */
+.page-bar {
+  margin-top: calc(var(--space-6) * -1 + var(--space-2));
+}
+
+.slist {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}
+
+.set {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: 14px var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.slist > .set:first-child,
+.slist > :first-child {
+  border-top: 0;
+}
+
+.stx {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.set-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.set-desc {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.set-wide {
+  flex-basis: 100%;
+}
+
+.set .report:empty {
+  display: none;
+}
+
+.sx-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.sx-row select {
+  width: auto;
+}
+
+.sx-row .number,
+.subset .number {
+  width: 72px;
+  font-size: var(--text-body);
+}
+
+.subset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+.err {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.set > .err {
+  text-align: right;
+}
+
+.number[aria-invalid="true"],
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.set .shortcut-list {
+  max-width: 440px;
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+/* Sync: the sign in, inline under the switch ---------------------------------- */
+
+.sync-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.sync-flow > .summary {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.sync-flow .report:empty {
+  display: none;
+}
+
+.sync-account {
+  padding: 0 var(--space-1);
+}
+
+.sync-account[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The device list: computers, then each browser profile on it ------------------ */
+
+.dlist,
+.dprofiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dlist {
+  border-top: 1px solid var(--border);
+}
+
+.dgroup + .dgroup {
+  border-top: 1px solid var(--border);
+}
+
+.dhead {
+  border-top: 0;
+}
+
+.dhead .devico {
+  color: var(--text-muted);
+}
+
+.drow {
+  padding-left: calc(var(--space-4) + 30px);
+}
+
+.dname {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+}
+
+.dname .sub2 {
+  font-size: var(--text-dense);
+}
+
+.dname-input {
+  flex: 1 1 160px;
+  max-width: 280px;
+}
+
+.dhead .dname-input {
+  max-width: 320px;
+}
+
+.dhead,
+.drow {
+  flex-wrap: nowrap;
+}
+
+.dhead .stx,
+.drow .stx {
+  flex: 1 1 0;
+}
+
+.dacts {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+  gap: 2px;
+}
+
+.drow[data-read="unreadable"] .set-desc,
+.drow[data-read="rolled_back"] .set-desc {
+  color: var(--warn);
+}
+
+.dempty {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+/* A text field on these pages. */
+.input {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+textarea.input {
+  min-height: 132px;
+  padding: 10px var(--space-3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Support: the form, and the review card beside it ------------------------------ */
+
+.support {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.sform {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.sform .field > label,
+.sform .field > span:first-child {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.req {
+  color: var(--danger);
+}
+
+.counter {
+  align-self: flex-end;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.drop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-card);
+  color: var(--text-muted);
+  font-size: var(--text-dense);
+}
+
+.drop.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.drop-hint {
+  flex: 1 1 200px;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.file-thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-muted);
+  object-fit: cover;
+}
+
+.file-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-caption);
+}
+
+.file-name {
+  max-width: 160px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-size {
+  color: var(--text-muted);
+}
+
+.sform-details {
+  font-size: var(--text-dense);
+}
+
+.sform-details-summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.formfoot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.formfoot .check {
+  flex: 1 1 200px;
+}
+
+.formfoot .btn-primary {
+  width: auto;
+  min-width: 120px;
+}
+
+.rate {
+  position: sticky;
+  top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  text-align: center;
+}
+
+.rate-title {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 700;
+}
+
+.rate-text {
+  margin: 0;
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+/* Decorative: gold, not a rating anyone gave. */
+.stars {
+  appearance: none;
+  display: flex;
+  gap: 2px;
+  min-height: 40px;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+}
+
+.stars:hover {
+  background: var(--surface);
+}
+
+.star-on {
+  fill: var(--star);
+}
+
+.star-off {
+  fill: var(--border);
+}
+
+.rate-button {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .support {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rate {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .set {
+    padding: var(--space-3);
+  }
+
+  /* The control drops under the words and takes the row, in the thumb's reach. */
+  .set > .btn,
+  .set > .sx-row {
+    flex: 1 1 100%;
+  }
+
+  .set > .sx-row {
+    justify-content: flex-start;
+  }
+
+  .set > .switch,
+  .set > .dacts {
+    flex: none;
+  }
+
+  .set > .err {
+    text-align: left;
+  }
+
+  .drop .btn {
+    flex: 1 1 100%;
+  }
+
+  .drow {
+    padding-left: var(--space-5);
+  }
+
+  .formfoot .btn-primary {
+    flex: 1 1 100%;
+  }
 }
