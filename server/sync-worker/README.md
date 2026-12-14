@@ -102,7 +102,9 @@ curl -i https://tabspack-sync.palworks.ai/v1/devices
 `401` with `{"error":"unauthorized"}`. Anything else (an HTML page, a 200)
 means the host serves something other than this worker. After the T-723
 deploy, `curl -i https://tabspack-sync.palworks.ai/v1/inbox` answers the same
-401: the route exists and wants a token. Then sign in from a
+401: the route exists and wants a token. Locally, `node scripts/e2e-sync.mjs`
+applies all three migrations under `wrangler dev` and copies and moves tabs
+between two Chromium profiles through the inbox. Then sign in from a
 real install and confirm the code mail arrives.
 
 ## How many use it
