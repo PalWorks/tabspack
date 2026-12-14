@@ -129,12 +129,12 @@ test("two settings written at once both survive", async () => {
   const adapter = createFakeAdapter({ windows: [], groups: [] });
   await Promise.all([
     saveSettings(adapter, { discardThreshold: 5 }),
-    saveSettings(adapter, { restoreBatchSize: 3 }),
+    saveSettings(adapter, { staleDays: 3 }),
     saveSettings(adapter, { theme: "dark" }),
   ]);
   const stored = await loadSettings(adapter);
   assert.equal(stored.discardThreshold, 5);
-  assert.equal(stored.restoreBatchSize, 3);
+  assert.equal(stored.staleDays, 3);
   assert.equal(stored.theme, "dark");
 });
 

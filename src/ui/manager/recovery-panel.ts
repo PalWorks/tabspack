@@ -31,7 +31,7 @@ import {
   recordSession,
   type RecoveryRecord,
 } from "../../core/durability.js";
-import { saveSettings, type Settings } from "../../core/settings.js";
+import { AUTO_SNAPSHOT_KEEP_MAX, saveSettings, type Settings } from "../../core/settings.js";
 import { listSnapshots } from "../../core/snapshots.js";
 import type { Session } from "../../types/session.js";
 import { clear, el, icon, ICON, must } from "../shared/dom.js";
@@ -100,10 +100,12 @@ export function initRecoveryPanel(adapter: BrowserAdapter, initial: Settings, ho
   /* The Automatic protection card ----------------------------------------- */
 
   ui.recovery.addEventListener("change", () => void saveSettings(adapter, { recoveryCopy: ui.recovery.checked }));
-  ui.interval.addEventListener("change", () => void saveSettings(adapter, { autoSnapshotHours: Number(ui.interval.value) }));
+  // The interval is stored in minutes since ADR-058; this pane, retired by
+  // the Sessions redesign, still offers hours.
+  ui.interval.addEventListener("change", () => void saveSettings(adapter, { autoSnapshotMinutes: Number(ui.interval.value) * 60 }));
   ui.keep.addEventListener("change", () => {
     const value = Number(ui.keep.value);
-    if (!Number.isInteger(value) || value < 1 || value > 100) {
+    if (!Number.isInteger(value) || value < 1 || value > AUTO_SNAPSHOT_KEEP_MAX) {
       ui.keep.value = String(settings.autoSnapshotKeep);
       return;
     }
@@ -112,13 +114,13 @@ export function initRecoveryPanel(adapter: BrowserAdapter, initial: Settings, ho
 
   function paintControls(): void {
     ui.recovery.checked = settings.recoveryCopy;
-    ui.interval.value = String(settings.autoSnapshotHours);
+    ui.interval.value = String(Math.round(settings.autoSnapshotMinutes / 60));
     ui.keep.value = String(settings.autoSnapshotKeep);
-    ui.keep.disabled = settings.autoSnapshotHours === 0;
+    ui.keep.disabled = false;
   }
 
   async function paintStatus(): Promise<void> {
-    if (settings.autoSnapshotHours === 0) {
+    if (settings.autoSnapshotMinutes <= 0) {
       ui.status.textContent = "";
       ui.status.hidden = true;
       return;
