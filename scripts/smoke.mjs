@@ -101,14 +101,6 @@ const SMOKE_PACK = {
   ],
 };
 
-/** The folded list of notes under the restore report, opened so it can be read. */
-async function managerIssueText(page) {
-  const details = await page.$("#restore-issues details");
-  if (!details) return "";
-  await details.evaluate((node) => node.setAttribute("open", "open"));
-  return (await page.textContent("#restore-issues")) ?? "";
-}
-
 const failures = [];
 function check(name, condition, detail) {
   if (condition) console.log(`  ok    ${name}`);
@@ -438,13 +430,23 @@ try {
   const barState = () =>
     manager.evaluate(() => {
       const bar = document.querySelector("#feedback-bar");
-      return { hidden: bar.hidden, tone: bar.dataset.tone ?? "", text: (bar.querySelector(".fb-text, .sel-count .bl")?.textContent ?? "").trim() };
+      return { hidden: bar.hidden, tone: bar.dataset.tone ?? "", text: ((bar.querySelector(".fb-text") ?? bar.querySelector(".sel-count .bl") ?? bar.querySelector(".sel-count"))?.textContent ?? "").trim() };
     });
+  /** Waits for the bar to say something; on a timeout the run goes on and the bar is printed. */
   const waitBar = (tone, pattern, timeout = 15_000) =>
+    waitBarRaw(tone, pattern, timeout).then(
+      () => true,
+      async () => {
+        const seen = await barState();
+        check(`the bar says ${tone}: ${pattern.source}`, false, JSON.stringify(seen));
+        return false;
+      },
+    );
+  const waitBarRaw = (tone, pattern, timeout) =>
     manager.waitForFunction(
       ([want, source]) => {
         const bar = document.querySelector("#feedback-bar");
-        const text = bar.querySelector(".fb-text, .sel-count .bl")?.textContent ?? "";
+        const text = (bar.querySelector(".fb-text") ?? bar.querySelector(".sel-count .bl") ?? bar.querySelector(".sel-count"))?.textContent ?? "";
         return !bar.hidden && bar.dataset.tone === want && new RegExp(source).test(text);
       },
       [tone, pattern.source],
@@ -456,7 +458,7 @@ try {
   check("the rail has four items: Sessions, Settings, Support, About", rail.join() === "Sessions,Settings,Support,About", rail.join());
   const titleRow = await manager.evaluate(() =>
     [...document.querySelector("#panel-sessions .titlebar").children]
-      .filter((node) => node.offsetParent !== null || node.classList.contains("theme-slot"))
+      .filter((node) => node.tagName !== "INPUT" && (node.offsetParent !== null || node.classList.contains("theme-slot")))
       .map((node) => node.id || node.className),
   );
   check(
@@ -638,8 +640,8 @@ try {
   check("the new windows are tinted where they landed", (await manager.$$("#open-now .window-row.is-arrived")).length >= 1);
   await manager.click("#feedback-bar .fb-btn");
   await manager.waitForSelector("#sessions-dialog[open]");
-  const report = (await manager.textContent("#sessions-dialog-body")) ?? "";
-  check("Details shows the restore report and the address that could not open", /Restored 6 tabs/.test(report) && /chrome:\/\/settings/.test(report), report.slice(0, 200));
+  const restoreText = (await manager.textContent("#sessions-dialog-body")) ?? "";
+  check("Details shows the restore report and the address that could not open", /Restored 6 tabs/.test(restoreText) && /chrome:\/\/settings/.test(restoreText), restoreText.slice(0, 200));
   await manager.screenshot({ path: path.join(shots, "sessions-open-details.png") });
   await manager.click("#sessions-dialog .dialog-foot .btn");
 
@@ -883,31 +885,24 @@ try {
   check("the Appearance card is gone from Settings", (await options.$("#panel-settings [data-value='dark']")) === null);
   check("sync's sign in sits on Settings until lane 4 rebuilds it", await options.isVisible("#sync-signin"));
 
-  const recoverBefore = await options.getAttribute("#opt-recover", "aria-checked");
+  /*
+   * ADR-058 (lane 3): recovering suspended tabs, opening asleep and restore
+   * speed are not settings any more. Whatever is stored, they read as on and as
+   * Balanced. The old switches stay on this page until lane 4 rebuilds it, so
+   * what is checked is that pressing them cannot change what is in force.
+   */
   await options.click("#opt-recover");
   await options.waitForTimeout(300);
-  const recoverStored = await worker.evaluate(
-    async () => (await chrome.storage.local.get("settings")).settings?.recoverSuspended,
-  );
-  check(
-    "the suspended tabs switch flips and stores the setting",
-    recoverBefore === "true" && recoverStored === false &&
-      (await options.getAttribute("#opt-recover", "aria-checked")) === "false",
-    `${recoverBefore} then ${recoverStored}`,
-  );
-  await options.click("#opt-recover");
-  await options.waitForTimeout(300);
-
-  const speedNow = await options.getAttribute("#restore-speed button[aria-checked='true']", "data-value");
-  check("restore speed reads Balanced on a fresh install", speedNow === "balanced", speedNow ?? "");
   await options.click("#restore-speed button[data-value='gentle']");
   await options.waitForTimeout(300);
-  const gentle = await worker.evaluate(async () => {
-    const stored = (await chrome.storage.local.get("settings")).settings;
-    return `${stored?.restoreBatchSize}/${stored?.restoreDelayMs}`;
-  });
-  check("Gentle stores its pair of numbers", gentle === "4/150", gentle);
-  check("and Custom is not offered while a preset is in force", await options.isHidden("#restore-speed button[data-value='custom']"));
+  await options.reload();
+  await options.waitForSelector("#opt-recover");
+  check(
+    "recovering suspended tabs reads as on whatever is stored",
+    (await options.getAttribute("#opt-recover", "aria-checked")) === "true",
+  );
+  const speedNow = await options.getAttribute("#restore-speed button[aria-checked='true']", "data-value");
+  check("restore speed reads as Balanced whatever is stored", speedNow === "balanced", speedNow ?? "");
 
   // The theme button steps System, Light, Dark; two presses from System is Dark.
   await options.click("#theme-cycle");
@@ -932,18 +927,7 @@ try {
   await options.fill("#opt-batch", "7");
   await options.dispatchEvent("#opt-batch", "change");
   await options.waitForTimeout(300);
-  const batch = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings?.restoreBatchSize);
-  check("a number setting is stored as a number", batch === 7, String(batch));
-  check(
-    "a pair that matches no preset shows as Custom",
-    (await options.getAttribute("#restore-speed button[aria-checked='true']", "data-value")) === "custom" &&
-      (await options.isVisible("#restore-speed button[data-value='custom']")),
-  );
-  await options.fill("#opt-batch", "99999");
-  await options.dispatchEvent("#opt-batch", "change");
-  await options.waitForTimeout(300);
-  const clamped = await options.inputValue("#opt-batch");
-  check("a number outside its range falls back to the default and the field says so", clamped === "8", clamped);
+  check("a batch size typed in repaints as the Balanced value in force", (await options.inputValue("#opt-batch")) === "8", await options.inputValue("#opt-batch"));
 
   await options.click("#reset");
   await options.waitForTimeout(300);
@@ -960,7 +944,7 @@ try {
   const afterUndo = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings);
   check(
     "Undo puts back the settings the reset replaced",
-    afterUndo?.theme === "light" && afterUndo?.restoreBatchSize === 8 && afterUndo?.restoreDelayMs === 150,
+    afterUndo?.theme === "light",
     JSON.stringify(afterUndo),
   );
   await options.click("#reset");
@@ -997,7 +981,8 @@ try {
 
   await options.fill("#support-message", "The preview did not appear after I chose a file.");
   await options.waitForTimeout(150);
-  check("a real message enables both routes", !(await options.isDisabled("#support-send")));
+  // ADR-061 (lane 3): the email is required now, so a message alone is not enough.
+  check("a message without an email is not sendable yet", await options.isDisabled("#support-send"));
 
   await options.fill("#support-reply", "not-an-address");
   await options.waitForTimeout(150);

@@ -43,6 +43,8 @@ void start().catch((error: unknown) => {
 });
 
 async function start(): Promise<void> {
+  // Read before the rail writes the address, which would wipe an intent such as #import.
+  const arrival = location.hash;
   applyI18n();
   settings = await loadSettings(adapter);
   applyTheme(settings.theme);
@@ -105,11 +107,12 @@ async function start(): Promise<void> {
   // A second visit to the same address, which is what the gear does when this
   // page is already open, changes the fragment and nothing else.
   window.addEventListener("hashchange", () => {
+    const hash = location.hash;
     const pane = paneFromHash();
     if (pane !== tabs.current()) tabs.select(pane);
-    void runHashAction(tabs);
+    void runHashAction(tabs, hash);
   });
-  await runHashAction(tabs);
+  await runHashAction(tabs, arrival);
 }
 
 /** The theme button sits at the end of the title row of the page that shows. */
@@ -155,28 +158,28 @@ function rememberPane(id: string): void {
  * The retired panes' own addresses land on Sessions, and the address is
  * cleaned so a reload does not carry them on.
  */
-async function runHashAction(tabs: TabSet): Promise<void> {
-  const device = /^#devices=([A-Za-z0-9_-]+)$/.exec(location.hash);
+async function runHashAction(tabs: TabSet, hash: string): Promise<void> {
+  const device = /^#devices=([A-Za-z0-9_-]+)$/.exec(hash);
   if (device) {
     history.replaceState(null, "", location.pathname);
     tabs.select("sessions");
     sessions?.showDevice(device[1] as string);
     return;
   }
-  if (location.hash === "#import") {
+  if (hash === "#import") {
     history.replaceState(null, "", location.pathname);
     tabs.select("sessions");
     sessions?.focusImport();
     return;
   }
-  const match = /^#export=(all_windows|current_window|current_tab|selection)$/.exec(location.hash);
+  const match = /^#export=(all_windows|current_window|current_tab|selection)$/.exec(hash);
   if (match) {
     history.replaceState(null, "", location.pathname);
     tabs.select("sessions");
     await exportOnArrival(match[1] as Scope);
     return;
   }
-  const name = location.hash.replace(/^#/, "");
+  const name = hash.replace(/^#/, "");
   if (RETIRED.includes(name)) {
     history.replaceState(null, "", location.pathname);
     tabs.select("sessions");

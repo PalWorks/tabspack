@@ -2608,5 +2608,53 @@
         "content": "$1"
       }
     }
+  },
+  "copiedNotClosed": {
+    "message": "Copied $tabs$, but the originals were not closed on the other device. Retry to close them.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveExpired": {
+    "message": "$tabs$ you moved were never confirmed by the other device, so the originals were left open.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxOpened": {
+    "message": "$tabs$ sent from your other devices opened here, asleep.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxClosed": {
+    "message": "$tabs$ moved to another device closed here.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxNotFound": {
+    "message": "$tabs$ to close had changed, so they were left open.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "inboxRefused": {
+    "message": "$tabs$ sent here could not open.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
   }
 }

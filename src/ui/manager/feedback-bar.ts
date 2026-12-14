@@ -37,7 +37,7 @@ const NEUTRAL_MS = 6_000;
 export interface FeedbackBar {
   say(feedback: Feedback): void;
   /** The selection bar's content, or null when nothing is chosen. */
-  setSelection(content: HTMLElement | null): void;
+  setSelection(content: HTMLElement | null, changed?: boolean): void;
   /** What is in the slot now, for the page and for the smoke run. */
   showing(): "selection" | FeedbackTone | "none";
   dismiss(): void;
@@ -50,6 +50,8 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
   let remaining = 0;
   let startedAt = 0;
   let paused = false;
+  /** Which came last, the choice or the message: the newer one shows (errors aside). */
+  let messageNewer = false;
 
   host.addEventListener("pointerenter", () => pause(true));
   host.addEventListener("pointerleave", () => pause(false));
@@ -79,6 +81,7 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
     timer = setTimeout(() => {
       timer = null;
       message = null;
+      messageNewer = false;
       paint();
     }, ms);
   }
@@ -138,12 +141,13 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
 
   function current(): "selection" | FeedbackTone | "none" {
     if (message?.tone === "error") return "error";
-    if (selection) return "selection";
-    return message ? message.tone : "none";
+    if (message && (messageNewer || !selection)) return message.tone;
+    return selection ? "selection" : "none";
   }
 
   function say(feedback: Feedback): void {
     message = feedback;
+    messageNewer = true;
     if (timer) clearTimeout(timer);
     timer = null;
     if (feedback.tone !== "error") arm(feedback.tone === "neutral" ? NEUTRAL_MS : feedback.undo ? UNDO_MS : SUCCESS_MS);
@@ -160,13 +164,17 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
 
   return {
     say,
-    setSelection(content: HTMLElement | null): void {
-      // A new choice takes the slot from a success or a neutral message.
-      if (content && message && message.tone !== "error") {
+    setSelection(content: HTMLElement | null, changed = false): void {
+      // A new choice takes the slot from a success or a neutral message; the
+      // same choice painted again does not, so an outcome is never hidden by
+      // the bar it came from.
+      const fresh = content !== null && (selection === null || changed);
+      if (fresh && message && message.tone !== "error") {
         if (timer) clearTimeout(timer);
         timer = null;
         message = null;
       }
+      if (fresh) messageNewer = false;
       selection = content;
       paint();
     },

@@ -2281,3 +2281,40 @@ hr.div {
   width: auto;
   padding: 0 var(--space-4);
 }
+
+/* An open menu keeps its row's actions shown, wherever the pointer goes. */
+.acts:has(.menu),
+.acts:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.menu.up {
+  top: auto;
+  bottom: 42px;
+}
+
+/* Long names give way to the actions, never push them off the screen. */
+.rtext,
+.rname,
+.fb-line,
+.sel-count {
+  min-width: 0;
+}
+
+/* The name keeps its room; the tags beside it are what give way. */
+.rname-main {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.rname > .tag,
+.rname > .sub2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sel-count {
+  white-space: nowrap;
+}

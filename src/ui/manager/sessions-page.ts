@@ -44,9 +44,10 @@ import {
 } from "../../core/snapshots.js";
 import { openDevice, osName, refreshDevices, syncStatus, type SyncStatus } from "../../core/sync/engine.js";
 import { labelComputer, labelProfile } from "../../core/sync/names.js";
-import type { CachedDevice, SyncCache } from "../../core/sync/state.js";
+import { loadMoves, type CachedDevice, type PendingMove, type SyncCache } from "../../core/sync/state.js";
+import { pollInboxOnOpen, type InboxNotice } from "../../core/sync/inbox.js";
 import { createTransport } from "../../core/sync/transport.js";
-import { transferTabs, type Destination, type TabPick, type TransferResult } from "../../core/transfer.js";
+import { THIS_BROWSER, transferTabs, type Destination, type TabPick, type TransferResult } from "../../core/transfer.js";
 import { countSession, type Session } from "../../types/session.js";
 import { el, must } from "../shared/dom.js";
 import { plural, t } from "../shared/i18n.js";
@@ -98,8 +99,8 @@ export interface SessionsPage {
   say(feedback: Feedback): void;
 }
 
-/** This browser before sync gives it an id. */
-const LOCAL = "local";
+/** This browser before sync gives it an id: what `transferTabs` reads as this browser. */
+const LOCAL = THIS_BROWSER;
 /** Tabs shown per window before "Show all". */
 const FIRST_TABS = 8;
 /** How long an arrival or a departure is tinted: the CSS animation's length. */
@@ -204,6 +205,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   let combining = false;
   const picked = new Set<string>();
   let copyOpen = false;
+  /** The choice the bar last showed, so a repaint of the same choice keeps a message in view. */
+  let lastChoice = "";
   let moveInstead = false;
   let firstPaint = true;
 
@@ -214,6 +217,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   /** Rows a move took away, painted fading in their old window until the tint is done. */
   let leaving: { windowId: number; tab: TabView; at: number }[] = [];
   let inflight: InFlight[] = [];
+  /** Moves lane 2 keeps waiting on a confirmation, from `syncMoves`. */
+  let pendingMoves: PendingMove[] = [];
   let inflightSeq = 0;
   let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -292,12 +297,14 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       const [raw, opened, session, current] = await Promise.all([
         adapter.getWindows(true),
         loadOpened(adapter).catch(() => ({})),
-        collectSession(adapter, { scope: "all_windows", includeIncognito: settings.includeIncognito }),
+        collectSession(adapter, { scope: "all_windows", includeIncognito: false }),
         adapter.getCurrentWindow(false).catch(() => null),
       ]);
       // "This window" is the one this page is in, which is the one the person is looking at.
       thisWindowId = current?.id ?? null;
-      local = localWindows(raw, opened, { deviceId: selfId, includeIncognito: settings.includeIncognito });
+      // Private windows are left out, as from the sync record, so window w here
+      // is window w to the other devices and to transferTabs (inbox.ts localWindows).
+      local = localWindows(raw, opened, { deviceId: selfId, includeIncognito: false });
       localSession = session;
       await hooks.groupsCallout.update(groupCount(raw));
     } catch (error) {
@@ -327,6 +334,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
 
   async function readSync(): Promise<void> {
     status = await syncStatus(adapter).catch(() => null);
+    pendingMoves = await loadMoves(adapter).catch(() => []);
     const platformInfo = await adapter.platform().catch(() => null);
     if (platformInfo) platform = { browser: platformInfo.browser, os: platformInfo.os };
     const next = status && status.kind !== "signed_out" ? status.state.deviceId : LOCAL;
@@ -369,7 +377,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     if (known && known.counter === device.counter && known.state === "ok") return;
     remote.set(device.deviceId, { counter: device.counter, state: known?.state === "ok" ? "ok" : "loading", session: known?.session ?? null, windows: known?.windows ?? [] });
     render();
-    const opened = await openDevice(adapter, transport, device.deviceId, { recoverSuspended: settings.recoverSuspended }).catch(() => null);
+    // Addresses as the device holds them, unsuspended or not, so a pick it is
+    // asked to close matches what is really there.
+    const opened = await openDevice(adapter, transport, device.deviceId, { recoverSuspended: false }).catch(() => null);
     if (!opened) {
       remote.set(device.deviceId, { counter: -1, state: "error", error: t("syncErrServer"), session: null, windows: [] });
     } else if (opened.ok) {
@@ -729,6 +739,16 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     return row;
   }
 
+  /** A source tab of a move not yet confirmed, from this page or from `syncMoves`. */
+  function isMoving(tab: TabView): boolean {
+    if (inflight.some((entry) => entry.moving.some((source) => source.deviceId === tab.deviceId && source.url === tab.url))) return true;
+    return pendingMoves.some((move) =>
+      move.source.kind === "local"
+        ? tab.tabId !== undefined && move.source.tabs.some((source) => source.tabId === tab.tabId)
+        : move.source.deviceId === tab.deviceId && move.source.tabs.some((source) => source.w === tab.w && source.t === tab.t && source.url === tab.url),
+    );
+  }
+
   function pill(missing: boolean): HTMLElement {
     return el("span", { class: missing ? "pill pill-warn" : "pill", text: t(missing ? "notArrivedYet" : "onItsWay") });
   }
@@ -762,7 +782,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       row.appendChild(box);
     }
     if (tab.tabId !== undefined && arrivedTabs.has(tab.tabId)) mark(row, "is-arrived", arrivedTabs.get(tab.tabId) as number);
-    if (inflight.some((entry) => entry.moving.some((source) => source.deviceId === tab.deviceId && source.url === tab.url))) row.classList.add("is-moving");
+    if (isMoving(tab)) row.classList.add("is-moving");
 
     const time = el("span", { class: "tm" });
     if (tab.openedAt !== undefined) {
@@ -854,12 +874,20 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         done = true;
         renaming = null;
         const value = input.value.trim();
-        if (keep && value !== "" && value !== ref.meta.name) void rename(ref.meta, value);
-        else render();
-        focusKey(`more:${key}`);
+        // Focus goes back to More once the list is painted, not during the
+        // key press, or the Enter that saved would press More as well.
+        const back = (): void => setTimeout(() => focusKey(`more:${key}`), 0) as unknown as void;
+        if (keep && value !== "" && value !== ref.meta.name) void rename(ref.meta, value).then(back);
+        else {
+          render();
+          back();
+        }
       };
       input.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") commit(true);
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commit(true);
+        }
         if (event.key === "Escape") {
           event.stopPropagation();
           commit(false);
@@ -895,7 +923,12 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     more.addEventListener("click", () => {
       menuFor = menuFor === key ? null : key;
       render();
-      if (menuFor === key) ui.root.querySelector<HTMLButtonElement>(".menu [role='menuitem']")?.focus();
+      if (menuFor === key) {
+        const open = ui.root.querySelector<HTMLElement>(".menu");
+        // Opens upward near the bottom, so the bar never sits over its last item.
+        if (open && open.getBoundingClientRect().bottom > innerHeight - 88) open.classList.add("up");
+        open?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus();
+      }
     });
     wrap.appendChild(more);
     if (menuFor === key) wrap.appendChild(menu(ref));
@@ -999,6 +1032,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     chosen = new Set([...chosen].filter((key) => present.has(key)));
     if (chosen.size === 0) {
       copyOpen = false;
+      lastChoice = "";
       bar.setSelection(null);
       return;
     }
@@ -1032,7 +1066,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const save = barButton(t("saveAction"), "save", "bar-save", () => void saveChosen());
     save.classList.add("primary");
     content.appendChild(save);
-    bar.setSelection(content);
+    const signature = [...chosen].sort().join(" ");
+    bar.setSelection(content, signature !== lastChoice);
+    lastChoice = signature;
   }
 
   function barButton(label: string, icon: StrokeName | null, key: string, run: (button: HTMLButtonElement) => void): HTMLButtonElement {
@@ -1259,11 +1295,19 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       }
     }
     render();
-    reportTransfer(result, picks.length, move, destinationName, () => void transfer(keys, destination, move));
+    pendingMoves = await loadMoves(adapter).catch(() => pendingMoves);
+    render();
+    reportTransfer(result, picks.length, move, destinationName, () => void transfer(keys, destination, move), here);
   }
 
-  function reportTransfer(result: TransferResult, asked: number, move: boolean, where: string, retry: () => void): void {
+  function reportTransfer(result: TransferResult, asked: number, move: boolean, where: string, retry: () => void, intoHere = false): void {
     const failed = result.failed.length;
+    // A move from another device into this browser whose copies were made but
+    // whose close could not be sent comes back as transport failures.
+    if (move && intoHere && failed > 0 && result.done >= failed && result.failed.every((failure) => failure.reason === "transport")) {
+      say({ tone: "error", text: t("copiedNotClosed", tabsPhrase(result.done)), action: { label: t("retryAction"), run: retry } });
+      return;
+    }
     const details = failed > 0 ? () => showDetails(t("transferDetailsTitle"), (body) => linesInto(body, result.failed.map((failure) => `${failure.url} · ${reasonText(failure.reason)}`))) : undefined;
     if (failed === asked) {
       const transport = result.failed.every((failure) => failure.reason === "transport");
@@ -1821,9 +1865,42 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     });
   }
 
+  /** What other devices sent here since a page last looked, one bar message for all. */
+  async function readInbox(): Promise<void> {
+    const polled = await pollInboxOnOpen(adapter, transport).catch(() => null);
+    if (!polled) return;
+    const text = noticeText(polled.notices);
+    if (text) say({ tone: polled.notices.some((notice) => notice.refused.length > 0 || notice.notFound > 0) ? "error" : "success", text });
+    if (polled.result.applied > 0 || polled.notices.length > 0) await refresh();
+    const problem = status?.kind === "ready" ? status.state.lastError : null;
+    // Said once per problem, not on every visit: the error stays in the sync state.
+    if (problem?.code === "move_expired") {
+      const shown = await adapter.sessionGet("sessionsMoveExpiredSeen").catch(() => null);
+      if (shown !== problem.at) {
+        await adapter.sessionSet({ sessionsMoveExpiredSeen: problem.at }).catch(() => undefined);
+        say({ tone: "error", text: t("moveExpired", tabsPhrase(problem.tabs ?? 0)) });
+      }
+    }
+  }
+
+  function noticeText(notices: InboxNotice[]): string {
+    const sum = (pick: (notice: InboxNotice) => number): number => notices.reduce((total, notice) => total + pick(notice), 0);
+    const parts: string[] = [];
+    const opened = sum((notice) => notice.opened);
+    const closed = sum((notice) => notice.closed);
+    const missing = sum((notice) => notice.notFound);
+    const refused = sum((notice) => notice.refused.length);
+    if (opened > 0) parts.push(t("inboxOpened", tabsPhrase(opened)));
+    if (closed > 0) parts.push(t("inboxClosed", tabsPhrase(closed)));
+    if (missing > 0) parts.push(t("inboxNotFound", tabsPhrase(missing)));
+    if (refused > 0) parts.push(t("inboxRefused", tabsPhrase(refused)));
+    return parts.join(" ");
+  }
+
   /* Page ---------------------------------------------------------------------------- */
 
-  void refresh();
+  const ready = refresh();
+  void ready.then(readInbox);
 
   return {
     refresh,
@@ -1843,6 +1920,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     },
     focusImport(): void {
       ui.importButton.focus();
+      // Again once the first list is painted, which can take focus with it.
+      void ready.then(() => ui.importButton.focus());
     },
     open: openSession,
     say,
