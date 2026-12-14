@@ -28,6 +28,13 @@ export interface Feedback {
   details?: () => void;
   /** A next step other than Undo, such as Retry. */
   action?: { label: string; run: () => void };
+  /**
+   * Runs once when the message leaves the slot without Undo being pressed: it
+   * timed out, was dismissed, or another message took its place. This is the
+   * moment a deferred action becomes final, such as removing a device on
+   * Settings, so Undo can be offered for something the server cannot undo.
+   */
+  settle?: () => void;
 }
 
 const SUCCESS_MS = 5_000;
@@ -41,6 +48,8 @@ export interface FeedbackBar {
   /** What is in the slot now, for the page and for the smoke run. */
   showing(): "selection" | FeedbackTone | "none";
   dismiss(): void;
+  /** Makes the current message's deferred action final now: the page is being hidden. */
+  settle(): void;
 }
 
 export function initFeedbackBar(host: HTMLElement): FeedbackBar {
@@ -80,6 +89,7 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
     if (paused) return;
     timer = setTimeout(() => {
       timer = null;
+      settleCurrent();
       message = null;
       messageNewer = false;
       paint();
@@ -119,6 +129,8 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
     if (shown.undo) {
       const undo = button(t("undoButton"), () => {
         undo.disabled = true;
+        // Undone, so the deferred action it would have made final never runs.
+        delete shown.settle;
         void (shown.undo as () => Promise<void>)()
           .then(() => say({ tone: "success", text: t("barUndone") }))
           .catch((error: unknown) => say({ tone: "error", text: error instanceof Error ? error.message : String(error) }));
@@ -145,7 +157,16 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
     return selection ? "selection" : "none";
   }
 
+  /** The current message's deferred action becomes final, once. */
+  function settleCurrent(): void {
+    const settle = message?.settle;
+    if (!settle || !message) return;
+    delete message.settle;
+    settle();
+  }
+
   function say(feedback: Feedback): void {
+    settleCurrent();
     message = feedback;
     messageNewer = true;
     if (timer) clearTimeout(timer);
@@ -157,6 +178,7 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
   function dismiss(): void {
     if (timer) clearTimeout(timer);
     timer = null;
+    settleCurrent();
     message = null;
     paused = false;
     paint();
@@ -172,6 +194,7 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
       if (fresh && message && message.tone !== "error") {
         if (timer) clearTimeout(timer);
         timer = null;
+        settleCurrent();
         message = null;
       }
       if (fresh) messageNewer = false;
@@ -180,5 +203,6 @@ export function initFeedbackBar(host: HTMLElement): FeedbackBar {
     },
     showing: current,
     dismiss,
+    settle: settleCurrent,
   };
 }

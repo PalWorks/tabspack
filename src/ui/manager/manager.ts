@@ -5,9 +5,10 @@
  * host a file dialog, which is why all file work lives here (ADR-009).
  *
  * This file is the shell: the rail, the address, the one theme button that
- * moves into the title row of whichever page shows, and the settings every
- * page reads. Sessions is `sessions-page.ts`; Settings is `settings-panel.ts`
- * and `sync-panel.ts`; Support is `support-panel.ts`.
+ * moves into the title row of whichever page shows, the naming card that
+ * moves to the top of it, and the settings every page reads. Sessions is
+ * `sessions-page.ts`; Settings is `settings-panel.ts` and `sync-panel.ts`;
+ * Support is `support-panel.ts`; About is `about-panel.ts`.
  */
 import { realAdapter } from "../../core/adapter/index.js";
 import { loadSettings, saveSettings, type Settings } from "../../core/settings.js";
@@ -19,8 +20,11 @@ import { initThemeSwitch } from "../shared/theme-switch.js";
 import { initTabs, type TabSet } from "../shared/tabs.js";
 import { initGroupsCallout } from "../shared/groups-callout.js";
 import { initSettingsPanel } from "./settings-panel.js";
-import { initSyncPanel } from "./sync-panel.js";
+import { initSyncPanel, type SyncPanel } from "./sync-panel.js";
 import { initSupportPanel } from "./support-panel.js";
+import { initAboutPanel } from "./about-panel.js";
+import { initFeedbackBar, type Feedback } from "./feedback-bar.js";
+import { initNamingCard, type NamingCard } from "../shared/naming-card.js";
 import { initRatingAsk } from "./rating-panel.js";
 import { initRecoveryPanel } from "./recovery-panel.js";
 import { initSessionsPage, type SessionsPage } from "./sessions-page.js";
@@ -37,6 +41,8 @@ const RETIRED = ["export", "import", "snapshots", "devices"];
 
 let settings: Settings;
 let sessions: SessionsPage | null = null;
+let syncPanel: SyncPanel | null = null;
+let naming: NamingCard | null = null;
 
 void start().catch((error: unknown) => {
   document.body.prepend(Object.assign(document.createElement("p"), { className: "startup-error", textContent: t("startupFailed", describe(error)) }));
@@ -66,9 +72,23 @@ async function start(): Promise<void> {
     (id) => {
       rememberPane(id);
       placeTheme(id);
+      placeNaming(id);
       revealTab(id);
+      // The device list and any browser waiting to join are fetched when Settings shows.
+      if (id === "settings") void syncPanel?.render();
     },
   );
+  placeNaming(tabs.current());
+
+  const settingsBar = initFeedbackBar(must<HTMLDivElement>("#settings-bar"));
+  const supportBar = initFeedbackBar(must<HTMLDivElement>("#support-bar"));
+  /** Whichever page shows has the bar an outcome is said in. */
+  const sayHere = (feedback: Feedback): void => {
+    const pane = tabs.current();
+    if (pane === "settings") settingsBar.say(feedback);
+    else if (pane === "support") supportBar.say(feedback);
+    else if (pane === "sessions") sessions?.say(feedback);
+  };
 
   const rating = initRatingAsk([must<HTMLDivElement>("#sessions-rating")], adapter);
   // Asked for at the top of Sessions, where a group's name would be lost: ADR-030.
@@ -77,18 +97,26 @@ async function start(): Promise<void> {
     onGranted: () => void sessions?.refresh(),
   });
   sessions = initSessionsPage(adapter, settings, {
-    goToSettings: () => {
-      tabs.select("settings");
-      must<HTMLElement>("#sync-title").scrollIntoView({ block: "start" });
-      document.querySelector<HTMLElement>("#sync-email:not([hidden])")?.focus({ preventScroll: true });
-    },
+    goToSettings: () => turnOnSync(tabs),
     rating,
     groupsCallout,
   });
   const recovery = initRecoveryPanel(adapter, settings, { open: (session, label) => sessions?.open(session, label) ?? Promise.resolve() });
-  const settingsPanel = initSettingsPanel(adapter, settings);
-  initSyncPanel(adapter, { changed: () => void sessions?.refresh() });
-  initSupportPanel(adapter, settings);
+  const settingsPanel = initSettingsPanel(adapter, settings, settingsBar);
+  naming = initNamingCard(must<HTMLElement>("#naming-card"), adapter, {
+    done: (saved) => {
+      if (saved) sayHere({ tone: "success", text: t("namingSaved", saved.profile, saved.computer) });
+      void syncPanel?.render();
+      void sessions?.refresh();
+    },
+    focusAfter: () => document.querySelector<HTMLElement>(`#tab-${tabs.current()}`),
+  });
+  syncPanel = initSyncPanel(adapter, settingsBar, {
+    changed: () => void sessions?.refresh(),
+    askNames: () => void naming?.check(),
+  });
+  initSupportPanel(adapter, supportBar);
+  initAboutPanel(adapter);
 
   adapter.onStorageChanged((keys) => {
     if (!keys.includes("settings")) return;
@@ -121,6 +149,20 @@ function placeTheme(id: string): void {
   if (slot) slot.appendChild(must<HTMLButtonElement>("#theme-cycle"));
 }
 
+/** The naming card, while it shows, sits at the top of the page that shows, under its title row. */
+function placeNaming(id: string): void {
+  const card = must<HTMLElement>("#naming-card");
+  const titlebar = document.querySelector(`#panel-${id} .titlebar`);
+  if (titlebar && titlebar.nextElementSibling !== card) titlebar.after(card);
+}
+
+/** "Turn on sync" from Sessions or the popup: Settings, with the sign in open. */
+function turnOnSync(tabs: TabSet): void {
+  tabs.select("settings");
+  syncPanel?.turnOn();
+  must<HTMLElement>("#sync-title").scrollIntoView({ block: "start" });
+}
+
 /** On a phone the rail is a row of buttons, so the current one is brought into view. */
 function revealTab(id: string): void {
   if (!matchMedia("(max-width: 760px)").matches) return;
@@ -151,6 +193,9 @@ function rememberPane(id: string): void {
  * `#import` comes from the popup's import button: a popup cannot host a file
  * picker, so it lands here with the Import icon focused, one key from it.
  *
+ * `#settings=sync` comes from the popup's Turn on sync: Settings, with the
+ * sign in open and the email field focused.
+ *
  * `#export=...` comes from a keyboard command on a browser that cannot write a
  * file from the background. Doing it on arrival is the point: the user already
  * asked for it. It is rewritten afterwards, so a reload does not repeat it.
@@ -177,6 +222,11 @@ async function runHashAction(tabs: TabSet, hash: string): Promise<void> {
     history.replaceState(null, "", location.pathname);
     tabs.select("sessions");
     await exportOnArrival(match[1] as Scope);
+    return;
+  }
+  if (hash === "#settings=sync") {
+    history.replaceState(null, "", "#settings");
+    turnOnSync(tabs);
     return;
   }
   const name = hash.replace(/^#/, "");

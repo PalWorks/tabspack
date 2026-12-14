@@ -13,7 +13,12 @@
  * T-720: a browser waiting to be approved shows its two digit number here
  * too, and a browser that syncs shows a banner above everything else for each
  * browser waiting to join, with Approve and Not me. Start fresh needs a code
- * the popup would lose, so it opens the Devices pane.
+ * the popup would lose, so it opens Settings.
+ *
+ * T-724 (ADR-059): every device is named by its computer and its browser
+ * profile, this one included, and the naming card is asked here when the key
+ * arrives while the popup is the page that is open. Every link goes to the
+ * Sessions page or to Settings, where sync lives since T-722.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import {
@@ -32,15 +37,16 @@ import {
   type PendingJoin,
   type SyncStatus,
 } from "../../core/sync/engine.js";
-import { loadCache, type CachedDevice, type SyncCache } from "../../core/sync/state.js";
+import { deviceNames, labelComputer, labelProfile } from "../../core/sync/names.js";
+import { loadCache, type CachedDevice } from "../../core/sync/state.js";
 import { createTransport } from "../../core/sync/transport.js";
 import type { Session } from "../../types/session.js";
 import { clear, el, must } from "../shared/dom.js";
 import { t } from "../shared/i18n.js";
+import { initNamingCard } from "../shared/naming-card.js";
 import {
+  ago,
   clock,
-  deviceMeta,
-  deviceName,
   errorText,
   hostOf,
   joinWords,
@@ -74,6 +80,7 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     joinStatusText: must<HTMLSpanElement>("#sync-join-status-text"),
     joinRetry: must<HTMLButtonElement>("#sync-join-retry"),
     freshOpen: must<HTMLButtonElement>("#sync-fresh-open"),
+    self: must<HTMLParagraphElement>("#sync-self"),
   };
   let poller: ReturnType<typeof setInterval> | null = null;
   const transport = createTransport();
@@ -81,9 +88,22 @@ export function initSyncSection(adapter: BrowserAdapter): void {
   const sessions = new Map<string, Session | "unreadable" | "rolled_back" | "missing">();
   let expanded: string | null = null;
 
-  // T-722: other devices' tabs are on Sessions, and sync itself is on Settings.
-  ui.manage.addEventListener("click", () => void adapter.openExtensionPage("manager.html"));
-  ui.action.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings"));
+  const naming = initNamingCard(must<HTMLElement>("#naming-card"), adapter, {
+    done: (saved) => {
+      if (saved) {
+        ui.note.textContent = t("namingSaved", saved.profile, saved.computer);
+        ui.note.hidden = false;
+      }
+      void paintSelf();
+    },
+    focusAfter: () => ui.manage,
+  });
+  /** Where the action button goes: the sign in itself when signed out, Settings otherwise. */
+  let actionTarget = "manager.html#settings";
+
+  // T-722: other devices' tabs are on Sessions, and sync itself, with the device list, is on Settings.
+  ui.manage.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings"));
+  ui.action.addEventListener("click", () => void adapter.openExtensionPage(actionTarget));
   ui.freshOpen.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings"));
   ui.joinRetry.addEventListener("click", () => {
     ui.joinRetry.disabled = true;
@@ -102,9 +122,21 @@ export function initSyncSection(adapter: BrowserAdapter): void {
       return;
     }
     if (status.kind !== "ready") return;
+    await paintSelf();
     const view = await refreshDevices(adapter, transport);
     paint(view, false);
+    // The key may have arrived since this browser was last named: ask once, here,
+    // after the list is fetched so the card can offer the computers already known.
+    await naming.check();
     if (!view.error) await paintRequests();
+  }
+
+  /** This browser's own names, the line above the other devices. */
+  async function paintSelf(): Promise<void> {
+    const names = await deviceNames(adapter);
+    const platform = await adapter.platform().catch(() => null);
+    ui.self.hidden = names === null;
+    if (names) ui.self.textContent = t("syncThisBrowserNamed", platform?.browser || t("thisBrowser"), names.profile, names.computer);
   }
 
   /* Approving other browsers: a banner above everything else ------------------------ */
@@ -182,6 +214,7 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     const { status, cache, error } = view;
     ui.note.hidden = true;
     ui.action.hidden = true;
+    if (status.kind !== "ready") ui.self.hidden = true;
     clear(ui.list);
 
     const action = actionFor(status);
@@ -215,6 +248,7 @@ export function initSyncSection(adapter: BrowserAdapter): void {
   function actionFor(status: SyncStatus): { note: string; label: string } | null {
     switch (status.kind) {
       case "signed_out":
+        actionTarget = "manager.html#settings=sync";
         return status.reason === "unauthorized"
           ? { note: t("syncErrUnauthorized"), label: t("syncSignInAgainAction") }
           : { note: t("syncPopupSignedOut"), label: t("syncTurnOn") };
@@ -222,6 +256,7 @@ export function initSyncSection(adapter: BrowserAdapter): void {
         // The join block below speaks for itself; nothing to add here.
         return { note: "", label: "" };
       case "no_permission":
+        actionTarget = "manager.html#settings";
         return { note: t("syncErrNoPermission"), label: t("syncAllowAction") };
       default:
         return null;
@@ -235,11 +270,12 @@ export function initSyncSection(adapter: BrowserAdapter): void {
       class: "sync-device",
       attrs: { type: "button", "aria-expanded": String(expanded === device.deviceId), "aria-controls": `sync-tabs-${device.deviceId}` },
     });
-    head.appendChild(el("span", { class: "sync-device-name", text: deviceName(device) }));
+    // Named by its computer, then its browser and profile: ADR-059.
+    head.appendChild(el("span", { class: "sync-device-name", text: labelComputer(device.label) || t("syncUnnamedDevice") }));
     head.appendChild(
       el("span", {
         class: "sync-device-meta",
-        text: device.read === "unreadable" ? t("syncCantRead") : deviceMeta(device),
+        text: device.read === "unreadable" ? t("syncCantRead") : profileMeta(device),
       }),
     );
     const body = el("div", { class: "sync-tabs", attrs: { id: `sync-tabs-${device.deviceId}` } });
@@ -316,6 +352,14 @@ export function initSyncSection(adapter: BrowserAdapter): void {
     all.addEventListener("click", () => void adapter.openExtensionPage(`manager.html#devices=${encodeURIComponent(device.deviceId)}`));
     buttons.appendChild(all);
     body.appendChild(buttons);
+  }
+
+  /** "Edge, Work profile · Updated 3 minutes ago". */
+  function profileMeta(device: CachedDevice): string {
+    const parts: string[] = [];
+    if (device.label) parts.push(t("browserProfile", device.label.browser || t("syncUnnamedDevice"), labelProfile(device.label)));
+    parts.push(device.updatedAt ? t("syncUpdatedAgo", ago(device.updatedAt)) : t("syncNeverUpdated"));
+    return parts.join(" · ");
   }
 
   function say(body: HTMLDivElement, text: string): void {

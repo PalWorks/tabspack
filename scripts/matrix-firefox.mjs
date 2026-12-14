@@ -213,6 +213,35 @@ async function go(url) {
   throw new Error(`could not reach ${url}`);
 }
 const run = (script, args = []) => call("POST", `/session/${id}/execute/sync`, { script, args });
+
+/** What the Sessions page's feedback bar says now (T-722: every outcome is said there). */
+const barText = async () => String(await run(`return document.querySelector("#feedback-bar .fb-text")?.textContent ?? "";`));
+
+/** Waits until the bar's words match, or the time runs out; answers the last words seen. */
+async function waitForBar(pattern, seconds) {
+  let text = "";
+  for (let attempt = 0; attempt < seconds * 2; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    text = await barText();
+    if (pattern.test(text)) break;
+  }
+  return text;
+}
+
+/** A file into Saved through the Import icon's file input, as the Sessions page takes it. */
+async function importFile(filePath) {
+  const input = await call("POST", `/session/${id}/element`, { using: "css selector", value: "#import-input" });
+  await call("POST", `/session/${id}/element/${Object.values(input)[0]}/value`, { text: filePath });
+}
+
+/** Presses Open on a Saved row by its name: it opens at once, asleep (ADR-057). */
+const openSaved = (name) =>
+  run(
+    `const row = [...document.querySelectorAll("#saved .session-row")].find((node) => node.textContent.includes(arguments[0]));
+     row?.querySelector('button[aria-label="Open ' + arguments[0] + '"]')?.click();
+     return Boolean(row);`,
+    [name],
+  );
 const runAsync = (script, args = []) => call("POST", `/session/${id}/execute/async`, { script, args });
 
 /** Runs a function inside the extension's background page, which has the APIs. */
@@ -331,6 +360,7 @@ try {
       format: "tabspack",
       schemaVersion: 1,
       exportedAt: "2026-09-25T08:00:00.000Z",
+      name: "Matrix pack",
       counts: { windows: 1, tabs: 4, groups: 0 },
       windows: [
         {
@@ -353,26 +383,16 @@ try {
     "utf8",
   );
 
+  // T-722: Import is an icon on the Sessions page; the file joins Saved and nothing opens until Open.
   await go(`${base}/manager.html`);
-  await run(`document.querySelector("#tab-import").click();`);
-  const fileInput = await call("POST", `/session/${id}/element`, { using: "css selector", value: "#file" });
-  const elementId = Object.values(fileInput)[0];
-  await call("POST", `/session/${id}/element/${elementId}/value`, { text: packPath });
-  await new Promise((resolve) => setTimeout(resolve, 2500));
-  const fileMeta = await run(`return document.querySelector("#file-meta")?.textContent ?? "";`);
-  row("a suspended tab is recovered on import", /recovered from a tab suspender/.test(String(fileMeta)), String(fileMeta).slice(0, 120));
-  const unloadDefault = await run(`return document.querySelector("#opt-unload")?.checked === true;`);
-  row("restored tabs are unloaded by default", unloadDefault === true);
-
   const before = await background(async (browser) => (await browser.windows.getAll({})).length);
-  await run(`document.querySelector("#restore").click();`);
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const text = await run(`return document.querySelector("#restore-report")?.textContent ?? "";`);
-    if (/Restored/.test(String(text))) break;
-  }
-  const restoreReport = await run(`return document.querySelector("#restore-report")?.textContent ?? "";`);
-  row("restore reports its outcome", /Restored \d+ tabs?/.test(String(restoreReport)), String(restoreReport).slice(0, 120));
+  await importFile(packPath);
+  const imported = await waitForBar(/^Added "Matrix pack" to Saved/, 15);
+  row("import adds the pack to Saved and opens nothing", /^Added "Matrix pack" to Saved, 4 tabs\. Nothing has opened\.$/.test(imported), imported.slice(0, 120));
+
+  await openSaved("Matrix pack");
+  const restoreReport = await waitForBar(/^Opened \d+ tabs?|could not open/, 30);
+  row("Open reports its outcome, asleep", /^Opened \d+ tabs? asleep/.test(restoreReport), restoreReport.slice(0, 120));
 
   /*
    * The report appears the moment the engine has finished asking, which is a
@@ -436,12 +456,8 @@ try {
 
   const restored = after.tabs.filter((tab) => tab.url.includes("/r-"));
   const unloaded = restored.filter((tab) => tab.discarded);
-  const reportedUnloaded = Number(/(\d+) left asleep/.exec(String(restoreReport))?.[1] ?? "-1");
-  row(
-    "the report's unloaded count is what the browser actually shows",
-    reportedUnloaded === unloaded.length,
-    `${reportedUnloaded} reported, ${unloaded.length} in the browser`,
-  );
+  // A suspender's tab comes back as the page it stood for: recovered by the import, always on since ADR-058.
+  row("the suspended tab was recovered to its real address", urls.some((url) => url.includes("r-was-suspended")));
   row(
     "restored tabs are created unloaded, except the ones the engine insists on loading",
     unloaded.length >= restored.length - 2,
@@ -535,6 +551,7 @@ try {
         format: "tabspack",
         schemaVersion: 1,
         exportedAt: "2026-09-25T08:00:00.000Z",
+        name: "Matrix large",
         counts: { windows: 1, tabs: restoreWanted, groups: 0 },
         windows: [
           {
@@ -553,24 +570,15 @@ try {
     );
 
     const started = Date.now();
-    const input = await call("POST", `/session/${id}/element`, { using: "css selector", value: "#file" });
-    await call("POST", `/session/${id}/element/${Object.values(input)[0]}/value`, { text: bigPath });
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const text = await run(`return document.querySelector("#file-meta")?.textContent ?? "";`);
-      if (new RegExp(`${restoreWanted} tabs`).test(String(text))) break;
-    }
-    await run(`document.querySelector("#restore").click();`);
-    let outcome = "";
-    for (let attempt = 0; attempt < 240; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      outcome = String(await run(`return document.querySelector("#restore-report")?.textContent ?? "";`));
-      if (/Restored/.test(outcome)) break;
-    }
+    await go(`${base}/manager.html`);
+    await importFile(bigPath);
+    await waitForBar(/^Added "Matrix large" to Saved/, 30);
+    await openSaved("Matrix large");
+    const outcome = await waitForBar(/^Opened \d+ tabs?|could not open/, 240).catch((error) => String(error));
     const alive = await background(async (browser) => (await browser.tabs.query({})).length).catch(() => null);
     row(
       `restoring ${restoreWanted} tabs with unloading on does not take the browser down`,
-      alive !== null && /Restored/.test(outcome),
+      alive !== null && /^Opened/.test(outcome),
       `${Math.round((Date.now() - started) / 1000)}s · ${alive ?? "browser gone"} tabs · ${outcome.slice(0, 60)}`,
     );
     const loadedNow = await background(async (browser) => {
@@ -612,22 +620,19 @@ try {
 
   /* Row: snapshots and the keyboard commands ------------------------------- */
 
+  // T-722 retired the Snapshots pane: Save on this browser's row in Open now writes a saved session.
   await go(`${base}/manager.html`);
-  await run(`document.querySelector("#tab-snapshots").click();`);
-  const snapshotName = `matrix-${Date.now()}`;
-  await run(
-    `document.querySelector("#snapshot-name").value = arguments[0];
-     document.querySelector("#snapshot-name").dispatchEvent(new Event("input", { bubbles: true }));
-     document.querySelector("#save-snapshot").click();`,
-    [snapshotName],
-  );
-  await new Promise((resolve) => setTimeout(resolve, 3000));
-  const stored = await background(async (browser, name) => {
-    const all = await browser.storage.local.get(null);
-    const index = Array.isArray(all.snapshots) ? all.snapshots : [];
-    return { count: index.length, named: index.some((item) => item.name === name) };
-  }, snapshotName);
-  row("a snapshot is written to local storage", stored.count > 0 && stored.named, JSON.stringify(stored));
+  const countSaved = () =>
+    background(async (browser) => {
+      const index = (await browser.storage.local.get("snapshots")).snapshots;
+      return Array.isArray(index) ? index.length : 0;
+    });
+  const savedBefore = await countSaved();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  await run(`document.querySelector("#open-now [data-f^='sa:']")?.click();`);
+  const savedSaid = await waitForBar(/^Saved \d+ tabs?/, 15);
+  const savedAfter = await countSaved();
+  row("Save on Sessions writes a saved session to local storage", savedAfter === savedBefore + 1, `${savedBefore} before, ${savedAfter} after · ${savedSaid.slice(0, 80)}`);
 
   /*
    * The browser handles a command before any page or driver sees it, so the only

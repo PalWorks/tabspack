@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Words for sync, shared by the popup's Other devices section and the
- * manager's Devices pane, task T-719. Every sentence comes from `_locales`;
+ * manager's Settings and Sessions pages, task T-719. Every sentence comes from `_locales`;
  * times are the browser's own locale formatting, never English spelled here.
  */
-import type { CachedDevice, SyncProblem } from "../../core/sync/state.js";
+import type { SyncProblem } from "../../core/sync/state.js";
 import type { SyncError } from "../../core/sync/transport.js";
 import { el } from "./dom.js";
 import { t } from "./i18n.js";
@@ -27,25 +27,6 @@ export function clock(when: number, now = Date.now()): string {
   return sameDay
     ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
     : date.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
-export function deviceName(device: CachedDevice): string {
-  return device.label?.name || t("syncUnnamedDevice");
-}
-
-/** "Chrome on Linux", or the browser alone when the platform said nothing. */
-export function browserOnOs(browser: string, os: string): string {
-  if (browser && os) return t("syncBrowserOnOs", browser, os);
-  return browser || os;
-}
-
-/** The second line of a device row: what it is, and how fresh. */
-export function deviceMeta(device: CachedDevice, now = Date.now()): string {
-  const parts: string[] = [];
-  const what = device.label ? browserOnOs(device.label.browser, device.label.os) : "";
-  if (what) parts.push(what);
-  parts.push(device.updatedAt ? t("syncUpdatedAgo", ago(device.updatedAt, now)) : t("syncNeverUpdated"));
-  return parts.join(" · ");
 }
 
 /**

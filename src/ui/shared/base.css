@@ -492,3 +492,143 @@ label:has(+ input:disabled),
   font-size: var(--text-micro);
   color: var(--text-muted);
 }
+
+/*
+ * The naming card, ADR-059: asked once, right after this browser gets the key,
+ * on the manager page or in the popup, whichever is open. A card with an
+ * accent edge, two prefilled questions and one button; every target 40 px.
+ */
+.naming {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.naming[hidden] {
+  display: none;
+}
+
+.naming-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.naming-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 700;
+}
+
+.naming-close {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.naming-close:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.naming-lead {
+  margin: 0;
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+.naming-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 440px;
+}
+
+.naming-field,
+.naming-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.naming-label {
+  padding: 0;
+  font-size: var(--text-dense);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.naming-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  cursor: pointer;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.naming-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.naming-new {
+  padding-left: 26px;
+}
+
+.naming-input {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+.naming-input:disabled {
+  opacity: 0.6;
+}
+
+.naming-hint {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.naming-save {
+  align-self: flex-start;
+  width: auto;
+  min-width: 140px;
+}
+
+@media (max-width: 600px) {
+  .naming-save {
+    align-self: stretch;
+  }
+}

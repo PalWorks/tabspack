@@ -1,88 +1,120 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Settings and About panes, task T-511, laid out as rows by T-721.
+ * The Settings page apart from sync, task T-726 and ADR-058: Saving (how often
+ * sessions are saved automatically and how many of those saves are kept), the
+ * keyboard shortcut, and Reset.
  *
- * These used to be a page of their own, `options.html`, which held a second copy
- * of fifteen controls that already existed on Export and Import and wrote the
- * same stored values. Two widgets for one setting is one truth too many, so the
- * settings that belong to a task now live only with that task, and what is left
- * here is what belongs to no task at all: ADR-028. The theme moved out to the
- * page header, where it is always in reach, and is not repeated here: ADR-054.
+ * Saving, opening asleep, recovering a suspender's address and restore speed
+ * are not settings any more (ADR-058), so there is no switch for any of them
+ * and nothing here explains their absence. What is left is a choice of
+ * interval: 5, 15 or 30 minutes, an hour, a day, a week, or Custom, which
+ * shows a number and a unit on the same line, checked as it is typed.
  *
- * Every control writes the moment it changes. There is no Save button, because a
- * settings page with one invents a state where what you see is not what is in
- * force, and then has to defend it with a dialog on the way out.
+ * Every control writes the moment it holds a valid value. A value out of range
+ * is not stored: the field keeps what was typed, says what is allowed next to
+ * it, and the setting in force stays what it was until the value is fixed.
+ * Reset is the one control that changes more than one thing, so it is the one
+ * with Undo, in the page's bar.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import {
+  AUTO_SNAPSHOT_KEEP_MAX,
+  AUTO_SNAPSHOT_KEEP_MIN,
+  AUTO_SNAPSHOT_MINUTES_MAX,
+  AUTO_SNAPSHOT_MINUTES_MIN,
+  AUTO_SNAPSHOT_PRESETS,
   DEFAULT_SETTINGS,
-  RESTORE_SPEEDS,
-  restoreSpeedOf,
   saveSettings,
-  type RestoreSpeed,
   type Settings,
 } from "../../core/settings.js";
 import { el, must } from "../shared/dom.js";
-import { t } from "../shared/i18n.js";
-import { renderSuccess } from "../shared/report-view.js";
-import { initSegmented } from "../shared/segmented.js";
+import { plural, t } from "../shared/i18n.js";
 import { applyTheme } from "../shared/theme.js";
-
-/** Who made it. A link, never a request: nothing on any page loads from here. */
-const MAKER_URL = "https://palworks.ai";
-
-/** How long Undo stays offered after a reset. */
-const UNDO_MS = 10_000;
+import type { FeedbackBar } from "./feedback-bar.js";
 
 export interface SettingsPanel {
   /** Repaints when a setting changes somewhere else, through `storage.onChanged`. */
   paint(latest: Settings): void;
 }
 
-/*
- * The read only sync row and its Manage devices button left with T-722: sync
- * itself is on this page now, in `sync-panel.ts`, below these rows.
- */
-export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings): SettingsPanel {
+type Unit = "minutes" | "hours" | "days";
+const UNIT_MINUTES: Record<Unit, number> = { minutes: 1, hours: 60, days: 1440 };
+
+/** The custom interval in the largest unit that holds it exactly: 120 is 2 hours, 90 is 90 minutes. */
+export function customParts(minutes: number): { value: number; unit: Unit } {
+  if (minutes % UNIT_MINUTES.days === 0) return { value: minutes / UNIT_MINUTES.days, unit: "days" };
+  if (minutes % UNIT_MINUTES.hours === 0) return { value: minutes / UNIT_MINUTES.hours, unit: "hours" };
+  return { value: minutes, unit: "minutes" };
+}
+
+/** Minutes for a typed number and unit, or null when it is not a whole number inside 1 minute to 7 days. */
+export function customMinutes(raw: string, unit: Unit): number | null {
+  const value = Number(raw);
+  if (raw.trim() === "" || !Number.isInteger(value)) return null;
+  const minutes = value * UNIT_MINUTES[unit];
+  return minutes >= AUTO_SNAPSHOT_MINUTES_MIN && minutes <= AUTO_SNAPSHOT_MINUTES_MAX ? minutes : null;
+}
+
+export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, bar: FeedbackBar): SettingsPanel {
   const ui = {
-    recover: must<HTMLButtonElement>("#opt-recover"),
-    speed: must<HTMLDivElement>("#restore-speed"),
-    speedCustom: must<HTMLButtonElement>("#restore-speed button[data-value='custom']"),
-    customBox: must<HTMLDetailsElement>("#speed-custom"),
-    batch: must<HTMLInputElement>("#opt-batch"),
-    delay: must<HTMLInputElement>("#opt-delay"),
+    interval: must<HTMLSelectElement>("#autosave"),
+    custom: must<HTMLSpanElement>("#autosave-custom"),
+    number: must<HTMLInputElement>("#autosave-number"),
+    unit: must<HTMLSelectElement>("#autosave-unit"),
+    intervalError: must<HTMLSpanElement>("#autosave-error"),
+    keep: must<HTMLInputElement>("#autosave-keep"),
+    keepError: must<HTMLSpanElement>("#keep-error"),
     reset: must<HTMLButtonElement>("#reset"),
-    report: must<HTMLDivElement>("#settings-report"),
     shortcuts: must<HTMLUListElement>("#shortcuts"),
     shortcutsChange: must<HTMLButtonElement>("#shortcuts-change"),
     shortcutsFallback: must<HTMLParagraphElement>("#shortcuts-fallback"),
-    version: must<HTMLSpanElement>("#version"),
-    maker: must<HTMLAnchorElement>("#maker-link"),
   };
 
   let current = settings;
-  let undoTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const selectSpeed = initSegmented(ui.speed, restoreSpeedOf(current), (value) => {
-    if (value === "custom") {
-      // Custom is a state, not a preset: choosing it opens the two numbers.
-      ui.customBox.open = true;
-      ui.batch.focus();
-      return;
-    }
-    void persist({ ...RESTORE_SPEEDS[value as RestoreSpeed] }).then(() => paint(current));
-  });
+  ui.keep.min = String(AUTO_SNAPSHOT_KEEP_MIN);
+  ui.keep.max = String(AUTO_SNAPSHOT_KEEP_MAX);
 
   paint(current);
-  void fillAbout();
+  void fillShortcuts();
 
-  ui.recover.addEventListener("click", () => {
-    const next = ui.recover.getAttribute("aria-checked") !== "true";
-    ui.recover.setAttribute("aria-checked", next ? "true" : "false");
-    void persist({ recoverSuspended: next });
+  ui.interval.addEventListener("change", () => {
+    if (ui.interval.value === "custom") {
+      // Custom starts from the interval in force, in its own unit, and waits to be changed.
+      const parts = customParts(current.autoSnapshotMinutes);
+      ui.number.value = String(parts.value);
+      ui.unit.value = parts.unit;
+      ui.custom.hidden = false;
+      showError(ui.intervalError, ui.number, null);
+      ui.number.focus();
+      ui.number.select();
+      return;
+    }
+    ui.custom.hidden = true;
+    showError(ui.intervalError, ui.number, null);
+    void storeInterval(Number(ui.interval.value));
   });
-  bindNumber(ui.batch, "restoreBatchSize");
-  bindNumber(ui.delay, "restoreDelayMs");
+
+  const checkCustom = (store: boolean): void => {
+    const minutes = customMinutes(ui.number.value, ui.unit.value as Unit);
+    showError(ui.intervalError, ui.number, minutes === null ? t("autosaveRange") : null);
+    if (store && minutes !== null && minutes !== current.autoSnapshotMinutes) void storeInterval(minutes);
+  };
+  ui.number.addEventListener("input", () => checkCustom(false));
+  ui.number.addEventListener("change", () => checkCustom(true));
+  ui.unit.addEventListener("change", () => checkCustom(true));
+
+  ui.keep.addEventListener("input", () => {
+    showError(ui.keepError, ui.keep, keepValue() === null ? t("keepRange", String(AUTO_SNAPSHOT_KEEP_MIN), String(AUTO_SNAPSHOT_KEEP_MAX)) : null);
+  });
+  ui.keep.addEventListener("change", () => {
+    const keep = keepValue();
+    showError(ui.keepError, ui.keep, keep === null ? t("keepRange", String(AUTO_SNAPSHOT_KEEP_MIN), String(AUTO_SNAPSHOT_KEEP_MAX)) : null);
+    if (keep === null || keep === current.autoSnapshotKeep) return;
+    void (async () => {
+      current = await saveSettings(adapter, { autoSnapshotKeep: keep });
+      bar.say({ tone: "success", text: plural(current.autoSnapshotKeep, "keepSaves") });
+    })();
+  });
 
   ui.shortcutsChange.addEventListener("click", () => {
     void adapter.openShortcutSettings().then((opened) => {
@@ -90,90 +122,79 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings): 
     });
   });
 
+  /*
+   * Undo rather than a confirmation dialog, because the action is reversible
+   * and a dialog would be one more click on every reset to protect against the
+   * rare mistaken one.
+   */
   ui.reset.addEventListener("click", () => {
     void (async () => {
       const previous = current;
       current = await saveSettings(adapter, { ...DEFAULT_SETTINGS });
       applyTheme(current.theme);
       paint(current);
-      offerUndo(previous);
+      bar.say({
+        tone: "success",
+        text: t("optionsResetDone"),
+        undo: async () => {
+          current = await saveSettings(adapter, previous);
+          applyTheme(current.theme);
+          paint(current);
+        },
+      });
     })();
   });
 
-  /**
-   * Reset is the one control here that changes more than one thing, so it is
-   * the one that can be taken back: Undo rather than a confirmation dialog,
-   * because the action is reversible and a dialog would be one more click on
-   * every reset to protect against the rare mistaken one.
-   */
-  function offerUndo(previous: Settings): void {
-    if (undoTimer) clearTimeout(undoTimer);
-    renderSuccess(ui.report, t("optionsResetDone"));
-    const undo = el("button", { class: "btn btn-secondary undo", text: t("undoButton") });
-    undo.type = "button";
-    undo.addEventListener("click", () => {
-      if (undoTimer) clearTimeout(undoTimer);
-      void (async () => {
-        current = await saveSettings(adapter, previous);
-        applyTheme(current.theme);
-        paint(current);
-        renderSuccess(ui.report, t("optionsResetUndone"));
-      })();
-    });
-    ui.report.querySelector(".headline")?.appendChild(undo);
-    undoTimer = setTimeout(() => {
-      undo.remove();
-      undoTimer = null;
-    }, UNDO_MS);
+  function keepValue(): number | null {
+    const value = Number(ui.keep.value);
+    return ui.keep.value.trim() !== "" && Number.isInteger(value) && value >= AUTO_SNAPSHOT_KEEP_MIN && value <= AUTO_SNAPSHOT_KEEP_MAX
+      ? value
+      : null;
+  }
+
+  async function storeInterval(minutes: number): Promise<void> {
+    current = await saveSettings(adapter, { autoSnapshotMinutes: minutes });
+    bar.say({ tone: "success", text: t("autosaveSaved", every(current.autoSnapshotMinutes)) });
+  }
+
+  /** "every 15 minutes", "every 2 hours", in the words the menu uses. */
+  function every(minutes: number): string {
+    const parts = customParts(minutes);
+    if (parts.unit === "days") return plural(parts.value, "everyDays");
+    if (parts.unit === "hours") return plural(parts.value, "everyHours");
+    return plural(parts.value, "everyMinutes");
+  }
+
+  /** An error next to its field, tied to it for assistive technology; null clears it. */
+  function showError(node: HTMLElement, field: HTMLInputElement, text: string | null): void {
+    node.textContent = text ?? "";
+    node.hidden = text === null;
+    field.setAttribute("aria-invalid", text === null ? "false" : "true");
   }
 
   function paint(latest: Settings): void {
     current = latest;
-    ui.recover.setAttribute("aria-checked", latest.recoverSuspended ? "true" : "false");
-    ui.batch.value = String(latest.restoreBatchSize);
-    ui.delay.value = String(latest.restoreDelayMs);
-    const speed = restoreSpeedOf(latest);
-    ui.speedCustom.hidden = speed !== "custom";
-    selectSpeed(speed);
+    const minutes = latest.autoSnapshotMinutes;
+    const preset = (AUTO_SNAPSHOT_PRESETS as readonly number[]).includes(minutes);
+    // A custom field being typed into is left alone by a repaint from elsewhere.
+    if (!(document.activeElement === ui.number && !ui.custom.hidden)) {
+      ui.interval.value = preset ? String(minutes) : "custom";
+      ui.custom.hidden = preset;
+      if (!preset) {
+        const parts = customParts(minutes);
+        ui.number.value = String(parts.value);
+        ui.unit.value = parts.unit;
+      }
+      showError(ui.intervalError, ui.number, null);
+    }
+    if (document.activeElement !== ui.keep) {
+      ui.keep.value = String(latest.autoSnapshotKeep);
+      showError(ui.keepError, ui.keep, null);
+    }
   }
 
-  /**
-   * A number outside its range falls back to the default rather than being
-   * clamped, so the field is repainted with what was actually stored: the core
-   * decides, and the page shows the decision.
-   */
-  function bindNumber(node: HTMLInputElement, key: "restoreBatchSize" | "restoreDelayMs"): void {
-    node.addEventListener("change", () => {
-      void (async () => {
-        const value = Number(node.value);
-        current = await saveSettings(adapter, {
-          [key]: Number.isFinite(value) ? value : undefined,
-        } as Partial<Settings>);
-        paint(current);
-        renderSuccess(ui.report, t("optionsSaved"));
-      })();
-    });
-  }
-
-  async function persist(patch: Partial<Settings>): Promise<void> {
-    if (undoTimer) clearTimeout(undoTimer);
-    current = await saveSettings(adapter, patch);
-    renderSuccess(ui.report, t("optionsSaved"));
-  }
-
-  /** The version, and the keys the browser says it accepted. */
-  async function fillAbout(): Promise<void> {
-    const platform = await adapter.platform().catch(() => null);
-    ui.version.textContent = t("optionsVersion", platform?.extensionVersion ?? "");
-    /*
-     * Set here rather than in the markup so the address is in one place and the
-     * lint rule about remote resources still has something to check. It is a
-     * link the user clicks, never anything this page loads: ADR-037.
-     */
-    ui.maker.href = MAKER_URL;
-
-    // The browser owns these keys, and the user may have changed them, so they
-    // are read from it rather than restated here.
+  /** The keys the browser says it accepted. It owns them, and the user may have changed them. */
+  async function fillShortcuts(): Promise<void> {
     const commands = await adapter.listCommands().catch(() => []);
     ui.shortcuts.replaceChildren();
     if (commands.length === 0) {

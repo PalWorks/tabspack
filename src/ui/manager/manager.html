@@ -44,6 +44,9 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="dark" hidden><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>
           </button>
 
+          <!-- The naming card, ADR-059: moved by the shell to the top of whichever page shows. -->
+          <section id="naming-card" hidden></section>
+
           <div id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" class="panel sessions">
             <div class="titlebar">
               <h1 class="pane-title" data-i18n="taskSessions">Sessions</h1>
@@ -155,140 +158,78 @@
             <div id="drag-hint" class="draghint" aria-hidden="true" hidden></div>
           </div>
 
-          <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="panel" hidden>
+          <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="panel page-panel" hidden>
             <div class="titlebar">
               <h1 class="pane-title" id="settings-title" data-i18n="settingsTitle">Settings</h1>
               <span class="theme-slot"></span>
             </div>
-            <p class="hint pane-lead" data-i18n="settingsLead">Changes save as you make them.</p>
 
-            <section class="card rows" aria-labelledby="settings-title">
-              <div class="setting-row">
-                <div class="setting-text">
-                  <span class="setting-label" id="recover-label" data-i18n="optionsRecoverLabel">Recover suspended tabs</span>
-                  <span class="setting-desc" id="recover-desc" data-i18n="optionsRecoverHint">Finds the real address of a tab another extension parked to save memory.</span>
-                </div>
-                <button id="opt-recover" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="recover-label" aria-describedby="recover-desc">
-                  <span class="switch-thumb" aria-hidden="true"></span>
-                </button>
-              </div>
-
-              <div class="setting-row">
-                <div class="setting-text">
-                  <span class="setting-label" id="speed-label" data-i18n="optionsPace">Restore speed</span>
-                  <span class="setting-desc" id="speed-desc" data-i18n="optionsPaceHint">How fast a restore opens tabs. Gentle suits an older machine.</span>
-                </div>
-                <div id="restore-speed" class="segmented speed" role="radiogroup" aria-labelledby="speed-label" aria-describedby="speed-desc">
-                  <button type="button" role="radio" data-value="gentle" aria-checked="false" data-i18n="speedGentle">Gentle</button>
-                  <button type="button" role="radio" data-value="balanced" aria-checked="true" data-i18n="speedBalanced">Balanced</button>
-                  <button type="button" role="radio" data-value="fast" aria-checked="false" data-i18n="speedFast">Fast</button>
-                  <button type="button" role="radio" data-value="custom" aria-checked="false" hidden data-i18n="speedCustom">Custom</button>
-                </div>
-                <details id="speed-custom" class="setting-more">
-                  <summary data-i18n="speedCustom">Custom</summary>
-                  <div class="setting-more-body">
-                    <span class="inline-field">
-                      <label for="opt-batch" data-i18n="optionsBatchLabel">Open in batches of</label>
-                      <input id="opt-batch" class="number" type="number" inputmode="numeric" min="1" max="100" step="1" />
-                      <label for="opt-delay" data-i18n="optionsBatchPausing">tabs, pausing</label>
-                      <input id="opt-delay" class="number" type="number" inputmode="numeric" min="0" max="5000" step="10" />
-                      <span data-i18n="unitMilliseconds">ms</span>
-                    </span>
-                    <span class="hint" data-i18n="optionsBatchHint">Smaller batches and a longer pause keep the browser responsive on an older machine.</span>
+            <section class="sec" aria-labelledby="sync-title">
+              <div class="sechead"><h2 id="sync-title" data-i18n="settingsSyncLabel">Sync</h2></div>
+              <div id="sync-requests" class="sync-requests" aria-live="polite" hidden></div>
+              <div class="slist">
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" id="sync-switch-label" data-i18n="syncSwitchLabel">Sync tabs across devices</span>
+                    <span class="set-desc" id="sync-line"></span>
                   </div>
-                </details>
-              </div>
-
-              <div class="setting-row">
-                <div class="setting-text">
-                  <span class="setting-label" data-i18n="shortcutsLabel">Keyboard shortcuts</span>
-                  <span class="setting-desc" data-i18n="shortcutsHint">Your browser owns these keys. Change them there.</span>
+                  <button id="sync-switch" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sync-switch-label" aria-describedby="sync-line">
+                    <span class="switch-thumb" aria-hidden="true"></span>
+                  </button>
+                  <div id="sync-report" class="report set-wide" role="status" aria-live="polite"></div>
+                  <button id="sync-fix" class="btn btn-secondary" type="button" hidden data-i18n="syncAllowAction">Allow access</button>
                 </div>
-                <button id="shortcuts-change" class="btn btn-secondary" type="button" data-i18n="shortcutsChange">Change in browser</button>
-                <ul id="shortcuts" class="shortcut-list setting-wide"></ul>
-                <p id="shortcuts-fallback" class="hint setting-wide" hidden data-i18n="shortcutsFallback">Open about:addons, choose the gear, then Manage Extension Shortcuts.</p>
-              </div>
-            </section>
 
-            <h2 class="pane-subtitle" id="sync-title" data-i18n="settingsSyncLabel">Sync</h2>
-            <div id="sync-requests" class="sync-requests" aria-live="polite" hidden></div>
+                <div id="sync-flow" class="sync-flow" hidden>
+                  <p id="sync-step" class="summary"></p>
+                  <form id="sync-email-form" class="sync-form" novalidate>
+                    <label class="control-label" for="sync-email" data-i18n="syncEmailLabel">Email</label>
+                    <input id="sync-email" class="search sync-input" type="email" inputmode="email" autocomplete="email" spellcheck="false" required aria-describedby="sync-email-hint" />
+                    <span id="sync-email-hint" class="hint" data-i18n="syncEmailHint">We send a 6 digit code.</span>
+                    <button id="sync-email-send" class="btn btn-primary action sync-submit" type="submit" data-i18n="syncEmailSend">Email me a code</button>
+                  </form>
 
-            <section id="sync-signin" class="card" aria-labelledby="sync-signin-legend" hidden>
-              <h2 class="legend" id="sync-signin-legend" data-i18n="syncSignInLegend">Sync your tabs across browsers</h2>
-              <p id="sync-signin-lead" class="hint" data-i18n="syncSignInLead">See the open tabs of your other browsers and computers, and open them here.</p>
-              <p id="sync-step" class="summary"></p>
+                  <form id="sync-code-form" class="sync-form" novalidate hidden>
+                    <p id="sync-code-sent" class="hint"></p>
+                    <label class="control-label" for="sync-code" data-i18n="syncCodeLabel">Code</label>
+                    <input id="sync-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" required aria-describedby="sync-code-hint" />
+                    <span id="sync-code-hint" class="hint" data-i18n="syncCodeHint">Type or paste the 6 digits.</span>
+                    <button id="sync-code-submit" class="btn btn-primary action sync-submit" type="submit" disabled data-i18n="syncSignIn">Sign in</button>
+                    <div class="sync-row">
+                      <button id="sync-code-resend" class="btn btn-secondary" type="button" data-i18n="syncResendCode">Send a new code</button>
+                      <button id="sync-code-back" class="btn btn-secondary" type="button" data-i18n="syncDifferentEmail">Use a different email</button>
+                    </div>
+                  </form>
 
-              <form id="sync-email-form" class="sync-form" novalidate>
-                <label class="control-label" for="sync-email" data-i18n="syncEmailLabel">Email</label>
-                <input id="sync-email" class="search sync-input" type="email" inputmode="email" autocomplete="email" spellcheck="false" required />
-                <span class="hint" data-i18n="syncEmailHint">We send a 6 digit code.</span>
-                <button id="sync-email-send" class="btn btn-primary action sync-submit" type="submit" data-i18n="syncEmailSend">Email me a code</button>
-              </form>
+                  <div id="sync-join" class="sync-join" hidden>
+                    <h3 id="sync-join-title" class="sync-subhead"></h3>
+                    <p id="sync-join-lead" class="hint"></p>
+                    <p id="sync-join-number" class="sync-number" role="img"></p>
+                    <p id="sync-join-status" class="sync-wait" aria-live="polite">
+                      <span class="sync-spinner" aria-hidden="true"></span>
+                      <span id="sync-join-status-text"></span>
+                    </p>
+                    <button id="sync-join-retry" class="btn btn-primary action sync-submit" type="button" hidden data-i18n="syncJoinRetry">Ask again</button>
+                    <details id="sync-fresh" class="sync-fresh">
+                      <summary class="sync-reset-summary" data-i18n="syncFreshSummary">No other device to hand?</summary>
+                      <p class="hint" data-i18n="syncFreshLead">Start fresh sets up sync again from this browser.</p>
+                      <div id="sync-fresh-code-row" class="sync-field" hidden>
+                        <label class="control-label" for="sync-fresh-code" data-i18n="syncCodeLabel">Code</label>
+                        <input id="sync-fresh-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" />
+                      </div>
+                      <div class="sync-row">
+                        <button id="sync-fresh-start" class="btn btn-secondary danger" data-armed="true" type="button" data-i18n="syncFreshButton">Start fresh</button>
+                      </div>
+                    </details>
+                  </div>
 
-              <form id="sync-code-form" class="sync-form" novalidate hidden>
-                <p id="sync-code-sent" class="hint"></p>
-                <label class="control-label" for="sync-code" data-i18n="syncCodeLabel">Code</label>
-                <input id="sync-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" required aria-describedby="sync-code-hint" />
-                <span id="sync-code-hint" class="hint" data-i18n="syncCodeHint">Type or paste the 6 digits.</span>
-                <button id="sync-code-submit" class="btn btn-primary action sync-submit" type="submit" disabled data-i18n="syncSignIn">Sign in</button>
-                <div class="sync-row">
-                  <button id="sync-code-resend" class="btn btn-secondary" type="button" data-i18n="syncResendCode">Send a new code</button>
-                  <button id="sync-code-back" class="btn btn-secondary" type="button" data-i18n="syncDifferentEmail">Use a different email</button>
+                  <div id="sync-signin-report" class="report" role="status" aria-live="polite"></div>
                 </div>
-              </form>
 
-              <div id="sync-join" class="sync-join" hidden>
-                <h3 id="sync-join-title" class="sync-subhead"></h3>
-                <p id="sync-join-lead" class="hint"></p>
-                <p id="sync-join-number" class="sync-number" role="img"></p>
-                <p id="sync-join-status" class="sync-wait" aria-live="polite">
-                  <span class="sync-spinner" aria-hidden="true"></span>
-                  <span id="sync-join-status-text"></span>
-                </p>
-                <button id="sync-join-retry" class="btn btn-primary action sync-submit" type="button" hidden data-i18n="syncJoinRetry">Ask again</button>
-                <details id="sync-fresh" class="sync-fresh">
-                  <summary class="sync-reset-summary" data-i18n="syncFreshSummary">No other device to hand?</summary>
-                  <p class="hint" data-i18n="syncFreshLead">Start fresh sets up sync again from this browser.</p>
-                  <div id="sync-fresh-code-row" class="sync-field" hidden>
-                    <label class="control-label" for="sync-fresh-code" data-i18n="syncCodeLabel">Code</label>
-                    <input id="sync-fresh-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" />
-                  </div>
-                  <div class="sync-row">
-                    <button id="sync-fresh-start" class="btn btn-secondary danger" data-armed="true" type="button" data-i18n="syncFreshButton">Start fresh</button>
-                  </div>
-                </details>
+                <ul id="sync-device-list" class="dlist" data-i18n-attr="aria-label:syncDevicesLegend" hidden></ul>
               </div>
 
-              <form id="sync-done-form" class="sync-form" novalidate hidden>
-                <h3 class="sync-subhead" data-i18n="syncDoneTitle">Sync is on</h3>
-                <p id="sync-done-lead" class="hint"></p>
-                <label class="control-label" for="sync-device-name" data-i18n="syncDeviceNameLabel">Device name</label>
-                <input id="sync-device-name" class="search sync-input" type="text" autocomplete="off" maxlength="60" spellcheck="false" aria-describedby="sync-device-name-hint" />
-                <span id="sync-device-name-hint" class="hint" data-i18n="syncDeviceNameHint">Shown on your other devices.</span>
-                <button id="sync-done-submit" class="btn btn-primary action sync-submit" type="submit" data-i18n="syncDoneButton">Show my devices</button>
-              </form>
-
-              <div id="sync-signin-report" class="report" role="status" aria-live="polite"></div>
-            </section>
-
-            <section id="sync-devices" class="card" aria-labelledby="sync-devices-legend" hidden>
-              <div class="sync-bar">
-                <h2 class="legend" id="sync-devices-legend" data-i18n="syncDevicesLegend">Your devices</h2>
-                <span id="sync-status" class="summary" aria-live="polite"></span>
-                <button id="sync-refresh" class="btn btn-secondary" type="button" data-i18n="syncRefresh">Refresh</button>
-              </div>
-              <div id="sync-report" class="report" role="status" aria-live="polite"></div>
-              <button id="sync-fix" class="btn btn-secondary sync-fix" type="button" hidden></button>
-              <ul id="sync-device-list" class="sync-device-list" data-i18n-attr="aria-label:syncDevicesLegend"></ul>
-            </section>
-
-            <section id="sync-account" class="card" aria-labelledby="sync-account-legend" hidden>
-              <h2 class="legend" id="sync-account-legend" data-i18n="syncAccountLegend">Sync account</h2>
-              <p id="sync-account-line" class="hint"></p>
-              <div class="sync-row">
-                <button id="sync-signout" class="btn btn-secondary" type="button" data-i18n="syncSignOut">Sign out</button>
-              </div>
-              <details id="sync-reset" class="support-context">
+              <details id="sync-reset" class="sync-account" hidden>
                 <summary class="sync-reset-summary" data-i18n="syncResetSummary">Start fresh</summary>
                 <p class="hint" data-i18n="syncResetLead">Deletes your synced tabs from the server and makes a new key on this browser.</p>
                 <div class="sync-row">
@@ -299,93 +240,152 @@
                   <input id="sync-reset-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" />
                   <button id="sync-reset-confirm" class="btn btn-secondary danger" data-armed="true" type="button" disabled data-i18n="syncResetButton">Start fresh</button>
                 </div>
+                <div id="sync-account-report" class="report" role="status" aria-live="polite"></div>
               </details>
-              <div id="sync-account-report" class="report" role="status" aria-live="polite"></div>
             </section>
 
-            <section class="card rows" aria-labelledby="reset-label">
-              <div class="setting-row">
-                <div class="setting-text">
-                  <span class="setting-label" id="reset-label" data-i18n="resetSettingsLabel">Reset settings</span>
-                  <span class="setting-desc" data-i18n="optionsResetHint">Puts every option back to its default. Snapshots, files and sync are not touched. You can undo it.</span>
+            <section class="sec" aria-labelledby="saving-title">
+              <div class="sechead"><h2 id="saving-title" data-i18n="savingTitle">Saving</h2></div>
+              <div class="slist">
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" id="autosave-label" data-i18n="autosaveLabel">Save sessions automatically</span>
+                    <span class="set-desc" id="autosave-desc" data-i18n="autosaveHint">Always on, so a crash or a closed window never loses your tabs.</span>
+                  </div>
+                  <div class="sx-row">
+                    <select id="autosave" aria-labelledby="autosave-label" aria-describedby="autosave-desc">
+                      <option value="5" data-i18n="autosave5">Every 5 minutes</option>
+                      <option value="15" data-i18n="autosave15">Every 15 minutes</option>
+                      <option value="30" data-i18n="autosave30">Every 30 minutes</option>
+                      <option value="60" data-i18n="autosave60">Every hour</option>
+                      <option value="1440" data-i18n="autosave1440">Every day</option>
+                      <option value="10080" data-i18n="autosave10080">Every week</option>
+                      <option value="custom" data-i18n="autosaveCustom">Custom</option>
+                    </select>
+                    <span id="autosave-custom" class="sx-row" hidden>
+                      <input id="autosave-number" class="number" type="number" inputmode="numeric" min="1" step="1" aria-describedby="autosave-error" data-i18n-attr="aria-label:autosaveEvery" />
+                      <select id="autosave-unit" data-i18n-attr="aria-label:autosaveUnit">
+                        <option value="minutes" data-i18n="unitMinutes">minutes</option>
+                        <option value="hours" data-i18n="unitHours">hours</option>
+                        <option value="days" data-i18n="unitDays">days</option>
+                      </select>
+                    </span>
+                  </div>
+                  <span id="autosave-error" class="err set-wide" role="alert" hidden></span>
+                  <div class="subset set-wide">
+                    <span id="keep-before" data-i18n="keepBefore">Keep the last</span>
+                    <input id="autosave-keep" class="number" type="number" inputmode="numeric" step="1" aria-describedby="keep-after keep-error" data-i18n-attr="aria-label:keepLabel" />
+                    <span id="keep-after" data-i18n="keepAfter">automatic saves. Ones you save yourself are never removed.</span>
+                  </div>
+                  <span id="keep-error" class="err set-wide" role="alert" hidden></span>
                 </div>
-                <button id="reset" class="btn btn-danger" type="button" data-i18n="optionsReset">Reset</button>
-                <div id="settings-report" class="report setting-wide" role="status" aria-live="polite"></div>
+
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" data-i18n="shortcutLabel">Keyboard shortcut</span>
+                    <ul id="shortcuts" class="shortcut-list"></ul>
+                  </div>
+                  <button id="shortcuts-change" class="btn btn-secondary" type="button" data-i18n="shortcutsChangeShort" data-i18n-attr="aria-label:shortcutsChange">Change</button>
+                  <p id="shortcuts-fallback" class="hint set-wide" hidden data-i18n="shortcutsFallback">Open about:addons, choose the gear, then Manage Extension Shortcuts.</p>
+                </div>
               </div>
             </section>
+
+            <div class="slist">
+              <div class="set">
+                <div class="stx">
+                  <span class="set-label" id="reset-label" data-i18n="resetSettingsLabel">Reset settings</span>
+                  <span class="set-desc" data-i18n="optionsResetHint">Saved sessions and sync are not touched.</span>
+                </div>
+                <button id="reset" class="btn btn-secondary" type="button" aria-describedby="reset-label" data-i18n="optionsReset">Reset</button>
+              </div>
+            </div>
+
+            <div id="settings-bar" class="fbar page-bar" hidden></div>
           </div>
 
-          <div id="panel-support" role="tabpanel" aria-labelledby="tab-support" class="panel" hidden>
+          <div id="panel-support" role="tabpanel" aria-labelledby="tab-support" class="panel page-panel" hidden>
             <div class="titlebar">
               <h1 class="pane-title" data-i18n="taskSupport">Support</h1>
               <span class="theme-slot"></span>
             </div>
-            <section class="card" aria-labelledby="support-legend">
-              <h2 class="legend" id="support-legend" data-i18n="supportLegend">Get in touch</h2>
-              <p class="hint" data-i18n="supportLead">Tell us what broke or what would help. A real person reads these.</p>
-
-              <div class="control-grid">
-                <span class="control-label" id="support-topic-label" data-i18n="supportTopicLabel">About</span>
-                <div id="support-topic" class="segmented scope" role="radiogroup" aria-labelledby="support-topic-label">
-                  <button type="button" role="radio" data-value="broken" aria-checked="true" data-i18n="supportTopicBroken">Problem</button>
-                  <button type="button" role="radio" data-value="idea" aria-checked="false" data-i18n="supportTopicIdea">Idea</button>
-                  <button type="button" role="radio" data-value="question" aria-checked="false" data-i18n="supportTopicQuestion">Question</button>
-                  <button type="button" role="radio" data-value="other" aria-checked="false" data-i18n="supportTopicOther">Other</button>
+            <div class="support">
+              <form id="support-form" class="sform" novalidate>
+                <div class="field">
+                  <label for="support-subject"><span data-i18n="supportSubjectLabel">Subject</span> <span class="req" aria-hidden="true">*</span></label>
+                  <input id="support-subject" class="input" type="text" autocomplete="off" required aria-describedby="support-subject-error" data-i18n-attr="placeholder:supportSubjectPlaceholder" />
+                  <span id="support-subject-error" class="err" hidden></span>
                 </div>
-
-                <label class="control-label" for="support-message" data-i18n="supportMessageLabel">Message</label>
-                <div>
-                  <textarea
-                    id="support-message"
-                    class="exclude support-message"
-                    rows="6"
-                    spellcheck="true"
-                    data-i18n-attr="placeholder:supportMessagePlaceholder"
-                  ></textarea>
-                  <span class="hint" data-i18n="supportMessageHint">What you did, what you expected, and what happened instead.</span>
+                <div class="field">
+                  <label for="support-message"><span data-i18n="supportMessageLabel">Message</span> <span class="req" aria-hidden="true">*</span></label>
+                  <textarea id="support-message" class="input sform-message" rows="6" spellcheck="true" required aria-describedby="support-message-error support-count" data-i18n-attr="placeholder:supportMessagePlaceholder"></textarea>
+                  <span id="support-count" class="counter"></span>
+                  <span id="support-message-error" class="err" hidden></span>
                 </div>
-
-                <label class="control-label" for="support-reply" data-i18n="supportReplyLabel">Your email</label>
-                <div>
-                  <input id="support-reply" class="search support-reply" type="email" autocomplete="email" spellcheck="false" />
-                  <span id="support-reply-hint" class="hint" data-i18n="supportReplyHint">Optional. Without it we cannot reply.</span>
+                <div class="field">
+                  <label for="support-email"><span data-i18n="supportEmailLabel">Email, so we can reply</span> <span class="req" aria-hidden="true">*</span></label>
+                  <input id="support-email" class="input" type="email" inputmode="email" autocomplete="email" spellcheck="false" required aria-describedby="support-email-error" data-i18n-attr="placeholder:supportEmailPlaceholder" />
+                  <span id="support-email-error" class="err" hidden></span>
                 </div>
-              </div>
+                <div class="field">
+                  <span id="support-files-label" data-i18n="supportFilesLabel">Screenshots or a screen recording</span>
+                  <div id="support-drop" class="drop" role="group" aria-labelledby="support-files-label" aria-describedby="support-drop-hint support-files-error">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.3 3.3 0 0 1 4.7 4.7L10.2 18a1.7 1.7 0 0 1-2.4-2.4L15.5 8" /></svg>
+                    <span id="support-drop-hint" class="drop-hint"></span>
+                    <button id="support-attach" class="btn btn-secondary" type="button" data-i18n="supportAttach">Attach</button>
+                    <input id="support-files" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" />
+                  </div>
+                  <ul id="support-file-list" class="files" data-i18n-attr="aria-label:supportFilesLabel" hidden></ul>
+                  <span id="support-files-error" class="err" role="alert" hidden></span>
+                </div>
+                <details class="sform-details">
+                  <summary class="sform-details-summary" data-i18n="supportDetailsSummary">What the details include</summary>
+                  <pre id="support-diagnostics" class="support-diagnostics"></pre>
+                </details>
+                <div class="formfoot">
+                  <label class="check"><input type="checkbox" id="support-include" checked /> <span data-i18n="supportIncludeDetails">Include version and browser details</span></label>
+                  <button id="support-send" class="btn btn-primary" type="submit" data-i18n="supportSend">Send</button>
+                </div>
+              </form>
 
-              <details class="support-context" open>
-                <summary class="support-context-summary">
-                  <label class="check">
-                    <input type="checkbox" id="support-include" checked />
-                    <span data-i18n="supportIncludeContext">Include which browser I am using</span>
-                  </label>
-                </summary>
-                <pre id="support-diagnostics" class="support-diagnostics"></pre>
-              </details>
-
-              <div class="actions">
-                <button id="support-send" class="btn btn-primary action" type="button" disabled data-i18n="supportSend">Send</button>
-                <button id="support-mail" class="btn btn-secondary" type="button" disabled data-i18n="supportMailApp">Use my email app</button>
-                <button id="support-copy" class="btn btn-secondary" type="button" data-i18n="supportCopy">Copy instead</button>
-              </div>
-              <p class="hint support-send-hint" data-i18n="supportSendHint">
-                Send delivers it to us directly. It is the only part of TabsPack that uses the internet, so your browser
-                asks your permission the first time. Say no and the message goes to your email app instead.
-              </p>
-
-              <div id="support-report" class="report" role="status" aria-live="polite"></div>
-            </section>
+              <aside id="rate-card" class="rate" aria-labelledby="rate-title">
+                <h2 id="rate-title" class="rate-title" data-i18n="rateTitle">Enjoying TabsPack?</h2>
+                <p class="rate-text" data-i18n="rateText">A review helps other people find it.</p>
+                <!-- Decorative, and a second way to the same page as the button below: hidden from assistive technology and the tab order. -->
+                <button id="rate-stars" class="stars" type="button" tabindex="-1" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path class="star-on" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+                  <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path class="star-on" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+                  <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path class="star-on" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+                  <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path class="star-on" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+                  <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path class="star-off" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" /><path class="star-on" d="M12 2.5V17.3L6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" /></svg>
+                </button>
+                <button id="rate-button" class="btn btn-primary rate-button" type="button" data-i18n="rateButton">Review on the Chrome Web Store</button>
+              </aside>
+            </div>
+            <div id="support-bar" class="fbar page-bar" hidden></div>
           </div>
 
-          <div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="panel" hidden>
+          <div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="panel page-panel" hidden>
             <div class="titlebar">
               <h1 class="pane-title" data-i18n="taskAbout">About</h1>
               <span class="theme-slot"></span>
             </div>
-            <section class="card" aria-labelledby="about-legend">
-              <h2 class="legend" id="about-legend" data-i18n="taskAbout">About</h2>
-              <p class="summary"><span id="version"></span></p>
-              <p class="hint" data-i18n="optionsPrivacy">No tracking. Your tabs leave this browser only when you export a file or turn on sync.</p>
-            </section>
+            <div class="slist">
+              <div class="set">
+                <div class="stx">
+                  <span class="set-label" id="version"></span>
+                  <span class="set-desc" data-i18n="aboutLicence">Free and open source under AGPL 3.0.</span>
+                </div>
+                <button id="about-whats-new" class="btn btn-secondary" type="button" data-i18n="aboutWhatsNew">What's new</button>
+              </div>
+              <div class="set">
+                <div class="stx">
+                  <span class="set-label" id="privacy-label" data-i18n="aboutPrivacy">Privacy</span>
+                  <span class="set-desc" data-i18n="optionsPrivacy">No tracking.</span>
+                </div>
+                <button id="about-privacy" class="btn btn-secondary" type="button" data-i18n="aboutRead" data-i18n-attr="aria-label:aboutReadPrivacy">Read</button>
+              </div>
+            </div>
 
             <p class="maker">
               <span data-i18n="madeBy">Built and maintained by</span>
