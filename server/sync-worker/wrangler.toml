@@ -35,9 +35,15 @@ MAX_RECORD_BYTES = "5000000"
 MAX_ACCOUNT_BYTES = "50000000"
 STALE_DAYS = "180"
 MAIL_DAILY_CAP = "500"
+# The inbox, ADR-060: one command envelope at most this many bytes, at most
+# this many waiting per device, and a waiting command kept this many days.
+MAX_COMMAND_BYTES = "262144"
+INBOX_MAX_PENDING = "200"
+COMMAND_TTL_DAYS = "14"
 SYNC_MAIL_FROM = "TabsPack <TabsPack.sync@palworks.ai>"
 
-# The index: accounts, tokens, codes, rate counters and one row per device.
+# The index: accounts, tokens, codes, rate counters, one row per device, and
+# the inbox of sealed commands between devices.
 # Schema in migrations/, applied by `npm run sync:deploy` before each deploy.
 [[d1_databases]]
 binding = "DB"
@@ -50,7 +56,7 @@ migrations_dir = "migrations"
 binding = "RECORDS"
 bucket_name = "__SYNC_R2_BUCKET__"
 
-# Daily purge of stale devices, expired codes and old rate events. 03:17 UTC,
+# Daily purge of stale devices, expired codes, expired commands and old rate events. 03:17 UTC,
 # off the hour so it does not queue behind everybody else's midnight crons.
 [triggers]
 crons = ["17 3 * * *"]

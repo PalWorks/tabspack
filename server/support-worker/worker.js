@@ -39,10 +39,39 @@ const TO = "support@palworks.ai";
 
 /** No real support message is this large, and a cap bounds what a body can cost. */
 const MAX_BODY = 8_000;
-const MAX_SUBJECT = 200;
+export const MAX_SUBJECT = 200;
 const MAX_REPLY_TO = 254;
-/** The shortest thing that can be a report. Matches `isSendable` in the extension. */
-const MIN_BODY = 10;
+/**
+ * The shortest thing that can be a report. Matches `MIN_MESSAGE_LENGTH` in
+ * `src/core/support.ts`; a unit test fails the build if they drift apart.
+ */
+export const MIN_BODY = 10;
+/** Every subject arrives in the inbox with this in front, once. */
+export const SUBJECT_PREFIX = "[TabsPack]";
+
+const MB = 1024 * 1024;
+/**
+ * The largest request read at all, judged by `Content-Length` before a byte of
+ * the body is read: 25 MB of attachments in base64 is about 33.4 MB, plus the
+ * text. A 1.3 payload, which has no attachments, keeps its old ceiling of
+ * `MAX_BODY * 2` once it is known to be one.
+ */
+export const MAX_REQUEST_BYTES = 36 * MB;
+/**
+ * ADR-061, and the same numbers as `ATTACHMENT_LIMITS` in
+ * `src/core/attachments.ts`, tied together by a unit test. The extension checks
+ * first for the person's sake; this is the check that counts.
+ */
+export const ATTACHMENT_LIMITS = { maxFiles: 3, imageBytes: 10 * MB, videoBytes: 20 * MB, totalBytes: 25 * MB };
+/** The extension each sniffed type is named with. The sender's file name is never used. */
+export const ATTACHMENT_EXTENSIONS = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
 
 /**
  * Per IP, per UTC day. Generous on purpose: an office, a university or a phone
@@ -138,12 +167,20 @@ export default {
     const type = request.headers.get("content-type") ?? "";
     if (!type.toLowerCase().includes("application/json")) return refuse(415, "content-type");
 
+    // Refused on the declared size before anything is read, so a huge body
+    // costs nothing but the headers.
     const declared = Number(request.headers.get("content-length") ?? "0");
-    if (Number.isFinite(declared) && declared > MAX_BODY * 2) return refuse(413, "too long");
+    if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) return refuse(413, "too long");
 
     let payload;
+    let size;
     try {
-      payload = await request.json();
+      // Read once and measured, because a body sent without a length header
+      // has not been checked yet.
+      const raw = await request.arrayBuffer();
+      size = raw.byteLength;
+      if (size > MAX_REQUEST_BYTES) return refuse(413, "too long");
+      payload = JSON.parse(new TextDecoder().decode(raw));
     } catch {
       return refuse(400, "not JSON");
     }
@@ -154,12 +191,28 @@ export default {
      */
     if (String(payload?.website ?? "") !== "") return accepted();
 
+    /*
+     * Two shapes. The 1.3 form sends subject, body, an optional reply address
+     * and the honeypot. The T-725 form adds `v: 2` and `attachments`, and for
+     * it a subject and a reply address are required (ADR-061). A 1.3 body
+     * keeps its old size ceiling.
+     */
+    const v2 = payload?.v === 2 || payload?.attachments !== undefined;
+    if (!v2 && size > MAX_BODY * 2) return refuse(413, "too long");
+
     const body = clamp(String(payload?.body ?? ""), MAX_BODY);
     if (body.trim().length < MIN_BODY) return refuse(400, "empty");
 
-    const subject = header(clamp(String(payload?.subject ?? ""), MAX_SUBJECT)) || "TabsPack support";
+    const { subject, topic } = mailSubject(payload?.subject);
     const replyToRaw = header(clamp(String(payload?.replyTo ?? "").trim(), MAX_REPLY_TO));
     const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyToRaw) ? replyToRaw : "";
+    if (v2 && topic === "") return refuse(400, "subject");
+    if (v2 && replyTo === "") return refuse(400, "reply address");
+
+    // Checked from the base64 alone, which is cheap: count, alphabet, size and
+    // the type of the first bytes. Decoding and stripping wait for the caps.
+    const plan = v2 ? inspectAttachments(payload.attachments) : { ok: true, files: [] };
+    if (!plan.ok) return refuse(plan.status, plan.reason);
 
     const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
 
@@ -174,6 +227,9 @@ export default {
     if (caps !== null) return refuse(429, caps);
 
     if (!env.RESEND_API_KEY) return refuse(503, "not configured");
+
+    const attachments = finishAttachments(plan.files);
+    if (attachments === null) return refuse(400, "attachment unreadable");
 
     let sent;
     try {
@@ -190,6 +246,9 @@ export default {
           // Text only. Nothing a sender writes is ever interpreted as markup.
           text: body,
           ...(replyTo === "" ? {} : { reply_to: [replyTo] }),
+          // Named by their sniffed type, never by the sender. Nothing is kept
+          // here: the files exist in this request and in the email, nowhere else.
+          ...(attachments.length === 0 ? {} : { attachments }),
         }),
       });
     } catch {
@@ -202,10 +261,212 @@ export default {
     // somebody's daily allowance. Outside the response path: the user waits for
     // the mail, not for the bookkeeping.
     ctx.waitUntil(countSent(env, ip));
-    countFeedback(env, ctx, kindForSubject(subject));
+    countFeedback(env, ctx, kindForSubject(topic));
     return accepted();
   },
 };
+
+/* Subject ---------------------------------------------------------------- */
+
+/**
+ * The subject as it goes into the inbox: control characters and line breaks
+ * gone, so nothing a sender types can become a second header line, one
+ * `[TabsPack]` in front, and `MAX_SUBJECT` characters at most. `topic` is the
+ * cleaned subject without the prefix, which is what `kindForSubject` reads and
+ * what must not be empty on the T-725 form.
+ */
+export function mailSubject(raw) {
+  let topic = String(raw ?? "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  while (topic.startsWith(SUBJECT_PREFIX)) topic = topic.slice(SUBJECT_PREFIX.length).trim();
+  topic = clamp(topic, MAX_SUBJECT);
+  const subject = clamp(`${SUBJECT_PREFIX} ${topic || "Support"}`, MAX_SUBJECT).trim();
+  return { subject, topic };
+}
+
+/* Attachments, T-725 ------------------------------------------------------ */
+
+/** The type a file really is, by its first bytes. The same table as `src/core/attachments.ts`. */
+export function sniff(head) {
+  const at = (offset, bytes) => head.length >= offset + bytes.length && bytes.every((byte, index) => head[offset + index] === byte);
+  const ascii = (text) => Array.from(text, (char) => char.charCodeAt(0));
+  if (at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (at(0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (at(0, ascii("RIFF")) && at(8, ascii("WEBP"))) return "image/webp";
+  if (at(0, ascii("GIF87a")) || at(0, ascii("GIF89a"))) return "image/gif";
+  if (at(4, ascii("ftyp"))) return "video/mp4";
+  if (at(0, [0x1a, 0x45, 0xdf, 0xa3])) return "video/webm";
+  return null;
+}
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+function decodedLength(data) {
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return (data.length / 4) * 3 - padding;
+}
+
+export function fromBase64(data) {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+export function toBase64(bytes) {
+  const SLICE = 0x8000;
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += SLICE) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + SLICE));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Every check that needs no decoding: how many, well formed base64, the type
+ * of the first bytes against the type declared, and the sizes, each and
+ * together. A refusal names one reason; the extension falls back either way.
+ */
+export function inspectAttachments(list) {
+  if (list === undefined) return { ok: true, files: [] };
+  if (!Array.isArray(list)) return { ok: false, status: 400, reason: "attachments" };
+  if (list.length > ATTACHMENT_LIMITS.maxFiles) return { ok: false, status: 413, reason: "too many attachments" };
+  const files = [];
+  let total = 0;
+  for (const item of list) {
+    const data = typeof item?.data === "string" ? item.data : "";
+    if (data === "" || data.length % 4 !== 0 || !BASE64.test(data)) return { ok: false, status: 400, reason: "attachment encoding" };
+    let mime;
+    try {
+      mime = sniff(fromBase64(data.slice(0, 24)));
+    } catch {
+      return { ok: false, status: 400, reason: "attachment encoding" };
+    }
+    if (mime === null) return { ok: false, status: 415, reason: "attachment type" };
+    if (item.mime !== mime) return { ok: false, status: 415, reason: "attachment mismatch" };
+    const size = decodedLength(data);
+    const cap = mime.startsWith("video/") ? ATTACHMENT_LIMITS.videoBytes : ATTACHMENT_LIMITS.imageBytes;
+    if (size > cap) return { ok: false, status: 413, reason: "attachment too large" };
+    total += size;
+    if (total > ATTACHMENT_LIMITS.totalBytes) return { ok: false, status: 413, reason: "attachments too large" };
+    files.push({ mime, data });
+  }
+  return { ok: true, files };
+}
+
+/**
+ * The attachments as Resend takes them. JPEG and PNG are decoded and stripped
+ * of their metadata, then encoded again; WebP, GIF and video go through as
+ * they came, which LIMITATIONS records. Null when a JPEG or PNG does not parse,
+ * because sending one unstripped is the thing this exists to prevent.
+ */
+export function finishAttachments(files) {
+  const out = [];
+  for (const [index, file] of files.entries()) {
+    let content = file.data;
+    if (file.mime === "image/jpeg" || file.mime === "image/png") {
+      let bytes;
+      try {
+        bytes = fromBase64(file.data);
+      } catch {
+        return null;
+      }
+      const stripped = file.mime === "image/jpeg" ? stripJpeg(bytes) : stripPng(bytes);
+      if (stripped === null) return null;
+      content = toBase64(stripped);
+    }
+    out.push({ filename: `attachment-${index + 1}.${ATTACHMENT_EXTENSIONS[file.mime]}`, content });
+  }
+  return out;
+}
+
+function concat(parts) {
+  const length = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(length);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+/**
+ * A JPEG without what can say where and with what it was taken. Segments are
+ * walked from the start of image to the end of image: APP1 to APP15 are
+ * dropped (EXIF with its GPS block, XMP, maker notes, Photoshop's IPTC) except
+ * APP2, which holds the colour profile, and APP14, Adobe's colour transform,
+ * because without those the picture shows the wrong colours. Comments go too.
+ * Everything after the end of image goes, which is where some phones append a
+ * second picture or a video. Null when the file does not walk cleanly.
+ */
+export function stripJpeg(bytes) {
+  const n = bytes.length;
+  if (n < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const parts = [bytes.subarray(0, 2)];
+  let i = 2;
+  while (i < n) {
+    if (bytes[i] !== 0xff) return null;
+    while (i < n && bytes[i] === 0xff) i += 1;
+    if (i >= n) return null;
+    const marker = bytes[i];
+    i += 1;
+    if (marker === 0xd9) {
+      parts.push(Uint8Array.of(0xff, 0xd9));
+      return concat(parts);
+    }
+    if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+      parts.push(Uint8Array.of(0xff, marker));
+      continue;
+    }
+    if (marker === 0x00 || marker === 0xd8 || i + 2 > n) return null;
+    const length = (bytes[i] << 8) | bytes[i + 1];
+    if (length < 2 || i + length > n) return null;
+    const drop = (marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee) || marker === 0xfe;
+    if (!drop) parts.push(Uint8Array.of(0xff, marker), bytes.subarray(i, i + length));
+    i += length;
+    if (marker === 0xda) {
+      // Entropy coded data runs to the next marker that is not a stuffed zero
+      // or a restart, which is the next segment or the end of image.
+      let j = i;
+      while (j + 1 < n && !(bytes[j] === 0xff && bytes[j + 1] !== 0x00 && bytes[j + 1] !== 0xff && (bytes[j + 1] < 0xd0 || bytes[j + 1] > 0xd7))) j += 1;
+      if (j + 1 >= n) return null;
+      parts.push(bytes.subarray(i, j));
+      i = j;
+    }
+  }
+  return null;
+}
+
+/** Text, compressed text, international text, EXIF and the time of last change. */
+export const PNG_DROPPED_CHUNKS = ["tEXt", "zTXt", "iTXt", "eXIf", "tIME"];
+
+/**
+ * A PNG without its text and EXIF chunks. Every other chunk is copied byte
+ * for byte, CRC included, so the file stays valid, and nothing after IEND is
+ * kept. Null when the chunks do not walk to IEND.
+ */
+export function stripPng(bytes) {
+  const n = bytes.length;
+  if (sniff(bytes) !== "image/png") return null;
+  const parts = [bytes.subarray(0, 8)];
+  let i = 8;
+  let first = true;
+  while (i + 12 <= n) {
+    const length = ((bytes[i] << 24) >>> 0) + (bytes[i + 1] << 16) + (bytes[i + 2] << 8) + bytes[i + 3];
+    const type = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+    const end = i + 12 + length;
+    if (end > n) return null;
+    if (first && type !== "IHDR") return null;
+    first = false;
+    if (!PNG_DROPPED_CHUNKS.includes(type)) parts.push(bytes.subarray(i, end));
+    i = end;
+    if (type === "IEND") return concat(parts);
+  }
+  return null;
+}
 
 /* Counted links ---------------------------------------------------------- */
 

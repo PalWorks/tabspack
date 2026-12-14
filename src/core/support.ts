@@ -12,6 +12,10 @@
  * route it can leave by: ADR-035, ADR-039.
  */
 
+/**
+ * The topic chips of the form before T-725. The subject box replaces them; the
+ * labels stay only so the current form keeps working until it is rebuilt.
+ */
 export type SupportTopic = "broken" | "idea" | "question" | "other";
 
 export interface SupportContext {
@@ -28,10 +32,11 @@ export interface SupportContext {
 }
 
 export interface SupportDraft {
-  topic: SupportTopic;
+  /** What the person typed in the subject box: 1 to `SUBJECT_MAX` characters. */
+  subject: string;
   /** What the user typed. The whole point of the form. */
   message: string;
-  /** Optional: there is no reply without it, and that is the user's choice. */
+  /** Required since T-725: a report nobody can answer is half a report. ADR-061. */
   replyTo: string;
   /** Whether the lines in `diagnostics` are attached. */
   includeContext: boolean;
@@ -44,27 +49,63 @@ export interface ComposedMessage {
   diagnostics: string[];
 }
 
-const TOPIC_LABELS: Record<SupportTopic, string> = {
+/** Where support mail goes, by every route. */
+export const SUPPORT_ADDRESS = "support@palworks.ai";
+
+/** The longest subject the form accepts. The relay cuts at 200, so this always fits. */
+export const SUBJECT_MAX = 120;
+
+/**
+ * The shortest message that can be a report. `MIN_BODY` in
+ * `server/support-worker/worker.js` is the same number, and a unit test fails
+ * the build if they drift apart.
+ */
+export const MIN_MESSAGE_LENGTH = 10;
+
+/**
+ * The prefix every support subject carries, so the inbox can file it. The relay
+ * adds it to a subject that lacks it, and this side adds it first, so the
+ * subject on screen, in the mail client and in the inbox is the same string.
+ */
+export const SUBJECT_PREFIX = "[TabsPack]";
+
+export const TOPIC_LABELS: Record<SupportTopic, string> = {
   broken: "Something is broken",
   idea: "A suggestion",
   question: "A question",
   other: "Something else",
 };
 
-/** A draft with nothing in it is not a message, and the button says so. */
-export function isSendable(draft: SupportDraft): boolean {
-  return draft.message.trim().length >= 10;
+/** Line breaks and control characters out, runs of space folded: a subject is one line. */
+export function cleanSubject(subject: string): string {
+  return subject.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /**
  * The email address is only checked for the shape that makes a reply possible.
  * A stricter rule rejects real addresses, and the cost of a wrong one is a
- * reply that bounces, not a failure here.
+ * reply that bounces. It is required: empty is not valid.
  */
-export function replyToLooksUsable(replyTo: string): boolean {
-  const value = replyTo.trim();
-  if (value === "") return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+export function emailLooksValid(email: string): boolean {
+  const value = email.trim();
+  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+export type SupportProblem = "subject" | "message" | "email" | "attachments";
+
+/** Which fields stop the draft being sent, in form order, for inline errors. */
+export function draftProblems(draft: SupportDraft): SupportProblem[] {
+  const problems: SupportProblem[] = [];
+  const subject = cleanSubject(draft.subject);
+  if (subject.length < 1 || subject.length > SUBJECT_MAX) problems.push("subject");
+  if (draft.message.trim().length < MIN_MESSAGE_LENGTH) problems.push("message");
+  if (!emailLooksValid(draft.replyTo)) problems.push("email");
+  return problems;
+}
+
+/** A draft with nothing in it is not a message, and the button says so. */
+export function isSendable(draft: SupportDraft): boolean {
+  return draftProblems(draft).length === 0;
 }
 
 export function diagnosticLines(context: SupportContext): string[] {
@@ -85,7 +126,7 @@ export function composeSupportMessage(draft: SupportDraft, context: SupportConte
   if (draft.includeContext) parts.push(diagnostics.join("\n"));
 
   return {
-    subject: `TabsPack ${context.extensionVersion}: ${TOPIC_LABELS[draft.topic]}`,
+    subject: `${SUBJECT_PREFIX} ${cleanSubject(draft.subject)}`,
     // A blank line between blocks, and nothing else added. What the user reads
     // on screen and what leaves are the same string.
     body: `${parts.join("\n\n")}\n`,

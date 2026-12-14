@@ -50,6 +50,9 @@ export interface SyncEnv {
   MAX_ACCOUNT_BYTES?: string | number;
   STALE_DAYS?: string | number;
   MAIL_DAILY_CAP?: string | number;
+  MAX_COMMAND_BYTES?: string | number;
+  INBOX_MAX_PENDING?: string | number;
+  COMMAND_TTL_DAYS?: string | number;
   /** Unit suite only: the clock, so expiry is tested without sleeping. */
   NOW?: () => number;
 }

@@ -65,6 +65,9 @@ src/
     relay.ts              one of the two files permitted to make a request: ADR-039
     sync/                 optional encrypted sync, contract in docs/SYNC.md: ADR-051
       transport.ts        the other file permitted to make a request, to SYNC_ORIGIN only
+      names.ts            computer and profile names inside the label: ADR-059
+      inbox.ts            commands between devices, applied and confirmed: ADR-060
+    transfer.ts           copy and move tabs between windows and devices: ADR-060
     support.ts            composes the support message, and carries no tab data
     unsuspend.ts          a suspender's wrapper read back to the real page: ADR-023
     adapters/             foreign format readers, one file per source
@@ -288,7 +291,7 @@ Exactly two files in `src/` may make a request, `src/core/relay.ts` and `src/cor
 
 ## 11. Sync
 
-Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. The contract between the extension and the server, routes, limits, storage, encryption and client behaviour, is [SYNC.md](SYNC.md), and it is the authority: this section only places sync in the architecture.
+Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. Updated 2026-12-14T20:12:52+00:00 for T-723 and T-724 (ADR-059, ADR-060). The contract between the extension and the server, routes, limits, storage, encryption and client behaviour, is [SYNC.md](SYNC.md), and it is the authority: this section only places sync in the architecture.
 
 - **Where it lives.** `src/core/sync/` in the extension; `server/sync-worker/` on Cloudflare (D1 for the index, R2 for the records) at `tabspack-sync.palworks.ai`.
 - **One writer per record.** Each install uploads only its own encrypted copy of its open tabs and reads the others. The server never merges, parses or decrypts.
@@ -296,4 +299,6 @@ Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. The contract between the ext
 - **Capture is its own.** The sync engine collects the session itself, excluding private windows, and never reads the recovery copy.
 - **When it talks.** Uploads ride the worker's alarm, at most every 5 minutes and only when the tabs changed. Reads happen when the popup or the manager opens.
 - **Opening tabs** goes through `loadPack` and the import preview, exactly like a file.
+- **Copy and move between devices** (ADR-060) go through a per-device inbox on the same server, in D1: a sealed command (open these addresses, close these tabs) that the target polls every 5 minutes and when a page opens, applies through the restore engine's tab creation path, marks done, and answers with a fresh upload. A move removes a source only once the target's own record holds the copy. Between two windows of this browser it is `tabs.move` through the adapter, with nothing sent.
+- **Names** (ADR-059): the label carries the computer and browser profile names the person gave, so the pages can group browser profiles under their computer.
 - **Permission.** The sync origin is an optional host permission, asked for when the person presses Sign in; a default install makes no sync request.

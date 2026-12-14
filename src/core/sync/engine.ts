@@ -32,11 +32,14 @@ import {
   toBase64Url,
 } from "./crypto.js";
 import { open, seal } from "./envelope.js";
+import { DEFAULT_PROFILE, labelComputer, labelProfile } from "./names.js";
 import {
   BADGE_KEY,
   CACHE_KEY,
   DATA_KEY_ID,
+  INBOX_KEY,
   JOIN_PRIVATE_ID,
+  MOVES_KEY,
   STATE_KEY,
   TOKEN_KEY,
   forgetAll,
@@ -44,10 +47,12 @@ import {
   loadCache,
   loadDataKey,
   loadJoin,
+  loadMoves,
   loadState,
   loadToken,
   patchState,
   saveJoin,
+  saveMoves,
   saveState,
   type CachedDevice,
   type DeviceLabel,
@@ -64,6 +69,9 @@ export const SYNC_DELAY_MINUTES = 0.5;
 export const UPLOAD_GAP_MS = 5 * 60_000;
 /** How long to wait before trying again after the server did not take an upload. */
 export const RETRY_MINUTES = 5;
+/** The inbox poll, T-723: every 5 minutes while signed in with the key (ADR-060). */
+export const ALARM_INBOX = "tabspack-sync-inbox";
+export const INBOX_MINUTES = 5;
 
 /* Status ------------------------------------------------------------------------ */
 
@@ -112,18 +120,53 @@ export function osName(os: string): string {
   return OS_NAMES[os] ?? (os === "" || os === "unknown" ? "" : os);
 }
 
-export async function deviceLabel(adapter: BrowserAdapter, name: string): Promise<DeviceLabel> {
-  const platform = await adapter.platform();
-  return { name, browser: platform.browser, os: osName(platform.os), extensionVersion: platform.extensionVersion };
+/** The computer a device is on before anyone names it: "Linux computer", ADR-059. */
+export function defaultComputerName(os: string): string {
+  const name = osName(os);
+  return name === "" ? "Computer" : `${name} computer`;
 }
 
-function parseLabel(bytes: Uint8Array): DeviceLabel | null {
+/** The names a browser profile goes by now, with the ADR-059 defaults filled in. */
+export async function effectiveNames(
+  adapter: BrowserAdapter,
+  state: Pick<SyncState, "computer" | "profile" | "deviceName"> | null,
+): Promise<{ computer: string; profile: string }> {
+  const computer = state?.computer.trim() || state?.deviceName.trim() || defaultComputerName((await adapter.platform()).os);
+  return { computer, profile: state?.profile.trim() || DEFAULT_PROFILE };
+}
+
+/**
+ * The label plaintext. `name` equals `computer`, so a reader from before T-724
+ * still shows something sensible (ADR-059). A bare string is the computer, as
+ * the device name was before.
+ */
+export async function deviceLabel(
+  adapter: BrowserAdapter,
+  names: string | { computer: string; profile: string },
+): Promise<DeviceLabel> {
+  const platform = await adapter.platform();
+  const given = typeof names === "string" ? { computer: names, profile: DEFAULT_PROFILE } : names;
+  const computer = given.computer.trim() || defaultComputerName(platform.os);
+  const profile = given.profile.trim() || DEFAULT_PROFILE;
+  return { name: computer, computer, profile, browser: platform.browser, os: osName(platform.os), extensionVersion: platform.extensionVersion };
+}
+
+/** A decrypted label. One written before T-724 reads as computer = name, profile = "Default". */
+export function parseLabel(bytes: Uint8Array): DeviceLabel | null {
   try {
     const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     if (typeof value !== "object" || value === null) return null;
     const label = value as Record<string, unknown>;
     const text = (key: string): string => (typeof label[key] === "string" ? (label[key] as string).slice(0, 200) : "");
-    return { name: text("name"), browser: text("browser"), os: text("os"), extensionVersion: text("extensionVersion") };
+    const read: DeviceLabel = {
+      name: text("name"),
+      browser: text("browser"),
+      os: text("os"),
+      extensionVersion: text("extensionVersion"),
+      computer: text("computer"),
+      profile: text("profile"),
+    };
+    return { ...read, computer: labelComputer(read), profile: labelProfile(read) };
   } catch {
     return null;
   }
@@ -137,14 +180,16 @@ function parseLabel(bytes: Uint8Array): DeviceLabel | null {
  * mismatch means the account's key moved on without this device, so it stops
  * uploading and asks to be approved again.
  */
-async function absorb(adapter: BrowserAdapter, error: SyncError, now: number): Promise<void> {
+export async function absorb(adapter: BrowserAdapter, error: SyncError, now: number): Promise<void> {
   if (error.code === "unauthorized") {
-    await adapter.storageRemove([TOKEN_KEY, CACHE_KEY]);
+    await adapter.storageRemove([TOKEN_KEY, CACHE_KEY, MOVES_KEY, INBOX_KEY]);
     await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
     await adapter.alarmClear(ALARM_SYNC);
+    await adapter.alarmClear(ALARM_INBOX);
     await patchState(adapter, { keyId: null, lastError: { code: "unauthorized", at: now } });
   } else if (error.code === "key_mismatch" || error.code === "no_key") {
     await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
+    await adapter.alarmClear(ALARM_INBOX);
     await patchState(adapter, { keyId: null, lastError: { code: "key_mismatch", at: now } });
   }
 }
@@ -215,7 +260,7 @@ export async function runSync(adapter: BrowserAdapter, transport: SyncTransport,
   }
 
   const text = stringify(toFile(withoutFavicons(session), { keepFavicons: false, exportedAt: new Date(now) }));
-  const label = await deviceLabel(adapter, state.deviceName);
+  const label = await deviceLabel(adapter, await effectiveNames(adapter, state));
   let counter = state.counter + 1;
   let result = await upload(transport, token, state, key, state.keyId, counter, text, label);
 
@@ -499,6 +544,9 @@ export async function verifyCode(
     seenCounters: {},
     lastError: null,
     deviceName: input.deviceName.trim(),
+    computer: "",
+    profile: "",
+    namesConfirmed: false,
   };
   await adapter.storageRemove([CACHE_KEY]);
   await adapter.storageSet({ [TOKEN_KEY]: verified.value.token, [STATE_KEY]: state });
@@ -643,7 +691,8 @@ export async function startFresh(
   }
   await forgetJoin(adapter);
   await adapter.keyDelete(DATA_KEY_ID).catch(() => undefined);
-  await adapter.storageRemove([CACHE_KEY]);
+  // The server dropped every command with the old key, so nothing waits on them.
+  await adapter.storageRemove([CACHE_KEY, MOVES_KEY, INBOX_KEY]);
   await patchState(adapter, { keyId: null, seenCounters: {}, lastSignature: null, lastUploadAt: null, lastError: null });
   const made = await createDataKey();
   const put = await transport.putKeys(token, made.keyId, null);
@@ -655,13 +704,72 @@ export async function startFresh(
   return { ok: true, value: null };
 }
 
-/** The name the other devices show. Sent at once, so they see it without a tab change. */
+/** Longest computer or profile name kept. The label reader cuts at 200 anyway. */
+export const MAX_NAME_CHARS = 80;
+
+/**
+ * The names the other devices show, ADR-059: stored, then the label is sealed
+ * and uploaded at once, so they see it without a tab change. Either name left
+ * out keeps its current value. `unchanged` when both are what they were.
+ */
+export async function applyDeviceNames(
+  adapter: BrowserAdapter,
+  transport: SyncTransport,
+  names: { computer?: string; profile?: string },
+  now = Date.now(),
+): Promise<UploadOutcome> {
+  const state = await loadState(adapter);
+  if (!state) return { decision: "signed_out" };
+  const clean = (value: string | undefined): string | undefined =>
+    value === undefined ? undefined : value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, MAX_NAME_CHARS);
+  const computer = clean(names.computer);
+  const profile = clean(names.profile);
+  const current = await effectiveNames(adapter, state);
+  const nextComputer = computer || current.computer;
+  const nextProfile = profile || current.profile;
+  const confirmed = { namesConfirmed: true };
+  if (nextComputer === current.computer && nextProfile === current.profile && state.computer !== "" && state.profile !== "") {
+    if (!state.namesConfirmed) await saveState(adapter, { ...state, ...confirmed });
+    return { decision: "unchanged" };
+  }
+  await saveState(adapter, {
+    ...state,
+    ...confirmed,
+    computer: nextComputer,
+    profile: nextProfile,
+    // The device name was the computer's name before T-724; kept equal so a
+    // page that still reads it shows the same thing.
+    deviceName: nextComputer,
+    lastSignature: null,
+    lastUploadAt: null,
+  });
+  return await runSync(adapter, transport, now);
+}
+
+/** The name the other devices show. Sent at once, so they see it without a tab change. Renames the computer. */
 export async function renameDevice(adapter: BrowserAdapter, transport: SyncTransport, name: string): Promise<UploadOutcome> {
   const state = await loadState(adapter);
   if (!state) return { decision: "signed_out" };
-  if (name.trim() === "" || name.trim() === state.deviceName) return { decision: "unchanged" };
-  await saveState(adapter, { ...state, deviceName: name.trim(), lastSignature: null, lastUploadAt: null });
-  return await runSync(adapter, transport);
+  if (name.trim() === "" || name.trim() === (await effectiveNames(adapter, state)).computer) return { decision: "unchanged" };
+  return await applyDeviceNames(adapter, transport, { computer: name });
+}
+
+/**
+ * The inbox poll runs every 5 minutes while this device is signed in with the
+ * key, and not otherwise (ADR-060). Called when the key arrives, when the
+ * worker starts and after every upload, so the alarm follows the state.
+ */
+export async function ensureInboxAlarm(adapter: BrowserAdapter): Promise<boolean> {
+  const status = await syncStatus(adapter);
+  if (status.kind !== "ready") {
+    await adapter.alarmClear(ALARM_INBOX);
+    return false;
+  }
+  const existing = await adapter.alarmGet(ALARM_INBOX);
+  if (!existing || existing.periodInMinutes !== INBOX_MINUTES) {
+    await adapter.alarmCreate(ALARM_INBOX, { delayInMinutes: INBOX_MINUTES, periodInMinutes: INBOX_MINUTES });
+  }
+  return true;
 }
 
 async function adoptKey(adapter: BrowserAdapter, key: CryptoKey, keyId: string): Promise<void> {
@@ -669,6 +777,7 @@ async function adoptKey(adapter: BrowserAdapter, key: CryptoKey, keyId: string):
   await forgetJoin(adapter);
   // Uploaded at once on the next pass, so the other devices see this one.
   await patchState(adapter, { keyId, lastSignature: null, lastUploadAt: null, lastError: null });
+  await ensureInboxAlarm(adapter);
 }
 
 async function isAgain(adapter: BrowserAdapter): Promise<boolean> {
@@ -804,6 +913,7 @@ export async function signOut(adapter: BrowserAdapter, transport: SyncTransport)
   }
   await forgetAll(adapter);
   await adapter.alarmClear(ALARM_SYNC);
+  await adapter.alarmClear(ALARM_INBOX);
   return { ok: true, value: null };
 }
 
@@ -831,6 +941,13 @@ export async function removeDevice(
     delete seen[deviceId];
     await saveState(adapter, { ...state, seenCounters: seen });
   }
+  // The server deleted its commands, sent and received, so a move waiting on
+  // it, or one that was to close tabs on it, waits for nothing now.
+  const moves = await loadMoves(adapter);
+  const kept = moves.filter(
+    (move) => move.targetDeviceId !== deviceId && !(move.source.kind === "remote" && move.source.deviceId === deviceId),
+  );
+  if (kept.length !== moves.length) await saveMoves(adapter, kept);
   return { ok: true, value: null };
 }
 

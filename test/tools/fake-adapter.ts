@@ -324,6 +324,32 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
       state.windows = state.windows.filter((win) => tabsOf(win).length > 0);
     },
 
+    /**
+     * `tabs.move`: the tabs leave their windows, in the order given, and land
+     * at the index (or the end for -1) of the target, keeping every property.
+     * A pinned tab stays in the pinned region, and a window left empty closes,
+     * as in a real browser.
+     */
+    async moveTabs(tabIds: number[], to: { windowId: number; index: number }) {
+      adapter.calls.push({ method: "moveTabs", detail: { tabIds, to } });
+      const target = windowOf(to.windowId);
+      const moving = tabIds.map((tabId) => findTab(tabId));
+      for (const { win, tab } of moving) {
+        win.tabs = tabsOf(win).filter((candidate) => candidate !== tab);
+        normalise(win);
+      }
+      const tabs = tabsOf(target);
+      let at = to.index < 0 || to.index > tabs.length ? tabs.length : to.index;
+      for (const { tab } of moving) {
+        tab.windowId = target.id;
+        tabs.splice(at, 0, tab);
+        at += 1;
+      }
+      normalise(target);
+      state.windows = state.windows.filter((win) => tabsOf(win).length > 0);
+      return moving.map(({ tab }) => tab);
+    },
+
     async getTab(tabId: number) {
       try {
         const { tab } = findTab(tabId);

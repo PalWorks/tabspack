@@ -167,7 +167,8 @@ test("a good message is sent once to Resend, as text, and counted as support", a
   assert.equal(harness.sent.length, 1);
   const [mail] = harness.sent;
   assert.equal(mail?.url, "https://api.resend.com/emails");
-  assert.equal(mail?.body.subject, good.subject);
+  // T-725: every subject arrives with the prefix, once.
+  assert.equal(mail?.body.subject, `[TabsPack] ${good.subject}`);
   assert.equal(mail?.body.text, good.body);
   assert.deepEqual(mail?.body.reply_to, ["someone@example.com"]);
   assert.deepEqual(feedbackKinds(), ["tabspack/support"]);
