@@ -9,10 +9,12 @@
  * The flow: profile A signs in with an email and the code, makes the key by
  * itself and uploads its tabs; profile B signs in with the same email, shows a
  * two digit number and waits; profile A shows a banner with the same number
- * and approves it; profile B receives the key, sees profile A in its device
- * list with A's tabs, and Open all lands those tabs in the import preview,
- * where nothing has opened yet. docs/SYNC.md is the contract both sides are
- * checked against.
+ * and approves it; profile B receives the key, names itself on the naming
+ * card (which offers A's computer), sees profile A in its device list on
+ * Settings and A's tabs under Open now on the Sessions page, where Open all
+ * opens them asleep and Undo closes them again (ADR-057, ADR-059). Sign in
+ * starts from the one sync switch on Settings, as a person does it.
+ * docs/SYNC.md is the contract both sides are checked against.
  *
  * Then copy and move between the two (T-723, ADR-060), through the inbox on
  * the same local worker: A copies a tab into B's window, B picks it up on
@@ -309,7 +311,8 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
 
   async function signIn(context, { name, seen }) {
     const page = await context.newPage();
-    await page.goto(`chrome-extension://${extensionId}/manager.html#devices`);
+    // The popup's Turn on sync lands here: Settings, with the sign in open.
+    await page.goto(`chrome-extension://${extensionId}/manager.html#settings=sync`);
     await page.waitForSelector("#sync-email-form:not([hidden])", { timeout: 15_000 });
     await page.fill("#sync-email", EMAIL);
     await page.click("#sync-email-send");
@@ -323,24 +326,41 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
     return page;
   }
 
+  /** The naming card (ADR-059): a new computer called `name`, and the profile left as Default. */
   async function nameAndFinish(page, name) {
-    await page.waitForSelector("#sync-done-form:not([hidden])", { timeout: 30_000 }).catch(async () => {
+    await page.waitForSelector("#naming-card:not([hidden])", { timeout: 30_000 }).catch(async () => {
       throw new Error(`${name}: sync did not turn on. Report: ${await page.textContent("#sync-signin-report")}`);
     });
-    await page.fill("#sync-device-name", name);
-    await page.click("#sync-done-submit");
-    await page.waitForSelector("#sync-devices:not([hidden])", { timeout: 30_000 });
+    const choices = await page.$$eval("#naming-card .naming-choice", (nodes) => nodes.map((node) => node.textContent.trim()));
+    await page.fill("#naming-card input[id$='-computer']", name);
+    await page.click("#naming-card .naming-save");
+    await page.waitForSelector("#naming-card", { state: "hidden", timeout: 30_000 });
+    await page.waitForSelector("#sync-device-list:not([hidden])", { timeout: 30_000 });
+    return choices;
+  }
+
+  /** Settings fetches the device list and join requests when it is shown. */
+  async function showSettingsAgain(page) {
+    await page.click("#tab-sessions");
+    await page.click("#tab-settings");
   }
 
   /* Profile A ------------------------------------------------------------------------ */
   const a = await launch("a", ["https://example.com/from-a-one", "https://example.com/from-a-two"]);
   const startedA = Date.now();
   const pageA = await signIn(a.context, { name: "Profile A", seen: 0 });
-  await pageA.waitForSelector("#sync-done-form:not([hidden])", { timeout: 30_000 });
+  await pageA.waitForSelector("#naming-card:not([hidden])", { timeout: 30_000 });
   check("A: the first device makes the key by itself, with no number to match", await pageA.isHidden("#sync-join"));
   check("A: no passphrase field anywhere", (await pageA.$("#sync-pass")) === null);
-  await nameAndFinish(pageA, "Profile A");
-  check("A: sync is on and the pane says so", /Sync is on/.test((await pageA.textContent("#sync-report")) ?? ""));
+  check("A: the naming card asks right after the key is made", await pageA.isVisible("#naming-card"));
+  const choicesA = await nameAndFinish(pageA, "Profile A");
+  check("A: with no other device, the computer is a name field, not a choice", choicesA.length === 0, choicesA.join());
+  check(
+    "A: the switch is on and says so",
+    (await pageA.getAttribute("#sync-switch", "aria-checked")) === "true" && /^On as /.test((await pageA.textContent("#sync-line")) ?? ""),
+  );
+  await pageA.waitForFunction(() => /Profile A/.test(document.querySelector("#sync-device-list .dhead")?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => undefined);
+  check("A: its device list names its computer as given", /Profile A/.test((await pageA.textContent("#sync-device-list")) ?? ""));
   check("A: its record went to the worker", a.forwarded.some((line) => line.startsWith("PUT /v1/devices/")), a.forwarded.join(", "));
   await pageA.screenshot({ path: path.join(work, "a-devices.png"), fullPage: true });
 
@@ -360,8 +380,8 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
   check("B: and says it is waiting", /Waiting for approval/.test((await pageB.textContent("#sync-join-status")) ?? ""));
   await pageB.screenshot({ path: path.join(work, "b-waiting.png"), fullPage: true });
 
-  // A sees the banner on Refresh, with the same number, and approves.
-  await pageA.click("#sync-refresh");
+  // A sees the banner when Settings is shown again, with the same number, and approves.
+  await showSettingsAgain(pageA);
   await pageA.waitForSelector("#sync-requests .sync-request", { timeout: 15_000 });
   const numberA = ((await pageA.textContent("#sync-requests .sync-number")) ?? "").trim();
   check("A: the banner shows the number B shows", numberA === numberB, `${numberA} vs ${numberB}`);
@@ -375,33 +395,40 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
   await pageA.waitForFunction(() => document.querySelector("#sync-requests")?.hidden === true, null, { timeout: 15_000 });
   check("A: the banner goes once approved", true);
 
-  await nameAndFinish(pageB, "Profile B");
-  check("B: approved, it holds the key and syncs", /Sync is on/.test((await pageB.textContent("#sync-report")) ?? ""));
+  const choicesB = await nameAndFinish(pageB, "Profile B");
+  check("B: the naming card offers A's computer as a choice, once it can read the labels", choicesB.includes("Profile A"), choicesB.join());
+  check("B: approved, it holds the key and the switch is on", (await pageB.getAttribute("#sync-switch", "aria-checked")) === "true");
   await pageB.waitForFunction(() => /Profile A/.test(document.querySelector("#sync-device-list")?.textContent ?? ""), null, {
     timeout: 15_000,
   });
   check("B: sees Profile A in its device list", true);
-  await pageB.waitForSelector("#sync-detail-body:not([hidden])", { timeout: 15_000 });
-  const detail = (await pageB.textContent("#sync-detail-name")) ?? "";
-  check("B: Profile A is chosen and its tabs are shown", detail.includes("Profile A"), detail);
-  const treeText = (await pageB.textContent("#sync-tree")) ?? "";
-  check("B: the tree holds A's tabs", /from-a-one/.test(treeText) && /from-a-two/.test(treeText), treeText.slice(0, 200));
+  const groupsB = await pageB.$$eval("#sync-device-list .dhead .set-label", (nodes) => nodes.map((node) => node.textContent));
+  check("B: grouped by computer, its own first", groupsB[0] === "Profile B" && groupsB.includes("Profile A"), groupsB.join());
   await pageB.screenshot({ path: path.join(work, "b-devices.png"), fullPage: true });
 
-  const tabsBefore = b.context.pages().length;
-  await pageB.click("#sync-open-all");
-  await pageB.waitForFunction(() => document.querySelector("#tab-import")?.getAttribute("aria-selected") === "true", null, {
-    timeout: 10_000,
+  // A's tabs are under Open now on Sessions. Open all opens them here, asleep, and Undo closes them.
+  await pageB.click("#tab-sessions");
+  const openAll = pageB.locator("#open-now .dev", { hasText: "Profile A" }).locator("xpath=following-sibling::*[1]").locator("[data-f^='oa:']");
+  await openAll.waitFor({ state: "attached", timeout: 15_000 });
+  const tabsBefore = await pageB.evaluate(async () => (await chrome.tabs.query({})).length);
+  await openAll.evaluate((button) => button.click());
+  // A's record also holds its start page and its own TabsPack pages, which no
+  // extension may open, so the outcome may be partial; either way Undo is offered.
+  await pageB.waitForFunction(() => /^Opened \d+ tabs? asleep|^\d+ tabs? opened, \d+ could not open/.test(document.querySelector("#feedback-bar .fb-text")?.textContent ?? ""), null, {
+    timeout: 20_000,
   });
-  await pageB.waitForSelector("#preview:not([hidden])", { timeout: 10_000 });
-  const meta = (await pageB.textContent("#file-meta")) ?? "";
-  // A's capture also holds the browser's start tab and A's own manager page, so
-  // the count is not pinned here; the two pages A opened must both be there.
-  const previewTree = (await pageB.textContent("#tree")) ?? "";
-  check("B: Open all lands in the import preview, labelled with the device", meta.startsWith("Profile A") && /\d+ tabs/.test(meta), meta);
-  check("B: the preview holds A's pages", /from-a-one/.test(previewTree) && /from-a-two/.test(previewTree), previewTree.slice(0, 200));
-  check("B: and nothing has opened yet", b.context.pages().length === tabsBefore, `${tabsBefore} -> ${b.context.pages().length}`);
-  await pageB.screenshot({ path: path.join(work, "b-preview.png"), fullPage: true });
+  check("B: the bar says what Open all opened", true, await pageB.textContent("#feedback-bar .fb-text"));
+  const openedHere = await pageB.evaluate(async () =>
+    (await chrome.tabs.query({})).filter((tab) => /from-a-(one|two)$/.test(tab.url || tab.pendingUrl || "")).map((tab) => tab.discarded),
+  );
+  check("B: Open all opens A's pages here at once", openedHere.length >= 2, JSON.stringify(openedHere));
+  await pageB.screenshot({ path: path.join(work, "b-sessions.png"), fullPage: true });
+  await pageB.click("#feedback-bar .fb-undo");
+  const fromA = () =>
+    pageB.evaluate(async () => (await chrome.tabs.query({})).filter((tab) => /from-a-(one|two)$/.test(tab.url || tab.pendingUrl || "")).length);
+  for (let attempt = 0; attempt < 30 && (await fromA()) > 0; attempt += 1) await pageB.waitForTimeout(500);
+  const left = await fromA();
+  check("B: Undo closes what Open all opened", left === 0, `${left} of A's pages still open, ${tabsBefore} tabs before`);
 
   // The popup reads the same list, cached then refreshed.
   const popup = await b.context.newPage();

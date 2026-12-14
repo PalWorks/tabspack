@@ -101,6 +101,9 @@ const SMOKE_PACK = {
   ],
 };
 
+/** A real 1 by 1 PNG, for an attachment that must be accepted. */
+const SMOKE_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
 const failures = [];
 function check(name, condition, detail) {
   if (condition) console.log(`  ok    ${name}`);
@@ -367,11 +370,11 @@ try {
     syncPage.url().endsWith("/manager.html#settings") && (await syncPage.getAttribute("#tab-settings", "aria-selected")) === "true",
     syncPage.url(),
   );
-  await syncPage.waitForSelector("#sync-signin:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
-  check("signed out, sync is the sign in, step 1 of 2", (await syncPage.textContent("#sync-step")) === "Step 1 of 2");
+  await syncPage.waitForSelector("#sync-flow:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
+  check("Turn on sync arrives with the sign in open, step 1 of 2", (await syncPage.textContent("#sync-step")) === "Step 1 of 2");
   check(
-    "the device list and the account card wait for a sign in",
-    (await syncPage.isHidden("#sync-devices")) && (await syncPage.isHidden("#sync-account")),
+    "the device list and Start fresh wait for a sign in",
+    (await syncPage.isHidden("#sync-device-list")) && (await syncPage.isHidden("#sync-reset")),
   );
   check("Email me a code waits for an address", await syncPage.isDisabled("#sync-email-send"));
   await syncPage.fill("#sync-email", "not-an-address");
@@ -844,13 +847,13 @@ try {
   );
   check("the Sessions page threw nothing during the run", managerErrors.length === 0, managerErrors.join(" | "));
 
-  /* Settings and About, now panes of the manager page, M5 and T-511 -------- */
+  /* Settings, Support and About, lane 4 of the Sessions redesign ----------- */
 
   const options = await context.newPage();
   const optionErrors = [];
   options.on("pageerror", (error) => optionErrors.push(String(error)));
   await options.goto(`chrome-extension://${extensionId}/manager.html#settings`);
-  await options.waitForSelector("#opt-recover");
+  await options.waitForSelector("#autosave");
   await options.setViewportSize({ width: 1100, height: 1000 });
   check("the settings pane loads without a console error", optionErrors.length === 0, optionErrors[0]);
   check(
@@ -862,6 +865,80 @@ try {
   );
   check("every string on the page came from _locales", untranslated === 0, `${untranslated} keys showed as themselves`);
   check("the theme button moved into the Settings title row", (await options.$("#panel-settings .titlebar #theme-cycle")) !== null);
+  check(
+    "no restore speed, suspender or asleep switches are left (ADR-058)",
+    (await options.$("#opt-recover")) === null && (await options.$("#restore-speed")) === null && (await options.$("#panel-settings .segmented")) === null,
+  );
+
+  /** What the page's own bar shows now. */
+  const pageBar = (id) =>
+    options.evaluate((selector) => {
+      const bar = document.querySelector(selector);
+      return { hidden: bar.hidden, tone: bar.dataset.tone ?? "", text: (bar.querySelector(".fb-text")?.textContent ?? "").trim() };
+    }, id);
+  const stored = () => worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings ?? {});
+
+  // Sync: one switch. Off, pressing it opens the sign in where it is.
+  check("signed out, the sync switch is off", (await options.getAttribute("#sync-switch", "aria-checked")) === "false");
+  check("and the sign in waits for it", await options.isHidden("#sync-flow"));
+  await options.click("#sync-switch");
+  check(
+    "pressing it opens the sign in inline, step 1 of 2, with the email field focused",
+    (await options.isVisible("#sync-email-form")) &&
+      (await options.textContent("#sync-step")) === "Step 1 of 2" &&
+      (await options.evaluate(() => document.activeElement?.id)) === "sync-email",
+  );
+  check("the switch reads on while signing in", (await options.getAttribute("#sync-switch", "aria-checked")) === "true");
+  await options.click("#sync-switch");
+  check("pressing it again closes the sign in", await options.isHidden("#sync-flow"));
+
+  // Saving: the interval menu.
+  await options.selectOption("#autosave", "15");
+  await options.waitForTimeout(300);
+  check("choosing every 15 minutes stores 15", (await stored()).autoSnapshotMinutes === 15, JSON.stringify((await stored()).autoSnapshotMinutes));
+  const intervalBar = await pageBar("#settings-bar");
+  check("and the bar says so", intervalBar.tone === "success" && /every 15 minutes/.test(intervalBar.text), JSON.stringify(intervalBar));
+  await options.selectOption("#autosave", "custom");
+  check("Custom shows a number and a unit on the same line", (await options.isVisible("#autosave-number")) && (await options.isVisible("#autosave-unit")));
+  const sameLine = await options.evaluate(() => {
+    const a = document.querySelector("#autosave-number").getBoundingClientRect();
+    const b = document.querySelector("#autosave-unit").getBoundingClientRect();
+    return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 4;
+  });
+  check("side by side", sameLine);
+  await options.fill("#autosave-number", "0");
+  await options.dispatchEvent("#autosave-number", "change");
+  await options.waitForTimeout(200);
+  check(
+    "0 minutes is refused inline, next to the field, and nothing is stored",
+    (await options.isVisible("#autosave-error")) && (await options.getAttribute("#autosave-number", "aria-invalid")) === "true" && (await stored()).autoSnapshotMinutes === 15,
+    await options.textContent("#autosave-error"),
+  );
+  await options.selectOption("#autosave-unit", "days");
+  await options.fill("#autosave-number", "8");
+  await options.dispatchEvent("#autosave-number", "change");
+  await options.waitForTimeout(200);
+  check("8 days is over a week, refused", (await options.isVisible("#autosave-error")) && (await stored()).autoSnapshotMinutes === 15);
+  await options.selectOption("#autosave-unit", "hours");
+  await options.fill("#autosave-number", "2");
+  await options.dispatchEvent("#autosave-number", "change");
+  await options.waitForTimeout(300);
+  check("2 hours is stored as 120 minutes and the error goes", (await stored()).autoSnapshotMinutes === 120 && (await options.isHidden("#autosave-error")));
+  await options.reload();
+  await options.waitForSelector("#autosave");
+  check(
+    "after a reload the custom interval shows as 2 hours",
+    (await options.inputValue("#autosave")) === "custom" && (await options.inputValue("#autosave-number")) === "2" && (await options.inputValue("#autosave-unit")) === "hours",
+  );
+  // Keep the last N.
+  await options.fill("#autosave-keep", "60");
+  await options.dispatchEvent("#autosave-keep", "change");
+  await options.waitForTimeout(200);
+  check("keeping 60 is refused inline (1 to 50)", (await options.isVisible("#keep-error")) && (await stored()).autoSnapshotKeep === 10);
+  await options.fill("#autosave-keep", "20");
+  await options.dispatchEvent("#autosave-keep", "change");
+  await options.waitForTimeout(300);
+  check("keeping 20 is stored", (await stored()).autoSnapshotKeep === 20 && (await options.isHidden("#keep-error")));
 
   await options.waitForSelector("#shortcuts li");
   const shortcuts = await options.textContent("#shortcuts");
@@ -871,38 +948,32 @@ try {
   const shortcutsPage = await shortcutsArriving;
   await shortcutsPage?.waitForLoadState("domcontentloaded").catch(() => undefined);
   check(
-    "Change in browser opens the browser's own shortcuts page",
+    "Change opens the browser's own shortcuts page",
     (shortcutsPage?.url() ?? "").startsWith("chrome://extensions/shortcuts") && (await options.isHidden("#shortcuts-fallback")),
     shortcutsPage?.url() ?? "no page opened",
   );
   await shortcutsPage?.close();
+
+  // About: the version with What's new, and Privacy.
   await options.click("#tab-about");
   const version = await options.textContent("#version");
-  check("about names the version", /\d+\.\d+\.\d+/.test(version ?? ""), version ?? "");
+  check("about names the version", /^TabsPack \d+\.\d+\.\d+$/.test(version ?? ""), version ?? "");
   check("the theme button follows to the About title row", (await options.$("#panel-about .titlebar #theme-cycle")) !== null);
+  const aboutArriving = context.waitForEvent("page", { timeout: 10_000 }).catch(() => null);
+  await context.route("https://palworks.github.io/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "privacy" }));
+  await options.click("#about-privacy");
+  const aboutPage = await aboutArriving;
+  await aboutPage?.waitForURL(/palworks\.github\.io/, { timeout: 10_000 }).catch(() => undefined);
+  check("Read opens the privacy policy as a page, not a request", (aboutPage?.url() ?? "").startsWith("https://palworks.github.io/tabspack/privacy/"), aboutPage?.url() ?? "none");
+  await aboutPage?.close();
+  check("What's new is offered beside the version", await options.isVisible("#about-whats-new"));
+  for (const theme of ["light", "dark"]) {
+    await options.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+    await settle(options);
+    await options.screenshot({ path: path.join(shots, `about-${theme}.png`), fullPage: true });
+  }
+  await options.evaluate(() => delete document.documentElement.dataset.theme);
   await options.click("#tab-settings");
-
-  check("the Appearance card is gone from Settings", (await options.$("#panel-settings [data-value='dark']")) === null);
-  check("sync's sign in sits on Settings until lane 4 rebuilds it", await options.isVisible("#sync-signin"));
-
-  /*
-   * ADR-058 (lane 3): recovering suspended tabs, opening asleep and restore
-   * speed are not settings any more. Whatever is stored, they read as on and as
-   * Balanced. The old switches stay on this page until lane 4 rebuilds it, so
-   * what is checked is that pressing them cannot change what is in force.
-   */
-  await options.click("#opt-recover");
-  await options.waitForTimeout(300);
-  await options.click("#restore-speed button[data-value='gentle']");
-  await options.waitForTimeout(300);
-  await options.reload();
-  await options.waitForSelector("#opt-recover");
-  check(
-    "recovering suspended tabs reads as on whatever is stored",
-    (await options.getAttribute("#opt-recover", "aria-checked")) === "true",
-  );
-  const speedNow = await options.getAttribute("#restore-speed button[aria-checked='true']", "data-value");
-  check("restore speed reads as Balanced whatever is stored", speedNow === "balanced", speedNow ?? "");
 
   // The theme button steps System, Light, Dark; two presses from System is Dark.
   await options.click("#theme-cycle");
@@ -920,33 +991,25 @@ try {
   await options.click("#theme-cycle");
   await options.click("#theme-cycle");
   await options.waitForTimeout(300);
-  const storedTheme = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings?.theme);
-  check("the choice is stored", storedTheme === "light", String(storedTheme));
-
-  await options.click("#speed-custom > summary");
-  await options.fill("#opt-batch", "7");
-  await options.dispatchEvent("#opt-batch", "change");
-  await options.waitForTimeout(300);
-  check("a batch size typed in repaints as the Balanced value in force", (await options.inputValue("#opt-batch")) === "8", await options.inputValue("#opt-batch"));
+  check("the choice is stored", (await stored()).theme === "light", String((await stored()).theme));
 
   await options.click("#reset");
   await options.waitForTimeout(300);
-  const afterReset = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings);
+  const afterReset = await stored();
   check(
     "reset puts every setting back",
-    afterReset?.theme === "system" && afterReset?.restoreBatchSize === 8 && afterReset?.openPlaceholder === true,
+    afterReset.theme === "system" && afterReset.autoSnapshotMinutes === 30 && afterReset.autoSnapshotKeep === 10 && afterReset.openPlaceholder === true,
     JSON.stringify(afterReset),
   );
+  const resetBar = await pageBar("#settings-bar");
+  check("the bar says so, with Undo", resetBar.tone === "success" && (await options.isVisible("#settings-bar .fb-undo")), JSON.stringify(resetBar));
+  check("the interval menu repaints to every 30 minutes", (await options.inputValue("#autosave")) === "30");
   await options.screenshot({ path: path.join(shots, "settings-light.png"), fullPage: true });
   check("the theme button follows the reset back to System", /^Theme: System/.test((await options.getAttribute("#theme-cycle", "aria-label")) ?? ""));
-  await options.click("#settings-report .undo");
+  await options.click("#settings-bar .fb-undo");
   await options.waitForTimeout(300);
-  const afterUndo = await worker.evaluate(async () => (await chrome.storage.local.get("settings")).settings);
-  check(
-    "Undo puts back the settings the reset replaced",
-    afterUndo?.theme === "light",
-    JSON.stringify(afterUndo),
-  );
+  const afterUndo = await stored();
+  check("Undo puts back the settings the reset replaced", afterUndo.theme === "light" && afterUndo.autoSnapshotKeep === 20, JSON.stringify(afterUndo));
   await options.click("#reset");
   await options.waitForTimeout(300);
 
@@ -964,38 +1027,73 @@ try {
   const chips = await options.$$eval("#tasks .nav", (nodes) => nodes.map((node) => node.getBoundingClientRect().height));
   check("the rail's buttons are 40px targets on a phone", chips.every((height) => height >= 40), chips.join(", "));
   const targetsSmall = await options.evaluate(() => {
-    document.querySelector("#tab-sessions").click();
-    return [...document.querySelectorAll("#panel-sessions .titlebar button, #panel-sessions .tog, #panel-sessions .ib")]
-      .filter((node) => node.offsetParent !== null)
-      .map((node) => node.getBoundingClientRect())
-      .filter((box) => box.width < 40 || box.height < 40).length;
+    const small = [];
+    for (const pane of ["sessions", "settings", "support", "about"]) {
+      document.querySelector(`#tab-${pane}`).click();
+      const scope = pane === "sessions" ? "#panel-sessions .titlebar button, #panel-sessions .tog, #panel-sessions .ib" : `#panel-${pane} button, #panel-${pane} select, #panel-${pane} input:not([type=checkbox]):not([type=file])`;
+      for (const node of document.querySelectorAll(scope)) {
+        if (node.offsetParent === null || node.getAttribute("aria-hidden") === "true") continue;
+        const box = node.getBoundingClientRect();
+        // A switch draws a 26 px track and takes the click on a 40 px area around it (::after, inset -8px).
+        const height = node.matches(".switch") ? box.height + 16 : box.height;
+        if (height < 40 || (node.matches(".ib") && box.width < 40)) small.push(`${pane}:${node.id || node.className}`);
+      }
+    }
+    return small;
   });
-  check("every button in the Sessions title row and rows is a 40px target", targetsSmall === 0, `${targetsSmall} smaller`);
+  check("every control on every page is a 40px target on a phone", targetsSmall.length === 0, targetsSmall.join(", "));
   await options.setViewportSize({ width: 1100, height: 1000 });
-  await options.click("#tab-settings");
+
   /* Support, with the extension as it installs: no host permission ------- */
   await options.click("#tab-support");
-  const sendOff = await options.isDisabled("#support-send");
-  const mailOff = await options.isDisabled("#support-mail");
-  check("neither send is offered until there is something to send", sendOff && mailOff);
-
+  check("Support has a subject with the suggested placeholder", (await options.getAttribute("#support-subject", "placeholder")) === "Something is broken / Idea / Question");
+  await options.click("#support-send");
+  await options.waitForTimeout(300);
+  const errorsShown = await options.evaluate(() =>
+    ["#support-subject-error", "#support-message-error", "#support-email-error"].map((id) => !document.querySelector(id).hidden),
+  );
+  check("Send on an empty form shows an error next to each field", errorsShown.every(Boolean), JSON.stringify(errorsShown));
+  check("and focus goes to the first one", (await options.evaluate(() => document.activeElement?.id)) === "support-subject");
+  check("the fields say they are invalid", (await options.getAttribute("#support-email", "aria-invalid")) === "true");
+  await options.fill("#support-subject", "Preview missing");
   await options.fill("#support-message", "The preview did not appear after I chose a file.");
-  await options.waitForTimeout(150);
-  // ADR-061 (lane 3): the email is required now, so a message alone is not enough.
-  check("a message without an email is not sendable yet", await options.isDisabled("#support-send"));
-
-  await options.fill("#support-reply", "not-an-address");
+  await options.fill("#support-email", "not-an-address");
   await options.waitForTimeout(150);
   check(
-    "a malformed reply address blocks both routes, not just one",
-    (await options.isDisabled("#support-send")) && (await options.isDisabled("#support-mail")),
+    "fixing a field clears its error as it is typed, and a bad email keeps its own",
+    (await options.isHidden("#support-subject-error")) && (await options.isHidden("#support-message-error")) && /incomplete/.test((await options.textContent("#support-email-error")) ?? ""),
+    await options.textContent("#support-email-error"),
   );
-  await options.fill("#support-reply", "someone@example.com");
-  await options.waitForTimeout(150);
-  check("a good one unblocks them", !(await options.isDisabled("#support-send")));
+  check("the counter follows the message", (await options.textContent("#support-count")) === "48 / 4000", await options.textContent("#support-count"));
+  await options.setInputFiles("#support-files", [
+    { name: "screenshot.png", mimeType: "image/png", buffer: SMOKE_PNG },
+    { name: "drawing.png", mimeType: "image/png", buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>") },
+  ]);
+  await options.waitForSelector("#support-file-list .file", { timeout: 5_000 }).catch(() => undefined);
+  const files = await options.$$eval("#support-file-list .file", (nodes) => nodes.map((node) => node.querySelector(".file-name")?.textContent));
+  check("a real PNG is attached, with a thumbnail and its size", files.join() === "screenshot.png" && (await options.$("#support-file-list img.file-thumb")) !== null, files.join());
+  const fileRefusal = (await options.textContent("#support-files-error")) ?? "";
+  check("an SVG named .png is refused by its first bytes, inline", /"drawing\.png" is not a PNG/.test(fileRefusal) && (await options.isVisible("#support-files-error")), fileRefusal);
+  for (const theme of ["light", "dark"]) {
+    await options.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+    await settle(options);
+    await options.screenshot({ path: path.join(shots, `support-${theme}.png`), fullPage: true });
+  }
+  await options.evaluate(() => delete document.documentElement.dataset.theme);
+  await options.click("#support-file-list .ib");
+  check("remove takes the file off, and focus returns to Attach", (await options.$$("#support-file-list .file")).length === 0 && (await options.evaluate(() => document.activeElement?.id)) === "support-attach");
+  check("the review card offers the Chrome Web Store", ((await options.textContent("#rate-button")) ?? "").includes("Chrome Web Store"));
+  check("its stars are decorative: hidden from assistive technology and the tab order", (await options.getAttribute("#rate-stars", "aria-hidden")) === "true" && (await options.getAttribute("#rate-stars", "tabindex")) === "-1");
+  const reviewArriving = context.waitForEvent("page", { timeout: 10_000 }).catch(() => null);
+  await context.route("https://chromewebstore.google.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "store" }));
+  await options.click("#rate-stars");
+  const reviewPage = await reviewArriving;
+  await reviewPage?.waitForURL(/chromewebstore/, { timeout: 10_000 }).catch(() => undefined);
+  check("the stars open the review page", (reviewPage?.url() ?? "").startsWith("https://chromewebstore.google.com/detail/"), reviewPage?.url() ?? "none");
+  await reviewPage?.close();
 
   const diagnostics = (await options.textContent("#support-diagnostics")) ?? "";
-  check("the diagnostics name the browser", /Chrom/i.test(diagnostics), diagnostics);
+  check("the details name the browser", /Chrom/i.test(diagnostics), diagnostics);
   check(
     "and carry nothing about the tabs",
     !/example\.com|http/i.test(diagnostics) && !/\b\d+ tabs?\b/i.test(diagnostics),
@@ -1003,15 +1101,16 @@ try {
   );
 
   /*
-   * Send is deliberately not pressed here. With no host permission Chrome puts
-   * up its own permission bubble, which is browser chrome no script can answer,
-   * so the granted path is exercised in a second context below where the host
-   * is already held. What is checked here is the route that needs nothing.
+   * Send is not pressed with a valid form here. With no host permission Chrome
+   * puts up its own permission bubble, which is browser chrome no script can
+   * answer, so the granted path is exercised in a second context below. An
+   * invalid form asks for nothing, which is what was pressed above.
    */
   const noHost = await options.evaluate(() =>
     chrome.permissions.contains({ origins: ["https://tabspack-support.palworks.ai/*"] }),
   );
   check("a default install holds no host permission at all", noHost === false, String(noHost));
+  check("the Support page threw nothing", optionErrors.length === 0, optionErrors.join(" | "));
   // Back to where the rest of this run expects to be.
   await options.click("#tab-settings");
 
@@ -1084,31 +1183,50 @@ try {
     });
   });
 
+  // The sync host is granted in this copy too; no request to it may leave the machine.
+  await context2.route("https://tabspack-sync.palworks.ai/**", (route) => route.abort());
+
   try {
     const id2 = unpackedExtensionId(granted);
     const page = await context2.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(String(error)));
     await page.goto(`chrome-extension://${id2}/manager.html#support`);
     await page.waitForSelector("#support-send");
+    const supportBar = () => page.evaluate(() => document.querySelector("#support-bar .fb-text")?.textContent ?? "");
 
+    await page.fill("#support-subject", "Preview missing");
     await page.fill("#support-message", "The preview did not appear after I chose a file.");
-    await page.fill("#support-reply", "someone@example.com");
-    await page.waitForTimeout(150);
+    await page.fill("#support-email", "someone@example.com");
+    await page.setInputFiles("#support-files", [{ name: "screenshot.png", mimeType: "image/png", buffer: SMOKE_PNG }]);
+    await page.waitForSelector("#support-file-list .file");
+    const before = await page.evaluate(() => document.querySelector("#support-send").getBoundingClientRect().width);
     await page.click("#support-send");
-    await page.waitForFunction(() => /Sent/.test(document.querySelector("#support-report")?.textContent ?? ""), {
+    const during = await page.evaluate(() => ({
+      text: document.querySelector("#support-send").textContent,
+      width: document.querySelector("#support-send").getBoundingClientRect().width,
+    }));
+    check("Send keeps its width while it works", during.width === before, JSON.stringify({ before, during }));
+    await page.waitForFunction(() => /Sent/.test(document.querySelector("#support-bar .fb-text")?.textContent ?? ""), null, {
       timeout: 10_000,
     });
 
-    check("a granted host sends, and the page says so", true, (await page.textContent("#support-report")) ?? "");
-    check("the message box is cleared, so the same report cannot go twice", (await page.inputValue("#support-message")) === "");
+    check("a granted host sends, and the bar says so", true, await supportBar());
+    check(
+      "the subject, message and attachment are cleared, so the same report cannot go twice",
+      (await page.inputValue("#support-message")) === "" && (await page.inputValue("#support-subject")) === "" && (await page.$$("#support-file-list .file")).length === 0,
+    );
     check("exactly one request left", seen.length === 1, String(seen.length));
     check("and it went to the pinned endpoint", seen[0]?.url === "https://tabspack-support.palworks.ai/v1/support", seen[0]?.url);
 
     const payload = JSON.parse(seen[0]?.body ?? "{}");
     check(
-      "carrying exactly four fields",
-      JSON.stringify(Object.keys(payload).sort()) === JSON.stringify(["body", "replyTo", "subject", "website"]),
+      "carrying the T-725 fields and nothing else",
+      JSON.stringify(Object.keys(payload).sort()) === JSON.stringify(["attachments", "body", "replyTo", "subject", "v", "website"]),
       Object.keys(payload).join(","),
     );
+    check("the subject typed, prefixed", payload.subject === "[TabsPack] Preview missing", payload.subject);
+    check("the attachment as its sniffed type, in base64", payload.attachments?.length === 1 && payload.attachments[0].mime === "image/png" && payload.attachments[0].data === SMOKE_PNG.toString("base64"));
     check("with the honeypot empty", payload.website === "");
     check(
       "and nothing about the tabs anywhere in it",
@@ -1117,17 +1235,22 @@ try {
 
     // A relay that refuses must not lose the message.
     answer = 500;
+    await page.fill("#support-subject", "Second report");
     await page.fill("#support-message", "A second report, for the failure path.");
-    await page.waitForTimeout(150);
+    await page.setInputFiles("#support-files", [{ name: "screenshot.png", mimeType: "image/png", buffer: SMOKE_PNG }]);
+    await page.waitForSelector("#support-file-list .file");
     await page.click("#support-send");
     await page.waitForFunction(
-      () => /email app|clipboard/i.test(document.querySelector("#support-report")?.textContent ?? ""),
+      () => /email app|clipboard/i.test(document.querySelector("#support-bar .fb-text")?.textContent ?? ""),
+      null,
       { timeout: 10_000 },
     );
-    check("a refusal falls back to the mail app rather than failing", true, (await page.textContent("#support-report")) ?? "");
+    const fallback = await supportBar();
+    check("a refusal falls back to the mail app rather than failing", true, fallback);
+    check("and says the attachments were not included", /attachments were not included/.test(fallback), fallback);
     check(
       "and the message is still there to send",
-      (await page.inputValue("#support-message")) === "A second report, for the failure path.",
+      (await page.inputValue("#support-message")) === "A second report, for the failure path." && (await page.$$("#support-file-list .file")).length === 1,
     );
     // The handoff reached the desktop boundary, and stopped there. Before the
     // stand-ins, this is the line that opened the maintainer's mail client.
@@ -1142,6 +1265,144 @@ try {
       "and carries the message the user wrote",
       mail.some((line) => line.includes(encodeURIComponent("A second report, for the failure path."))),
     );
+
+    /* Signed in, through seeded storage: the naming card and the device list (T-724) */
+    const seedSync = (confirmed) =>
+      page.evaluate(async (confirmed) => {
+        const now = Date.now();
+        const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+        await new Promise((resolve, reject) => {
+          const opening = indexedDB.open("tabspack-sync", 1);
+          opening.onupgradeneeded = () => opening.result.createObjectStore("keys");
+          opening.onerror = reject;
+          opening.onsuccess = () => {
+            const tx = opening.result.transaction("keys", "readwrite");
+            tx.objectStore("keys").put(key, "data");
+            tx.oncomplete = () => {
+              opening.result.close();
+              resolve();
+            };
+          };
+        });
+        const label = (computer, profile, browser, os) => ({ name: computer, computer, profile, browser, os, extensionVersion: "1.3.0" });
+        const device = (deviceId, l, ago) => ({ deviceId, keyId: "k1", counter: 3, size: 900, updatedAt: now - ago, lastSeenAt: now - ago, label: l, read: "ok" });
+        await chrome.storage.local.set({
+          syncState: {
+            accountId: "acct", deviceId: "self", deviceName: "", email: "you@example.com", keyId: "k1", lastUploadAt: now - 60_000,
+            lastSignature: null, counter: 3, seenCounters: {}, lastError: null, computer: "", profile: "", namesConfirmed: confirmed,
+          },
+          syncToken: "token",
+          syncCache: {
+            fetchedAt: now, self: "self", cap: 10,
+            devices: [
+              device("self", label("Linux computer", "Default", "Chrome", "Linux"), 60_000),
+              device("d2", label("Home PC", "Work", "Chrome", "Linux"), 120_000),
+              device("d3", label("Office laptop", "Work", "Edge", "Windows"), 180_000),
+            ],
+          },
+        });
+      }, confirmed);
+    await seedSync(false);
+    await page.goto(`chrome-extension://${id2}/manager.html#settings`);
+    await page.waitForSelector("#naming-card:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
+    check("signed in with the key and never named, the naming card shows", await page.isVisible("#naming-card"));
+    check(
+      "at the top of the page that shows, under its title row",
+      await page.evaluate(() => document.querySelector("#panel-settings .titlebar")?.nextElementSibling?.id === "naming-card"),
+    );
+    const choices = await page.$$eval("#naming-card .naming-choice", (nodes) => nodes.map((node) => node.textContent.trim()));
+    check("it offers the computers the other devices are on, and a new one", choices.join() === "Home PC,Office laptop,A new computer", choices.join());
+    check("the new name is prefilled with the default", (await page.inputValue("#naming-card input[type=text]")) === "Linux computer");
+    check("and the profile with Default", (await page.inputValue("#naming-card input[id$=-profile]")) === "Default");
+    const namingSmall = await page.$$eval("#naming-card button, #naming-card .naming-choice, #naming-card input[type=text]", (nodes) =>
+      nodes.filter((node) => node.getBoundingClientRect().height < 40).length,
+    );
+    check("every target on the card is 40px", namingSmall === 0, String(namingSmall));
+    await page.click("#tab-support");
+    check("it follows to the page that shows", await page.evaluate(() => document.querySelector("#panel-support .titlebar")?.nextElementSibling?.id === "naming-card"));
+    await page.click("#tab-settings");
+    for (const [width, theme] of [[1280, "light"], [1280, "dark"], [360, "light"], [360, "dark"]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await settle(page);
+      await page.screenshot({ path: path.join(shots, `naming-card-${width}-${theme}.png`), fullPage: true });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.check("#naming-card input[value='Home PC']");
+    await page.fill("#naming-card input[id$=-profile]", "Personal");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#naming-card", { state: "hidden", timeout: 10_000 }).catch(() => undefined);
+    const named = await page.evaluate(async () => (await chrome.storage.local.get("syncState")).syncState);
+    check(
+      "Save stores both names through setDeviceNames and closes the card",
+      named?.computer === "Home PC" && named?.profile === "Personal" && named?.namesConfirmed === true && (await page.isHidden("#naming-card")),
+      JSON.stringify({ computer: named?.computer, profile: named?.profile, confirmed: named?.namesConfirmed }),
+    );
+    await page.waitForFunction(() => /Personal profile on Home PC/.test(document.querySelector("#settings-bar .fb-text")?.textContent ?? ""), null, { timeout: 5_000 }).catch(() => undefined);
+    check("and the bar says how this browser now shows", /Personal profile on Home PC/.test((await page.textContent("#settings-bar")) ?? ""));
+
+    // The device list, grouped by computer.
+    await page.waitForSelector("#sync-device-list .dgroup", { timeout: 10_000 }).catch(() => undefined);
+    const groups = await page.$$eval("#sync-device-list .dgroup", (nodes) =>
+      nodes.map((node) => `${node.querySelector(".dhead .set-label")?.textContent}:${node.querySelectorAll(".drow").length}`),
+    );
+    check("the device list is grouped by computer, this browser's first", groups.join() === "Home PC:2,Office laptop:1", groups.join());
+    check("the sync switch is on", (await page.getAttribute("#sync-switch", "aria-checked")) === "true");
+    check("this browser's computer has a pencil", (await page.$("#sync-device-list .dgroup:first-child .dhead button[data-pen='computer']")) !== null);
+    const bins = await page.$$eval("#sync-device-list .drow", (rows) => rows.map((row) => (row.querySelector(".tag") ? "self" : "") + (row.querySelector("button[aria-label^='Remove']") ? "bin" : "")));
+    check("every other browser profile has a bin, and this one none", bins.join() === "self,bin,bin", bins.join());
+    for (const [width, theme] of [[1280, "light"], [1280, "dark"], [360, "light"], [360, "dark"]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await settle(page);
+      await page.screenshot({ path: path.join(shots, `settings-devices-${width}-${theme}.png`), fullPage: true });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.click("#sync-device-list button[aria-label^='Remove Edge']");
+    check("Remove takes the row away at once", (await page.$$("#sync-device-list .drow")).length === 2);
+    check("with Undo in the bar", await page.isVisible("#settings-bar .fb-undo"));
+    await page.click("#settings-bar .fb-undo");
+    check("Undo puts it back, and nothing was sent", (await page.$$("#sync-device-list .drow")).length === 3);
+    await page.click("#sync-device-list button[data-pen='profile']");
+    await page.fill("#sync-device-list .dname-input", "Work");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    const renamed = await page.evaluate(async () => (await chrome.storage.local.get("syncState")).syncState);
+    check("the pencil renames this browser's profile through setDeviceNames", renamed?.profile === "Work" && renamed?.computer === "Home PC", JSON.stringify(renamed?.profile));
+    check("the Settings page threw nothing", pageErrors.length === 0, pageErrors.join(" | "));
+
+    // The popup: the names, and the card when they were never asked.
+    await seedSync(false);
+    const popup2 = await context2.newPage();
+    await popup2.setViewportSize({ width: 360, height: 700 });
+    await popup2.goto(`chrome-extension://${id2}/popup.html`);
+    await popup2.waitForSelector("#naming-card:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
+    check("the popup shows the naming card too", await popup2.isVisible("#naming-card"));
+    for (const theme of ["light", "dark"]) {
+      await popup2.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await settle(popup2);
+      await popup2.screenshot({ path: path.join(shots, `popup-naming-${theme}.png`), fullPage: true });
+    }
+    await popup2.keyboard.press("Tab");
+    await popup2.focus("#naming-card .naming-close");
+    await popup2.keyboard.press("Escape");
+    await popup2.waitForSelector("#naming-card", { state: "hidden", timeout: 5_000 }).catch(() => undefined);
+    const dismissed = await popup2.evaluate(async () => (await chrome.storage.local.get("syncState")).syncState);
+    check("Escape closes it, keeps the defaults and is not asked again", dismissed?.namesConfirmed === true && dismissed?.computer === "", JSON.stringify(dismissed?.namesConfirmed));
+    const self = (await popup2.textContent("#sync-self")) ?? "";
+    check("the popup names this browser by its profile and computer", /Default profile on Linux computer/.test(self), self);
+    const rowsText = await popup2.$$eval("#sync-list .sync-device", (nodes) => nodes.map((node) => node.textContent));
+    check("and every other device by computer, browser and profile", rowsText.some((text) => /Office laptop/.test(text) && /Edge, Work profile/.test(text)), rowsText.join(" | "));
+    for (const theme of ["light", "dark"]) {
+      await popup2.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await settle(popup2);
+      await popup2.screenshot({ path: path.join(shots, `popup-signed-in-${theme}.png`), fullPage: true });
+    }
+    const manageArriving = context2.waitForEvent("page", { timeout: 10_000 }).catch(() => null);
+    await popup2.click("#sync-manage");
+    const managed = await manageArriving;
+    await managed?.waitForLoadState("domcontentloaded").catch(() => undefined);
+    check("Manage devices opens Settings, where the device list is", (managed?.url() ?? "").endsWith("/manager.html#settings"), managed?.url() ?? "none");
   } finally {
     await context2.close();
     await rm(profile2, { recursive: true, force: true });

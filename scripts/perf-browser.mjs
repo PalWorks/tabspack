@@ -183,10 +183,12 @@ try {
 
   const manager = await context.newPage();
   await manager.goto(`chrome-extension://${extensionId}/manager.html`);
-  await manager.waitForSelector("#tab-import");
-  await manager.click("#tab-import");
-  await manager.setInputFiles("#file", packPath);
-  await manager.waitForSelector("#preview:not([hidden])", { timeout: 20_000 });
+  // T-722 retired the Import pane: the file joins Saved on the Sessions page, and Open there restores it.
+  await manager.waitForSelector("#import-input", { state: "attached" });
+  await manager.setInputFiles("#import-input", packPath);
+  await manager.waitForFunction(() => /^Added "Perf pack" to Saved/.test(document.querySelector("#feedback-bar .fb-text")?.textContent ?? ""), null, {
+    timeout: 20_000,
+  });
 
   // Long tasks are how a browser reports that it stopped answering, which is
   // exactly what NFR-004 is about.
@@ -201,9 +203,12 @@ try {
   const restoreStarted = Date.now();
   let restored = true;
   try {
-    await manager.click("#restore");
+    const row = manager.locator("#saved .session-row", { hasText: "Perf pack" });
+    await row.hover();
+    await row.getByRole("button", { name: "Open Perf pack" }).click();
     await manager.waitForFunction(
-      () => /Restored/.test(document.querySelector("#restore-report")?.textContent ?? ""),
+      () => /^Opened \d+ tabs|could not open/.test(document.querySelector("#feedback-bar .fb-text")?.textContent ?? ""),
+      null,
       { timeout: 120_000 },
     );
   } catch (cause) {
@@ -233,12 +238,13 @@ try {
   const bigPack = path.join(root, "test", "fixtures", "synthetic", "synthetic-5000.tabspack.json");
   if (existsSync(bigPack)) {
     const started = Date.now();
-    await manager.setInputFiles("#file", bigPack);
+    await manager.setInputFiles("#import-input", bigPack);
     await manager.waitForFunction(
-      () => /5000 tabs/.test(document.querySelector("#file-meta")?.textContent ?? ""),
+      () => /5000 tabs/.test(document.querySelector("#feedback-bar .fb-text")?.textContent ?? ""),
+      null,
       { timeout: 120_000 },
     );
-    record("NFR-005", "a 5000 tab pack previewed", Date.now() - started, 5_000, " ms");
+    record("NFR-005", "a 5000 tab pack read and added to Saved", Date.now() - started, 5_000, " ms");
   } else {
     console.log("perf-browser: no 5000 tab fixture, run npm run fixtures for NFR-005");
   }
@@ -288,5 +294,5 @@ function pack(tabs) {
       })),
     });
   }
-  return { format: "tabspack", schemaVersion: 1, exportedAt: "2026-09-25T08:29:40+00:00", windows };
+  return { format: "tabspack", schemaVersion: 1, exportedAt: "2026-09-25T08:29:40+00:00", name: "Perf pack", windows };
 }
