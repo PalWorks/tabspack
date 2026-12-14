@@ -14,8 +14,12 @@ import {
   diagnosticLines,
   isSendable,
   mailtoUrl,
-  replyToLooksUsable,
+  emailLooksValid,
+  cleanSubject,
+  draftProblems,
   MAILTO_LIMIT,
+  MIN_MESSAGE_LENGTH,
+  SUBJECT_MAX,
   type SupportContext,
   type SupportDraft,
 } from "../../src/core/support.js";
@@ -31,15 +35,15 @@ const context: SupportContext = {
 };
 
 const draft: SupportDraft = {
-  topic: "broken",
+  subject: "Something is broken",
   message: "The preview did not appear after I chose a file.",
   replyTo: "",
   includeContext: true,
 };
 
-test("the message is the user's words, and the subject names the topic", () => {
+test("the message is the user's words, and the subject is theirs with the prefix", () => {
   const composed = composeSupportMessage(draft, context);
-  assert.equal(composed.subject, "TabsPack 0.0.3: Something is broken");
+  assert.equal(composed.subject, "[TabsPack] Something is broken");
   assert.ok(composed.body.startsWith("The preview did not appear after I chose a file."));
 });
 
@@ -80,20 +84,43 @@ test("a reply address travels only when the user gives one", () => {
   assert.equal(composeSupportMessage(draft, context).body.includes("Reply to:"), false);
 });
 
+const ready: SupportDraft = { ...draft, replyTo: "someone@example.com" };
+
 test("an empty or tiny message is not sendable", () => {
-  assert.equal(isSendable({ ...draft, message: "" }), false);
-  assert.equal(isSendable({ ...draft, message: "   " }), false);
-  assert.equal(isSendable({ ...draft, message: "broken" }), false, "six characters is not a report");
-  assert.equal(isSendable(draft), true);
+  assert.equal(isSendable({ ...ready, message: "" }), false);
+  assert.equal(isSendable({ ...ready, message: "   " }), false);
+  assert.equal(isSendable({ ...ready, message: "broken" }), false, "six characters is not a report");
+  assert.equal(isSendable({ ...ready, message: "x".repeat(MIN_MESSAGE_LENGTH) }), true);
+  assert.equal(isSendable(ready), true);
 });
 
-test("an address is checked for the shape that makes a reply possible, and no more", () => {
-  assert.equal(replyToLooksUsable(""), true, "no address is a choice, not an error");
-  assert.equal(replyToLooksUsable("someone@example.com"), true);
-  assert.equal(replyToLooksUsable("someone+tag@sub.example.co.uk"), true);
-  assert.equal(replyToLooksUsable("someone"), false);
-  assert.equal(replyToLooksUsable("someone@"), false);
-  assert.equal(replyToLooksUsable("someone@example"), false);
+test("T-725: the email is required, and checked for the shape that makes a reply possible", () => {
+  assert.equal(emailLooksValid(""), false, "required since ADR-061");
+  assert.equal(emailLooksValid("someone@example.com"), true);
+  assert.equal(emailLooksValid("  someone@example.com "), true);
+  assert.equal(emailLooksValid("someone+tag@sub.example.co.uk"), true);
+  assert.equal(emailLooksValid("someone"), false);
+  assert.equal(emailLooksValid("someone@"), false);
+  assert.equal(emailLooksValid("someone@example"), false);
+  assert.equal(emailLooksValid(`${"a".repeat(250)}@example.com`), false, "longer than a mail address can be");
+  assert.equal(isSendable(draft), false, "no email, no send");
+});
+
+test("T-725: the subject is 1 to 120 characters, one line", () => {
+  assert.equal(SUBJECT_MAX, 120);
+  assert.deepEqual(draftProblems({ ...ready, subject: "   " }), ["subject"]);
+  assert.deepEqual(draftProblems({ ...ready, subject: "x".repeat(121) }), ["subject"]);
+  assert.deepEqual(draftProblems({ ...ready, subject: "x".repeat(120) }), []);
+  assert.equal(cleanSubject("Two\r\nlines\u0000 and\ttabs\u2028"), "Two lines and tabs");
+  assert.equal(composeSupportMessage({ ...ready, subject: "Bad\nheader" }, context).subject, "[TabsPack] Bad header");
+});
+
+test("T-725: every problem is named, in form order, for inline errors", () => {
+  assert.deepEqual(draftProblems({ subject: "", message: "short", replyTo: "nope", includeContext: false }), [
+    "subject",
+    "message",
+    "email",
+  ]);
 });
 
 test("a mailto carries the whole message, and refuses rather than truncate", () => {

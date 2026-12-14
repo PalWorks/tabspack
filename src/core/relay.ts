@@ -26,7 +26,8 @@
  *      browser asks the first time Send is pressed. Declining is a supported
  *      answer: the mail client route is still there.
  *   2. **What is sent is what is on screen.** The payload is the composed
- *      message from `core/support.ts` and nothing else. No identifier, no
+ *      message from `core/support.ts` and the files the person attached
+ *      themselves (T-725, ADR-061), and nothing else. No identifier, no
  *      counter, no tab.
  *   3. **A failure loses nothing.** Every outcome other than `sent` is a signal
  *      to fall back, never a dead end.
@@ -39,6 +40,25 @@
  * `server/support-worker/wrangler.toml`. One address written four times is
  * three chances to ship a Send button that reaches nothing.
  */
+import type { BrowserAdapter } from "./adapter/types.js";
+import {
+  SNIFF_BYTES,
+  checkAttachments,
+  toBase64,
+  type AttachmentCheck,
+  type AttachmentMime,
+} from "./attachments.js";
+import {
+  SUPPORT_ADDRESS,
+  composeSupportMessage,
+  draftProblems,
+  mailtoUrl,
+  type ComposedMessage,
+  type SupportContext,
+  type SupportDraft,
+  type SupportProblem,
+} from "./support.js";
+
 export const RELAY_ORIGIN = "https://tabspack-support.palworks.ai";
 /*
  * Not `support.palworks.ai`, which looks like the obvious name and is already
@@ -62,11 +82,39 @@ export const RELAY_ENDPOINT = `${RELAY_ORIGIN}/v1/support`;
  */
 export const RELAY_TIMEOUT_MS = 15_000;
 
+/**
+ * A message with attachments takes longer to upload than a paragraph does, so
+ * the timeout grows with the body: the base above, plus one second for every
+ * `RELAY_BYTES_PER_SECOND` sent, never more than `RELAY_TIMEOUT_MAX_MS`. The
+ * rate is a slow uplink, about 1 Mbit/s, so a full 25 MB of attachments on an
+ * ordinary connection finishes well inside the cap, and a dead connection
+ * still gives up in minutes rather than never.
+ */
+export const RELAY_BYTES_PER_SECOND = 128 * 1024;
+export const RELAY_TIMEOUT_MAX_MS = 300_000;
+
+export function relayTimeoutFor(bytes: number): number {
+  const extra = Math.ceil((Math.max(0, bytes) / RELAY_BYTES_PER_SECOND) * 1000);
+  return Math.min(RELAY_TIMEOUT_MAX_MS, RELAY_TIMEOUT_MS + extra);
+}
+
+/** One attachment on the wire: the sniffed type and the bytes in base64. ADR-061. */
+export interface RelayAttachment {
+  mime: AttachmentMime;
+  data: string;
+}
+
 export interface RelayPayload {
   subject: string;
   body: string;
-  /** Empty when the user did not give one. */
+  /** Empty when the user did not give one, which only the 1.3 form allowed. */
   replyTo: string;
+  /**
+   * Present on the T-725 form, even when empty, and it is what marks the
+   * payload as the new one: the relay then requires a subject and a reply
+   * address. Absent, the payload is the 1.3 shape the relay still accepts.
+   */
+  attachments?: RelayAttachment[];
 }
 
 /**
@@ -94,13 +142,15 @@ export interface RelayOptions {
  * the worker treats a filled one as a bot. It is sent empty and always present,
  * because a field that appears only sometimes is a signal of its own.
  */
-export function relayBody(payload: RelayPayload): Record<string, string> {
-  return {
+export function relayBody(payload: RelayPayload): Record<string, unknown> {
+  const base = {
     subject: payload.subject,
     body: payload.body,
     replyTo: payload.replyTo.trim(),
     website: "",
   };
+  if (payload.attachments === undefined) return base;
+  return { ...base, v: 2, attachments: payload.attachments.map(({ mime, data }) => ({ mime, data })) };
 }
 
 /**
@@ -120,8 +170,11 @@ async function acknowledged(response: Response): Promise<boolean> {
 
 export async function sendViaRelay(payload: RelayPayload, options: RelayOptions = {}): Promise<RelayOutcome> {
   const send = options.fetch ?? (globalThis.fetch.bind(globalThis) as Fetcher);
+  const body = JSON.stringify(relayBody(payload));
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? RELAY_TIMEOUT_MS);
+  // The body is ASCII apart from what the person typed, so its length in
+  // characters is close enough to its size in bytes for a timeout.
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? relayTimeoutFor(body.length));
 
   try {
     const response = await send(RELAY_ENDPOINT, {
@@ -129,7 +182,7 @@ export async function sendViaRelay(payload: RelayPayload, options: RelayOptions 
       // JSON rather than a form body, so the request is preflighted and the
       // endpoint cannot be reached by a drive-by HTML form on some other site.
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(relayBody(payload)),
+      body,
       // Nothing about the user travels with this request beyond what is in the
       // body they read on screen.
       credentials: "omit",
@@ -158,5 +211,164 @@ export async function sendViaRelay(payload: RelayPayload, options: RelayOptions 
     return "unreachable";
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/* The Support page's one call, T-725 ------------------------------------- */
+
+export interface SupportRequest {
+  subject: string;
+  message: string;
+  /** Required. ADR-061. */
+  email: string;
+  includeDiagnostics: boolean;
+  /**
+   * The files the person attached. `mime` is what the browser reported and is
+   * ignored: the type is sniffed from `bytes`, so a PNG renamed `.jpg` is sent
+   * as a PNG and an SVG renamed `.png` is refused.
+   */
+  attachments: { name: string; mime?: string; bytes: Uint8Array }[];
+}
+
+/** Why the message went by the mail client or the clipboard instead of the relay. */
+export type SupportFallbackReason = "denied" | "busy" | "refused" | "unreachable";
+
+/**
+ * Every way `sendSupport` can end. The page has a sentence for each and none
+ * of them is a throw.
+ *
+ * - `sent`: the relay acknowledged it, attachments included.
+ * - `mail_client`: handed to the person's mail client. That route cannot carry
+ *   files, so `attachmentsLeftOut` says how many were not included.
+ * - `clipboard`: the mail client could not take it (too long for a `mailto:`,
+ *   or no mail client), so the text is on the clipboard, addressed, and the
+ *   page tells the person to paste it into their email.
+ * - `invalid`: nothing was sent and nothing was asked for. `problems` names the
+ *   fields to fix, in form order; `attachments` has one answer per file.
+ * - `failed`: the relay, the mail client and the clipboard all failed. The
+ *   draft is still on screen; the person can try again or write to
+ *   `SUPPORT_ADDRESS` themselves.
+ */
+export type SupportResult =
+  | { outcome: "sent" }
+  | { outcome: "mail_client"; why: SupportFallbackReason; attachmentsLeftOut: number }
+  | { outcome: "clipboard"; why: SupportFallbackReason; because: "too_long" | "no_mail_app"; attachmentsLeftOut: number }
+  | { outcome: "invalid"; problems: SupportProblem[]; attachments: AttachmentCheck[] }
+  | { outcome: "failed"; why: SupportFallbackReason };
+
+export interface SupportSendOptions extends RelayOptions {
+  /** Where the diagnostics come from. Read from the adapter and settings when absent. */
+  context?: Omit<SupportContext, "recoverSuspended" | "unloadRestored">;
+}
+
+/** What Firefox's data consent prompt is told this message carries. ADR-048. */
+function dataCarried(request: SupportRequest): string[] {
+  return [
+    "personalCommunications",
+    "personallyIdentifyingInfo",
+    ...(request.includeDiagnostics ? ["technicalAndInteraction"] : []),
+  ];
+}
+
+export function supportDraftOf(request: SupportRequest): SupportDraft {
+  return {
+    subject: request.subject,
+    message: request.message,
+    replyTo: request.email,
+    includeContext: request.includeDiagnostics,
+  };
+}
+
+/**
+ * Sends a support message the way the Support page does: checks it, asks for
+ * the relay's origin, posts it, and falls back to the mail client and then the
+ * clipboard for every outcome that is not `sent`.
+ *
+ * **Call it directly inside the click on Send, with nothing awaited before
+ * it.** Chromium honours a permission request only inside the gesture that
+ * caused it, and the request here is made before this function's first await,
+ * which keeps it inside that gesture exactly as the form did before. Checking
+ * the draft is synchronous and comes first, so an invalid draft asks for
+ * nothing and sends nothing.
+ */
+export async function sendSupport(
+  adapter: BrowserAdapter,
+  request: SupportRequest,
+  options: SupportSendOptions = {},
+): Promise<SupportResult> {
+  const draft = supportDraftOf(request);
+  const problems = draftProblems(draft);
+  const checks = checkAttachments(
+    request.attachments.map((file) => ({ name: file.name, size: file.bytes.length, head: file.bytes.subarray(0, SNIFF_BYTES) })),
+  );
+  if (checks.some((check) => !check.ok)) problems.push("attachments");
+  if (problems.length > 0) return { outcome: "invalid", problems, attachments: checks };
+
+  // Before any await: see above.
+  const permitted = adapter.requestOrigins([RELAY_PERMISSION], dataCarried(request)).catch(() => false);
+
+  const context = await supportContext(adapter, options);
+  const composed = composeSupportMessage(draft, context);
+  const leftOut = request.attachments.length;
+
+  if (!(await permitted)) return await fallBack(adapter, composed, "denied", leftOut);
+
+  const attachments: RelayAttachment[] = request.attachments.map((file, index) => ({
+    mime: (checks[index] as Extract<AttachmentCheck, { ok: true }>).mime,
+    data: toBase64(file.bytes),
+  }));
+  const outcome = await sendViaRelay(
+    { subject: composed.subject, body: composed.body, replyTo: request.email.trim(), attachments },
+    options,
+  );
+  if (outcome === "sent") return { outcome: "sent" };
+  return await fallBack(adapter, composed, outcome, leftOut);
+}
+
+async function supportContext(adapter: BrowserAdapter, options: SupportSendOptions): Promise<SupportContext> {
+  // Opening asleep and recovering a suspender's address are always on since
+  // ADR-058, so the diagnostics say so without reading settings.
+  const always = { recoverSuspended: true, unloadRestored: true };
+  if (options.context) return { ...options.context, ...always };
+  const [platform, tabGroups] = await Promise.all([
+    adapter.platform().catch(() => null),
+    adapter.hasPermissions(["tabGroups"]).catch(() => false),
+  ]);
+  return {
+    extensionVersion: platform?.extensionVersion ?? "",
+    browser: platform?.browser ?? "",
+    browserVersion: platform?.browserVersion ?? "",
+    os: platform?.os ?? "",
+    tabGroups,
+    ...always,
+  };
+}
+
+/** The text a person pastes into their own email when no route could send it. */
+export function clipboardText(composed: ComposedMessage): string {
+  return `To: ${SUPPORT_ADDRESS}\nSubject: ${composed.subject}\n\n${composed.body}`;
+}
+
+async function fallBack(
+  adapter: BrowserAdapter,
+  composed: ComposedMessage,
+  why: SupportFallbackReason,
+  attachmentsLeftOut: number,
+): Promise<SupportResult> {
+  const url = mailtoUrl(SUPPORT_ADDRESS, composed);
+  let because: "too_long" | "no_mail_app" = "too_long";
+  if (url !== null) {
+    try {
+      await adapter.openExternal(url);
+      return { outcome: "mail_client", why, attachmentsLeftOut };
+    } catch {
+      because = "no_mail_app";
+    }
+  }
+  try {
+    await adapter.copyText(clipboardText(composed));
+    return { outcome: "clipboard", why, because, attachmentsLeftOut };
+  } catch {
+    return { outcome: "failed", why };
   }
 }

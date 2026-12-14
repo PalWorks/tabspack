@@ -29,8 +29,9 @@ import { RELAY_PERMISSION, sendViaRelay, type RelayOutcome } from "../../core/re
 import {
   composeSupportMessage,
   isSendable,
+  emailLooksValid,
   mailtoUrl,
-  replyToLooksUsable,
+  TOPIC_LABELS,
   type ComposedMessage,
   type SupportContext,
   type SupportDraft,
@@ -121,7 +122,9 @@ export function initSupportPanel(adapter: BrowserAdapter, settings: Settings): v
 
   function draft(): SupportDraft {
     return {
-      topic,
+      // The subject box arrives with the rebuilt form (T-725, lane 4); until
+      // then the chosen topic is the subject.
+      subject: TOPIC_LABELS[topic],
       message: ui.message.value,
       replyTo: ui.reply.value,
       includeContext: ui.include.checked,
@@ -143,7 +146,7 @@ export function initSupportPanel(adapter: BrowserAdapter, settings: Settings): v
     ui.diagnostics.textContent = composed.diagnostics.join("\n");
     ui.diagnostics.dataset.off = current.includeContext ? "false" : "true";
 
-    const usable = replyToLooksUsable(current.replyTo);
+    const usable = emailLooksValid(current.replyTo);
     ui.replyHint.textContent = usable ? t("supportReplyHint") : t("supportReplyBad");
     ui.replyHint.dataset.tone = usable ? "" : "warn";
 
