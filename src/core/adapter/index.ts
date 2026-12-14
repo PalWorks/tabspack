@@ -161,6 +161,13 @@ export const realAdapter: BrowserAdapter = {
     await browser.tabs.remove(tabIds);
   },
 
+  async moveTabs(tabIds: number[], to: { windowId: number; index: number }): Promise<RawTab[]> {
+    if (tabIds.length === 0) return [];
+    // One tab answers a tab, several answer an array: both browsers, as documented.
+    const moved = await browser.tabs.move(tabIds, { windowId: to.windowId, index: to.index });
+    return (Array.isArray(moved) ? moved : [moved]) as RawTab[];
+  },
+
   /**
    * Discarding is a courtesy to the machine, never a requirement of the restore,
    * so a browser that refuses leaves the tab loaded and the restore continues.

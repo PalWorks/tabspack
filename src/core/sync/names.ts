@@ -3,11 +3,15 @@
  * Computer and profile names, inside the encrypted label: task T-724, ADR-059,
  * docs/plans/sessions-redesign.md lanes 2 and 4.
  *
- * The two readers are pure and final. `setDeviceNames` and `knownComputers`
- * are the interface the pages are built against; lane 2 replaces their bodies.
+ * The two readers are pure. `setDeviceNames`, `knownComputers`, `deviceNames`
+ * and `setNamesConfirmed` are what the pages call: the naming card asks once,
+ * right after this browser profile gets the key, and `deviceNames(...).confirmed`
+ * says whether it already has.
  */
 import type { BrowserAdapter } from "../adapter/types.js";
-import type { DeviceLabel, SyncCache } from "./state.js";
+import { applyDeviceNames, effectiveNames } from "./engine.js";
+import { loadState, saveState, type DeviceLabel, type SyncCache } from "./state.js";
+import { createTransport, type SyncTransport } from "./transport.js";
 
 /** The profile name a label without one reads as. */
 export const DEFAULT_PROFILE = "Default";
@@ -32,9 +36,41 @@ export function knownComputers(cache: SyncCache | null): string[] {
   return [...seen];
 }
 
-/** Stores this browser profile's names and uploads the label at once. Lane 2 builds it. */
-export async function setDeviceNames(adapter: BrowserAdapter, names: { computer: string; profile: string }): Promise<boolean> {
-  void adapter;
-  void names;
-  return false;
+/**
+ * Stores this browser profile's names and uploads the label at once, so the
+ * other devices see them without waiting for a tab change. An empty name keeps
+ * the current one (or its default). Also marks the naming card answered.
+ *
+ * True when the names were stored. The upload is best effort: a device without
+ * the key yet, or offline, sends the new label with its next upload, which the
+ * failed attempt has already scheduled. False only when signed out.
+ */
+export async function setDeviceNames(
+  adapter: BrowserAdapter,
+  names: { computer: string; profile: string },
+  transport: SyncTransport = createTransport(),
+): Promise<boolean> {
+  const outcome = await applyDeviceNames(adapter, transport, names);
+  return outcome.decision !== "signed_out";
+}
+
+/**
+ * This browser profile's names as the label carries them, defaults included,
+ * and whether the naming card has been answered. Null when signed out.
+ */
+export async function deviceNames(adapter: BrowserAdapter): Promise<{ computer: string; profile: string; confirmed: boolean } | null> {
+  const state = await loadState(adapter);
+  if (!state) return null;
+  return { ...(await effectiveNames(adapter, state)), confirmed: state.namesConfirmed };
+}
+
+/**
+ * Closing the naming card keeps the defaults and is an answer too, so it is not
+ * asked again on this browser profile. False when signed out.
+ */
+export async function setNamesConfirmed(adapter: BrowserAdapter, confirmed = true): Promise<boolean> {
+  const state = await loadState(adapter);
+  if (!state) return false;
+  if (state.namesConfirmed !== confirmed) await saveState(adapter, { ...state, namesConfirmed: confirmed });
+  return true;
 }

@@ -66,7 +66,11 @@ export type SyncErrorCode =
   | "storage_unavailable"
   | "not_found"
   | "too_many_requests"
-  | "same_device";
+  | "same_device"
+  | "duplicate"
+  | "inbox_full"
+  /** Never sent by a server: a pending move whose copy was not confirmed in 14 days, T-723. */
+  | "move_expired";
 
 export interface SyncError {
   code: SyncErrorCode;
@@ -97,6 +101,8 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<SyncErrorCode>([
   "not_found",
   "too_many_requests",
   "same_device",
+  "duplicate",
+  "inbox_full",
 ]);
 
 /** The account's key id, as `GET /v1/keys` returns it. The key itself never travels. */
@@ -164,6 +170,29 @@ export interface RecordUpload {
   label: string;
 }
 
+/** A command waiting in this device's inbox, as `GET /v1/inbox` lists it. `blob` is a base64url envelope. */
+export interface InboxCommand {
+  commandId: string;
+  senderDeviceId: string;
+  keyId: string;
+  blob: string;
+  createdAt: number;
+}
+
+/** A command this device sent, as `GET /v1/outbox` reports it. */
+export interface OutboxStatus {
+  commandId: string;
+  status: "pending" | "done";
+}
+
+export interface CommandUpload {
+  /** 22 characters of base64url, chosen here. */
+  commandId: string;
+  keyId: string;
+  /** base64url command envelope. */
+  blob: string;
+}
+
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 export interface TransportOptions {
@@ -188,6 +217,11 @@ export interface SyncTransport {
   getRecord(token: string, deviceId: string): Promise<SyncResult<RemoteRecord>>;
   deleteDevice(token: string, deviceId: string): Promise<SyncResult<null>>;
   deleteAccountData(token: string): Promise<SyncResult<null>>;
+  /** T-723, ADR-060: the inbox. */
+  sendCommand(token: string, targetDeviceId: string, command: CommandUpload): Promise<SyncResult<null>>;
+  listInbox(token: string): Promise<SyncResult<InboxCommand[]>>;
+  markCommandDone(token: string, commandId: string): Promise<SyncResult<null>>;
+  getOutbox(token: string, commandIds: string[]): Promise<SyncResult<OutboxStatus[]>>;
 }
 
 interface Call {
@@ -324,6 +358,25 @@ export function createTransport(options: TransportOptions = {}): SyncTransport {
       plain({ method: "DELETE", path: `/v1/devices/${encodeURIComponent(deviceId)}`, token }),
 
     deleteAccountData: (token) => plain({ method: "DELETE", path: "/v1/account/data", token }),
+
+    sendCommand: (token, targetDeviceId, command) =>
+      plain({
+        method: "POST",
+        path: `/v1/devices/${encodeURIComponent(targetDeviceId)}/inbox`,
+        token,
+        json: { commandId: command.commandId, keyId: command.keyId, blob: command.blob },
+      }),
+
+    listInbox: (token) => json({ method: "GET", path: "/v1/inbox", token }, inboxShape),
+
+    markCommandDone: (token, commandId) =>
+      plain({ method: "POST", path: `/v1/inbox/${encodeURIComponent(commandId)}/done`, token }),
+
+    getOutbox: (token, commandIds) =>
+      json(
+        { method: "GET", path: `/v1/outbox?ids=${commandIds.map((id) => encodeURIComponent(id)).join(",")}`, token },
+        outboxShape,
+      ),
   };
 }
 
@@ -415,4 +468,32 @@ function deviceListShape(body: unknown): DeviceList | null {
     });
   }
   return { self: body["self"], cap: body["cap"], devices };
+}
+
+function inboxShape(body: unknown): InboxCommand[] | null {
+  if (!isRecord(body) || !Array.isArray(body["commands"])) return null;
+  const out: InboxCommand[] = [];
+  for (const raw of body["commands"]) {
+    if (!isRecord(raw) || !isText(raw["commandId"]) || !isText(raw["senderDeviceId"]) || !isText(raw["keyId"])) return null;
+    if (!isText(raw["blob"]) || typeof raw["createdAt"] !== "number") return null;
+    out.push({
+      commandId: raw["commandId"],
+      senderDeviceId: raw["senderDeviceId"],
+      keyId: raw["keyId"],
+      blob: raw["blob"],
+      createdAt: raw["createdAt"],
+    });
+  }
+  return out;
+}
+
+function outboxShape(body: unknown): OutboxStatus[] | null {
+  if (!isRecord(body) || !Array.isArray(body["commands"])) return null;
+  const out: OutboxStatus[] = [];
+  for (const raw of body["commands"]) {
+    if (!isRecord(raw) || !isText(raw["commandId"])) return null;
+    if (raw["status"] !== "pending" && raw["status"] !== "done") return null;
+    out.push({ commandId: raw["commandId"], status: raw["status"] });
+  }
+  return out;
 }
