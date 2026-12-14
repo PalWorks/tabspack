@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Version | 1.3 |
-| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row) |
+| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row; updated 2026-12-14T21:25:05+00:00: lane 4 of the Sessions redesign, T-724 to T-726, Settings, Support, About, the naming card and the popup's sync section) |
 | Owns | Visual tokens, component behaviour, layout, interaction states, accessibility rules for every TabsPack surface |
-| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign, T-722 Sessions page |
+| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign, T-722 Sessions page, T-724 to T-726 Settings, Support, About and the naming card |
 
 Read this before writing a line of CSS or markup. A surface that does not follow it is a defect.
 
@@ -20,7 +20,15 @@ words after each action, the arrival tint on new rows, Import into Saved with
 nothing opened, Open through the restore engine with Undo and the report, the
 placeholder page carrying no links, rename, delete with Undo, Duplicates,
 Combine, Copy to, the drag pill, the recovery offer, Recent, and no sideways
-scroll at 360 and 320 px. Computed styles for the selected and unselected
+scroll at 360 and 320 px. Lane 4 added: the sync switch and its inline sign
+in, the interval menu with a custom interval refused inline outside 1 minute
+to 7 days, keep 1 to 50, Reset with Undo in the page's bar, About's links,
+Support's inline errors, an attachment accepted and an SVG named `.png`
+refused by its first bytes, the granted send with its attachment and the mail
+fallback that says the attachments were left out, the naming card on the
+manager and in the popup, the device list grouped by computer with deferred
+removal and rename, and a 40 px check over every control of every page at
+360 px. Computed styles for the selected and unselected
 segment states were read from the running browser, not eyeballed.
 
 ## 1. Design principles
@@ -60,6 +68,7 @@ Defined once in `src/ui/shared/theme.css` as custom properties on `:root`, redef
 | `--success-soft` | `#ecfdf3` | `#12261b` | The feedback bar's success ground, under `--text`, with a `--success` glyph and edge. T-722 |
 | `--danger-soft` | `#fef2f2` | `#2c1517` | The feedback bar's error ground, under `--text`, with a `--danger` glyph and edge. T-722 |
 | `--tint-0` to `--tint-7`, `--tint-text` | same in both themes | same | Letter avatars for a site or a browser, picked by host; white `--tint-text` on each clears 4.5 to 1. T-722 |
+| `--star` | `#f59e0b` | `#f59e0b` | The review card's four and a half stars on Support. Decorative and hidden from assistive technology, never a rating anyone gave, so no contrast pair applies. Lane 4 |
 
 ### Table DS2: Dimension and motion tokens
 
@@ -118,7 +127,8 @@ every pane uses for something to act on before acting.
 Decisions behind that layout:
 
 - **Export and import sit in the same row.** They are the two reasons the popup is opened, so both are one click from the browser toolbar. Export takes the width, because it is the action that happens here; import is sized to its word, because it is a handoff. A popup cannot host a file picker at all, ADR-009, so import opens the manager page on Sessions with the Import icon focused (T-722). What the popup must never do is hide import behind an icon and let a first time user conclude the product only exports.
-- **The theme button steps System, Light, Dark.** A 40 px icon button beside the gear, its icon showing the theme in force and its name saying it: "Theme: Light. Change theme". The popup has no room for three labelled choices, and the theme is one press away on every surface rather than two pages deep: ADR-054.
+- **The theme button steps System, Light, Dark.** A 40 px icon button beside the gear, its icon showing the theme in force and its name saying it: "Theme: Light. Change theme". System is the half filled circle the manager uses, not a monitor, because a monitor means a computer in the sync section.
+- **Other devices names every device by its computer, then its browser and profile** ("Office laptop", "Edge, Work profile · Updated 3 minutes ago"), with one line above for this browser ("This browser: Chrome, Personal profile on Home PC"). The naming card shows here when the key arrived while the popup was the page open. Manage devices and Allow access open Settings; Turn on sync opens Settings with the sign in already open; a device's Open all opens it on Sessions. No link points at a retired pane. The popup has no room for three labelled choices, and the theme is one press away on every surface rather than two pages deep: ADR-054.
 - **The gear is settings, and only settings.** An icon in that corner is read as settings before it is read as anything else, so it opens the manager on its Settings pane rather than on Export. The rest of the page is one click away on the rail from there.
 - **Segmented scope control rather than a split button.** The scope changes the primary button's label, so the user reads what will happen before clicking. A split button hides the second half of its own behaviour behind a caret.
 - **The primary button carries the count.** "Export 37 tabs" is the confirmation and the action in one place, and it makes a filtered count visible before the click rather than after.
@@ -253,64 +263,142 @@ green and a count for done, red `!` for failed. The tooltip is the sentence.
 Colour is never the only signal, because the count, the `!` and the words
 change too. ADR-033.
 
-## 7. Settings and About
+## 7. Settings, Support and About
 
-Settings holds what belongs to no task: suspended tab recovery, restore speed,
-the keyboard shortcuts, a read only sync line, and reset. Everything else is on
-the page that uses it, and the theme is the button at the end of every title
-row (section 4). About holds the version and the privacy line. T-721 laid
-Settings out as rows, section 5. Lane 4 of the Sessions redesign rebuilds
-Settings, Support and About; until then T-722 moved them into the new shell
-unchanged except as noted here.
+Rebuilt by lane 4 of the Sessions redesign (T-724, T-725, T-726; ADR-058,
+ADR-059, ADR-061) in the language of section 4, against the approved preview.
+Every page opens with the same title row and theme button. A section is a
+16 px heading over one bordered list of rows: a row is its name and one line
+of why on the left and its control on the right, with anything longer running
+full width under it; below 600 px the control drops under the words and a
+button takes the row. Each page has its own feedback bar in the bottom slot,
+with the tones of Table DS6, so an outcome on Settings or Support reads the
+way one on Sessions does.
 
-- **Title and one line.** "Settings" at 22 px in a title row with the theme
-  button, then: changes save as you make them.
-- **Recover suspended tabs** is a switch.
-- **Restore speed is three presets**, Gentle, Balanced and Fast, over the two
-  numbers it has always been (batch size, pause): Gentle 4 tabs and 150 ms,
-  Balanced the defaults (8 and 40), Fast 16 and 0. A stored pair that matches
-  none shows a fourth state, Custom, and a **Custom** disclosure under the row
-  keeps the two number fields for anyone who wants them. ADR-054.
-- **Keyboard shortcuts** lists what the browser reports, with a **Change in
-  browser** button. Chromium has no API for its shortcut page but lets an
-  extension open it as a tab; Gecko has `commands.openShortcutSettings`. The
-  adapter probes for both, and where neither works the row says in one line
-  where the page is.
-- **Sync** is on this page since T-722 retired the Devices pane: the sign in,
-  the key, approving a browser that asks to join, the list of devices with a
-  two press Remove, and the account card, as they were on the Devices pane.
-  The devices' tabs are under Open now on Sessions. Sessions' "Turn on sync"
-  comes here.
-- **Reset settings** is a card of its own with an outlined danger button. After
-  a reset, a success line carries **Undo** for 10 seconds, which puts back the
-  whole settings object the reset replaced. Undo rather than a confirmation,
-  because the action is reversible.
+```
+  Settings                                                    [◐]
+  Sync
+  ┌──────────────────────────────────────────────────────────────┐
+  │ Sync tabs across devices                               (●━)  │
+  │ On as you@example.com. Tabs update by themselves, ...        │
+  │ 🖥 Home PC              Linux · 2 browser profiles        ✎  │
+  │     (C) Chrome  Personal profile [This browser]           ✎  │
+  │     (C) Chrome  Work profile     Synced 2 minutes ago     🗑  │
+  │ 🖥 Office laptop        Windows · 1 browser profile          │
+  │     (E) Edge    Work profile     Synced 3 minutes ago     🗑  │
+  └──────────────────────────────────────────────────────────────┘
+  ▸ Start fresh
+  Saving
+  ┌──────────────────────────────────────────────────────────────┐
+  │ Save sessions automatically            [Every 30 minutes ⌄]  │
+  │ Keep the last [10] automatic saves. Ones you save ...        │
+  │ Keyboard shortcut                                  [Change]  │
+  └──────────────────────────────────────────────────────────────┘
+  │ Reset settings                                      [Reset]  │
+```
 
-- **Say where the rest are.** Settings opens with one line: export and restore
-  options live on those pages, and what you pick there is saved. Someone who
-  opens Settings looking for their export defaults must not find an empty room.
-- **No Save button.** Every control writes its setting when it changes. A
-  settings page with a Save button invents a state where what you see is not what
-  is in force, and then has to defend it with a dialog on the way out.
-- **A number outside its range falls back to the default**, and the field
-  repaints to show what was actually stored rather than leaving a value that is
-  not in effect on screen.
-- **The keyboard shortcuts are read from the browser**, not restated here, because
-  the browser owns them and the user may have changed them. A command the browser
-  refused a key for says "not set" rather than lying about a key that does nothing.
+**Sync** is one switch. Off and pressed, the sign in opens under it, where it
+is: the email, the code, then the key made here or the two digit number and
+"Waiting for approval" (ADR-053), with "No other device to hand?" folded
+under it. Pressed again during the sign in, it closes. Sessions' and the
+popup's "Turn on sync" arrive here with the sign in already open and the email
+field focused. On, the row says which email, and under it the device list
+grouped by computer, as Open now on Sessions groups it: a computer icon, its
+name and "Linux · 2 browser profiles", then each browser profile indented with
+its browser badge, its browser and profile name, "This browser" on this one,
+and when it last synced. Every computer keeps its profile rows even with one
+profile, as Sessions does, so a profile always sits at the same depth.
+
+- **Rename** is a pencil on this browser's computer and on this browser's
+  profile, and nowhere else: a browser profile can only change its own label.
+  The name becomes a field in place; Enter or leaving it saves through
+  `setDeviceNames`, Escape cancels. Renaming the computer from a browser that
+  shares it with other profiles says plainly that those keep the old name until
+  renamed in them.
+- **Remove** is a bin on every other browser profile. The row goes at once and
+  the bar offers Undo; the device is removed from the account only when the
+  message leaves without Undo (it times out, is dismissed, or another message
+  takes its place) or the page is hidden. The server cannot undo a removal, so
+  nothing is sent until Undo has run out.
+- **Turning the switch off** signs out the same way: deferred behind Undo,
+  because joining again needs an approval on another device.
+- A browser waiting to join shows a banner above the list with its number,
+  Approve and Not me. The list and the banners are fetched when Settings is
+  shown and when the page becomes visible again.
+- **Start fresh** for the whole account stays folded under the list.
+
+**Saving** has no switch, because saving is always on (ADR-058): "Save
+sessions automatically" offers every 5, 15 or 30 minutes, an hour, a day, a
+week, or Custom. Custom shows a number and a minutes, hours or days menu on
+the same line, starting from the interval in force in its own unit. A value
+outside 1 minute to 7 days, or not a whole number, is said in red under the
+row as it is typed, the field is marked invalid, and nothing is stored until
+it is right. "Keep the last N automatic saves" takes 1 to 50 the same way.
+Every valid change is stored at once and said in the bar ("Sessions are saved
+every 2 hours."). Restore speed, recovering suspended tabs and opening asleep
+are not here, and nothing explains their absence.
+
+**Keyboard shortcut** lists what the browser reports, and Change opens the
+browser's own shortcut page where the adapter can; where it cannot, one line
+says where the page is. **Reset settings** puts every setting back and offers
+Undo in the bar, which writes back the whole object the reset replaced.
+
+**The naming card** (ADR-059) is asked once on each browser profile, right
+after it makes the key or its approval opens it, and after the device list is
+fetched so it can offer what is known. On the manager it sits at the top of
+whichever page shows, under the title row, and moves with the rail; in the
+popup it sits in Other devices. "Name this browser", then "Which computer is
+this?" as a radio group of the computers the other devices are on plus "A new
+computer" with a field prefilled with "<OS> computer" (a field alone when no
+computer is known), then "Name this profile" prefilled "Default". One Save
+button stores both through `setDeviceNames`; the close button and Escape keep
+the defaults through `setNamesConfirmed`. Every target is 40 px, the group has
+a legend, and focus returns to the rail or the popup's Manage devices when the
+card closes.
+
+**Support** is a form on the left and a smaller card on the right, stacked
+below 860 px. Subject (placeholder "Something is broken / Idea / Question", up
+to 120 characters), Message with a counter to 4,000, and "Email, so we can
+reply", all marked required. Screenshots or a recording come by the Attach
+button or by dropping them on the dashed zone, which says the limits in its
+own words from `ATTACHMENT_LIMITS`. Each file is judged by its first
+`SNIFF_BYTES` with `checkAttachments` the moment it is attached, together with
+the files already there, so a refusal (wrong type, too big, one too many, over
+the total) is said next to the zone at once; an accepted file shows as a
+40 px thumbnail, or a play mark for a video, with its name, size and a bin.
+"What the details include" folds open the diagnostic lines, greyed when
+"Include version and browser details" is off (ADR-035). Send calls
+`sendSupport` directly in the click, says "Sending…" without changing width,
+and on an invalid draft shows an error under each field from `draftProblems`,
+marks it invalid and focuses the first; an error clears as the field becomes
+right. Outcomes go to the bar: sent (green; subject, message and files clear,
+the email stays), the mail app or the clipboard (grey, with why and, when
+there were files, that the attachments were not included), failed (red, with
+Retry and the address to write to). Nothing typed is cleared by any outcome but
+sent.
+
+**Enjoying TabsPack?** is a quiet card: a line, four and a half gold stars and
+"Review on the Chrome Web Store". The stars are decorative: hidden from
+assistive technology and the tab order, and a second, larger way to the same
+page as the button, which opens the review page through `openExternal`.
+
+**About** is one list: "TabsPack 1.3.0" with "Free and open source under AGPL
+3.0." and What's new, which opens the change log; Privacy with the privacy
+line and Read, which opens the policy on the site. Who made it sits under the
+list. Every address is a page the person opens, never a request, and each is
+in the lint allowlist.
+
+Principles kept from T-721 and still true:
+
+- **No Save button.** Every control writes its setting when it holds a valid
+  value. A settings page with a Save button invents a state where what you see
+  is not what is in force.
+- **The keyboard shortcuts are read from the browser**, not restated here,
+  because the browser owns them. A command with no key says "not set".
 - **The theme is one button that steps System, Light, Dark.** It writes one
-  attribute on the root element, which the tokens already answer to: no new
-  colour is defined for a theme switch, ever.
-- **Support is a pane, not a mailto link in the footer.** Pick the topic, say
-  what happened, optionally leave an address, and read the five diagnostic lines
-  before they go anywhere. They are shown whether or not they are switched on,
-  greyed when off, because a checkbox about what you are sharing is only a real
-  choice if you can see what it means. ADR-035.
-- **Plain words.** A setting is read by someone who wants to change it and leave,
-  so the label says what it does and the hint says why you would want it. Short
-  sentences, no jargon, and never an explanation longer than the thing it
-  explains. "Open in batches of 8 tabs, pausing 40 ms", not a paragraph about
-  throttling.
+  attribute on the root element, which the tokens already answer to.
+- **Plain words.** A label says what it does and its line says why you would
+  want it. Short sentences, no jargon.
 
 ## 8. Copy style
 
