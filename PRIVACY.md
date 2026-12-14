@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Version 1.7, dated 2026-12-13. Applies to the TabsPack browser extension for Chrome, Edge and Firefox.**
+**Version 1.8, dated 2026-12-14. Applies to the TabsPack browser extension for Chrome, Edge and Firefox.**
 
 This document is both the plain answer and the policy the browser stores require.
 
@@ -8,7 +8,7 @@ This document is both the plain answer and the policy the browser stores require
 
 TabsPack makes network requests in only two cases, and only if you ask it to:
 
-1. **Support.** Pressing Send in the Support pane sends the message you wrote and read, to us.
+1. **Support.** Pressing Send on the Support page sends the subject, message and email address you typed, and any screenshots or recording you attached, to us.
 2. **Sync, optional and off until you sign in.** If you sign in to sync, TabsPack uploads an encrypted copy of this browser's open tabs and downloads the encrypted copies of your other devices. They are encrypted on your device with a key that only your own devices hold, so our server cannot read your tabs. There is no passphrase to remember. See [Sync](#sync).
 
 Your browser asks your permission the first time for each, and saying no is fine.
@@ -28,9 +28,9 @@ To do its job, TabsPack reads the tabs you are viewing:
 | Window position, size and state | To restore your layout | Same |
 | Tab group title, colour and collapsed state | To restore your groups | Same |
 | When you last looked at a tab, if your browser supplies it | To restore the same detail, and to tell you which tabs you have not opened in months so you can decide what to keep | Same. It is read on your machine and reported on your screen, and it is never sent anywhere |
-| When each open tab was opened, as far as TabsPack knows. Browsers do not say, so the extension keeps a small note in its local storage while it runs: for each open tab, the time it first saw it, whether that is exact, and its address. A tab already open when TabsPack was installed or updated is marked "at least" | To show how long a tab has been open, on the Devices pane and in the popup's device list | The note stays on this machine. The time (not the note) is also written into the files you export, your snapshots, the recovery copy and, encrypted, the sync copy of your tabs |
+| When each open tab was opened, as far as TabsPack knows. Browsers do not say, so the extension keeps a small note in its local storage while it runs: for each open tab, the time it first saw it, whether that is exact, and its address. A tab already open when TabsPack was installed or updated is marked "at least" | To show how long a tab has been open, on the Sessions page and in the popup.s device list | The note stays on this machine. The time (not the note) is also written into the files you export, your snapshots, the recovery copy and, encrypted, the sync copy of your tabs |
 | Favicon URL, optional and off by default for embedded icons | Shown in the preview | Same. Imported favicon URLs are never fetched. Favicon addresses are no longer put in the sync copy of your tabs |
-| The icon of a tab on another device, on Chrome and Edge | Shown next to the tab on the Devices pane | Read from the browser's own local icon cache, through the `favicon` permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead |
+| The icon of a tab on another device, on Chrome and Edge | Shown next to the tab on the Sessions page | Read from the browser's own local icon cache, through the `favicon` permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead |
 | Your settings and snapshots | To remember your preferences and saved sessions | Your browser's local extension storage, on this machine only |
 | The recovery copy and your recent sessions, **on from install, and you can turn them off**; automatic snapshots, **only if you turn them on** | So your tabs can be brought back after a crash, from one of your last five browser sessions, or from an earlier point in the day | Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced each time your tabs change. Recent sessions are the recovery copy as it stood when each of your last five browser sessions ended; the oldest is removed when a new one arrives. Automatic snapshots keep the newest ones and remove older automatic ones; a snapshot you saved or renamed yourself is never removed |
 | The browser's recently closed list, **only when you open it** | To show you what you closed and reopen what you pick | Read on demand and never stored |
@@ -58,11 +58,10 @@ Private windows are never synced, whatever your settings. They are excluded from
 | `tabs` | To read the URL and title of your open tabs. The extension cannot work without it |
 | `storage` | To save your settings, your snapshots, the recovery copy and your recent sessions, and, if you turn them on, automatic snapshots, on this machine |
 | `alarms` | To update the recovery copy about half a minute after your tabs change, and to take automatic snapshots on schedule when you have turned them on. With both off, nothing is scheduled |
-| `favicon`, Chrome and Edge only | To show a tab's icon on the Devices pane from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead |
+| `favicon`, Chrome and Edge only | To show a tab's icon on the Sessions page from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead |
 | `downloads` | To write the export file you asked for |
 | `tabGroups`, optional | Requested the first time you use a feature involving tab groups, and only then |
-| `sessions`, optional | Requested only when you press Show recently closed, to read and reopen the browser's own list of what you closed |
-| `https://tabspack-support.palworks.ai/*`, optional | Requested the first time you press Send in the Support pane, and only then. It is the address that receives the message |
+| `https://tabspack-support.palworks.ai/*`, optional | Requested the first time you press Send in the Support page, and only then. It is the address that receives the message |
 | `https://tabspack-sync.palworks.ai/*`, optional | Requested when you press Sign in for sync, and only then. It is the address that sends your sign-in code and stores the encrypted copies of your tabs. On Firefox, the same prompt asks for the data category "browsing activity", because your tabs are sent, even though they are encrypted |
 
 TabsPack asks for **no** host permission when you install it, so out of the box it cannot reach any address at all. The only two it can ever be granted are `tabspack-support.palworks.ai`, when you press Send, and `tabspack-sync.palworks.ai`, when you press Sign in. You can take either back at any time in your browser's extension settings. TabsPack still cannot read or modify the content of any web page, ever.
@@ -73,23 +72,34 @@ TabsPack collects nothing from anyone, of any age, unless they send a support me
 
 ## The support form
 
-TabsPack has a Support pane. It is the one place where anything you write is
+TabsPack has a Support page. It is the one place where anything you write is
 meant to reach us, so it is worth being exact about how.
 
 There are two ways to send, and you choose:
 
 **Send** delivers the message to us directly. The first time, your browser asks
 whether TabsPack may connect to `tabspack-support.palworks.ai`. If you agree, the
-message is posted there and forwarded to our inbox. Nothing else goes with it:
-no identifier, no account, no cookie, no counter, no record of you having used
-the extension. We receive the message you wrote, and the address you typed if
-you typed one.
+message is posted there and forwarded to our inbox. We receive the subject and
+message you wrote, the email address you typed (required from version 1.8, so
+that we can answer you), and up to 3 files you chose to attach: screenshots
+(PNG, JPEG, WebP or GIF) or a screen recording (MP4 or WebM). Nothing else goes
+with it: no identifier, no account, no cookie, no counter, no record of you
+having used the extension.
 
-**Use my email app** composes the same message and hands it to your own mail
-client instead. TabsPack sends nothing and makes no request. This is also where
-Send falls back to if you decline the permission, if you are offline, or if
-anything else goes wrong, and if no mail app opens the message goes to your
-clipboard and the page says so. A message is never lost to a failure.
+**Attachments.** Each file's type is checked from its contents, not its name,
+both in TabsPack and again on arrival; anything else is refused. Before a JPEG
+or PNG is forwarded, its hidden details are removed, such as where the picture
+was taken and which camera or phone took it. That is not done for WebP, GIF or
+video files, so do not attach one whose hidden details you would rather keep to
+yourself. Every file is renamed `attachment-1`, `attachment-2` and so on, so
+your own file names do not reach us. The relay keeps no copy: the files and the
+message exist only as the email in our support mailbox.
+
+**When Send cannot reach us,** because you declined the permission, are offline,
+or anything else went wrong, TabsPack composes the same text and hands it to
+your own mail client instead, and if no mail app opens, puts it on your
+clipboard and says so. That route carries the text only, never the
+attachments, and the page tells you. A message is never lost to a failure.
 
 What travels is what is on the screen and nothing else. If you leave the "include
 which browser I am using" box ticked, five lines go with it, and they are shown
@@ -112,7 +122,8 @@ the extension and version 1.6 of this policy; changed in version 1.7, which also
 |---|---|
 | Your email address, to send you a 6 digit sign-in code and to identify your sync account | Yes |
 | An encrypted copy of this browser's open tabs (addresses, titles, windows, groups, and when each tab was opened and last used, if known; no icon addresses), replaced each time it uploads | No. Encrypted on your device |
-| An encrypted label for this device (the name you see, the browser, the operating system and the TabsPack version) | No. Encrypted on your device |
+| An encrypted label for this device (the computer name and browser profile name you chose, the browser, the operating system and the TabsPack version) | No. Encrypted on your device |
+| When you copy or move tabs to or from another device: an encrypted instruction for that device (the addresses and titles of those tabs, and which window), kept until that device carries it out, and for at most 14 days | No. Encrypted on your device. Our server sees only which of your devices sent it to which, its size, when, and whether it has been carried out |
 | While a browser is being added: its public key, the public key of the device that approves it, and the data key encrypted for the new browser (an encrypted hand over, read once and deleted) | The public keys, yes. The encrypted hand over, no. Only the new browser can open it |
 | Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved | Yes |
 
@@ -132,6 +143,12 @@ waiting. If you have no other browser to approve from, Start fresh deletes what
 the server holds and makes a new key; nothing is lost that your browsers do not
 upload again.
 
+**Copying and moving tabs between devices.** Tabs you copy or move to another
+of your devices travel as an encrypted instruction that waits on our server
+until that device picks it up, within minutes while it is on. A move closes the
+original tabs only after the copy has arrived. A carried out instruction is
+deleted after 7 days, one never picked up after 14.
+
 **Private windows are never synced.** Sync takes its own copy of your open
 tabs, at most every 5 minutes and only when they changed, and it does not
 depend on the recovery copy.
@@ -150,7 +167,7 @@ sign-in codes. That is the only email sync sends.
 **How to delete it.** In TabsPack: Sign out deletes this device's copy and
 signs it out. Remove device deletes another device's copy and signs it out.
 Start fresh deletes every copy, the encryption key's identifier and any pending requests. To have your sync account
-and email address deleted as well, ask through the Support pane or a GitHub
+and email address deleted as well, ask through the Support page or a GitHub
 issue.
 
 **Lost access.** Nothing on our server can be read by you or by us without the
@@ -183,7 +200,7 @@ Two services carry a message you choose to send, or run sync if you sign in:
 
 | | What it handles | What it never sees |
 |---|---|---|
-| Cloudflare (Workers, D1, R2) | Receives a support message at `tabspack-support.palworks.ai` and passes it on, keeping no copy and no log of it, and counting each delivered message by kind and time only, for 400 days. If you sign in to sync, stores your email address and the encrypted copies at `tabspack-sync.palworks.ai` | Your tabs, device names or settings in readable form |
+| Cloudflare (Workers, D1, R2) | Receives a support message and its attachments at `tabspack-support.palworks.ai` and passes them on, keeping no copy and no log of them, and counting each delivered message by kind and time only, for 400 days. If you sign in to sync, stores your email address, the encrypted copies and any encrypted copy or move instructions at `tabspack-sync.palworks.ai` | Your tabs, device names or settings in readable form |
 | Resend | Delivers a support message to our inbox as email, and sends sync sign-in codes to the address you typed | The same |
 
 If you use the mail client route for support and do not sign in to sync,
@@ -197,8 +214,8 @@ any TabsPack page.
 
 ## Changes to this policy
 
-If a future version ever changes what data is handled, this document changes in the same release, the version and date at the top change, and the change is listed in [CHANGELOG.md](CHANGELOG.md). A change that introduces or widens any network transmission requires a new decision record in [docs/DECISIONS.md](docs/DECISIONS.md) and is stated plainly in the store listing rather than buried here. Version 1.1 of this policy was such a change: see ADR-039, which explains why the support form gained a direct Send and what was given up for it. Version 1.2 adds a row to the table above, for the last-used time of a tab. It is not a new transmission and not a new collection: the value was always in an export, and 1.2 names it because the product now shows it to you. Version 1.3 adds automatic snapshots, the recovery copy and the recently closed list, with the `alarms` permission and the optional `sessions` permission. All of it stays on your machine: no new transmission. Version 1.4 turns the recovery copy on from install, and adds recent sessions, your last five browser sessions kept from it. Both stay on your machine, and one checkbox on the Snapshots pane turns both off: still no new transmission. Version 1.5 adds the Devices pane, which sends an answer you wrote by the same route as a support message, and counted links: following the founding plan link, or pressing Pay now on that page, is counted by link, source and time. No address, no identifier, no tab data. See ADR-050. Version 1.6 adds optional sync, a new transmission: your email address, and an encrypted copy of your open tabs and device label that our server cannot read, stored on Cloudflare until you sign out, remove the device or reset sync, or for 180 days without the device being seen. It also retires the Devices pane question and the counted link. See ADR-051. Version 1.7 removes the passphrase: the first browser makes the encryption key itself, and each further browser is approved on one that already syncs. Our server now also holds, for up to 15 minutes while a browser is being added, that browser's public key, the approving browser's public key, the times, and the encrypted hand over of the key, which only the new browser can open. The offline passphrase guessing risk is gone with the passphrase. Version 1.7 also adds the required permission `favicon` on Chrome and Edge only, to show tab icons from the browser's local cache with no network request, and a local note of when each open tab was opened, which appears as `openedAt` in exports, snapshots, the recovery copy and the encrypted sync copy. Favicon addresses are no longer included in the sync copy. The sync copy gains no new kind of data beyond those times. See ADR-053 and ADR-055.
+If a future version ever changes what data is handled, this document changes in the same release, the version and date at the top change, and the change is listed in [CHANGELOG.md](CHANGELOG.md). A change that introduces or widens any network transmission requires a new decision record in [docs/DECISIONS.md](docs/DECISIONS.md) and is stated plainly in the store listing rather than buried here. Version 1.1 of this policy was such a change: see ADR-039, which explains why the support form gained a direct Send and what was given up for it. Version 1.2 adds a row to the table above, for the last-used time of a tab. It is not a new transmission and not a new collection: the value was always in an export, and 1.2 names it because the product now shows it to you. Version 1.3 adds automatic snapshots, the recovery copy and the recently closed list, with the `alarms` permission and the optional `sessions` permission. All of it stays on your machine: no new transmission. Version 1.4 turns the recovery copy on from install, and adds recent sessions, your last five browser sessions kept from it. Both stay on your machine, and one checkbox on the Snapshots pane turns both off: still no new transmission. Version 1.5 adds the Devices pane, which sends an answer you wrote by the same route as a support message, and counted links: following the founding plan link, or pressing Pay now on that page, is counted by link, source and time. No address, no identifier, no tab data. See ADR-050. Version 1.6 adds optional sync, a new transmission: your email address, and an encrypted copy of your open tabs and device label that our server cannot read, stored on Cloudflare until you sign out, remove the device or reset sync, or for 180 days without the device being seen. It also retires the Devices pane question and the counted link. See ADR-051. Version 1.7 removes the passphrase: the first browser makes the encryption key itself, and each further browser is approved on one that already syncs. Our server now also holds, for up to 15 minutes while a browser is being added, that browser's public key, the approving browser's public key, the times, and the encrypted hand over of the key, which only the new browser can open. The offline passphrase guessing risk is gone with the passphrase. Version 1.7 also adds the required permission `favicon` on Chrome and Edge only, to show tab icons from the browser's local cache with no network request, and a local note of when each open tab was opened, which appears as `openedAt` in exports, snapshots, the recovery copy and the encrypted sync copy. Favicon addresses are no longer included in the sync copy. The sync copy gains no new kind of data beyond those times. See ADR-053 and ADR-055. Version 1.8 asks for an email address with every support message, so that we can answer it, and lets you attach up to 3 screenshots or a recording, checked by their contents, with hidden location and camera details removed from JPEG and PNG, and stored only as the email in our support mailbox (ADR-061). It adds the computer and profile names you choose to the encrypted device label (ADR-059), and encrypted instructions to copy or move tabs between your own devices, held on our server for at most 14 days (ADR-060). The recovery copy and automatic saves are now always on, and still never leave your machine (ADR-058).
 
 ## Contact
 
-Use the Support pane, or raise a question as a GitHub issue on this repository. For a security concern, follow [SECURITY.md](SECURITY.md) instead.
+Use the Support page, or raise a question as a GitHub issue on this repository. For a security concern, follow [SECURITY.md](SECURITY.md) instead.

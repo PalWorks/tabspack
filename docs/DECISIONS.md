@@ -1145,7 +1145,7 @@ Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, approved b
 
 **Decision.** One **Sessions** page: Open now (every browser profile on every computer, windows, tabs), Recent, Saved. One way to choose tabs, checkboxes everywhere, and one bar that acts on the choice (Copy to, Export, Save). Export and Import become icons in the title row; export settings move into a small panel under "More options", all kept. Duplicates and Combine are buttons, not a menu. The theme control is one icon that cycles System, Light, Dark. Dragging tabs onto a window copies them, and holding **Shift** while dropping moves them: Alt was rejected because most Linux desktops use Alt-drag to move the whole window, and Option-drag means copy on a Mac. Every drag has a click path, Copy to…, with a "Move instead" box.
 
-**Consequence.** The rail has four items. The Export, Import, Snapshots and Devices panes are retired, their engines are not. Plan: [plans/sessions-redesign.md](plans/sessions-redesign.md).
+**Consequence.** The rail has four items. The Export, Import, Snapshots and Devices panes are retired, their engines are not. The browser's own recently closed list had no place on the new page, so the optional `sessions` permission it needed is removed from both manifests and PLAN.md Table P8: one permission fewer, never more. Plan: [plans/sessions-redesign.md](plans/sessions-redesign.md).
 
 ---
 

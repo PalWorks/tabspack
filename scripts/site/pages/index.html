@@ -24,7 +24,7 @@
           "Move a session between Chrome, Edge and Firefox",
           "Recover the real address behind a suspended tab",
           "Restore hundreds of tabs unloaded, so they cost no memory",
-          "Named snapshots stored inside the browser",
+          "Every tab on all your computers in one list, with copy and move between them",
           "Import from OneTab, Session Buddy, Tab Session Manager, bookmarks, CSV and plain URL lists"
         ],
         "author": { "@type": "Organization", "name": "palworks.ai", "url": "https://palworks.ai" },
@@ -205,18 +205,19 @@
             </article>
             <article class="card">
               <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h11l4 4v14H5zm11 1.5V8h3.5zM8 12h8v2H8zm0 4h8v2H8z" /></svg></span>
-              <h3>Snapshots, without a file</h3>
+              <h3>Saved sessions, without a file</h3>
               <p>
-                Name the session and keep it inside the extension for the days you do not want to think about
-                where a file goes. Snapshots survive a restart, and they are still only on this machine.
+                Keep a session inside the extension for the days you do not want to think about where a file goes.
+                From version 1.3.0 your open tabs, recent sessions and saved ones share one Sessions page, and they
+                are still only on this machine unless you sync.
               </p>
             </article>
             <article class="card">
               <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg></span>
               <h3>It shows you which ones died</h3>
               <p>
-                TabsPack groups your open tabs by when you last looked at them, and can leave anything untouched
-                for a month or a year out of the export, so you can archive it and close it. A pinned tab is never
+                TabsPack shows when each open tab was opened and how long it has been open, and can leave anything
+                untouched for a month or a year out of an export, so you can archive it and close it. A pinned tab is never
                 called old, and a tab your browser gives no date for is counted apart and never dropped.
               </p>
             </article>
@@ -226,7 +227,7 @@
               <p>
                 <kbd>Alt</kbd>&thinsp;+&thinsp;<kbd>Shift</kbd>&thinsp;+&thinsp;<kbd>E</kbd> exports everything,
                 <kbd>Alt</kbd>&thinsp;+&thinsp;<kbd>Shift</kbd>&thinsp;+&thinsp;<kbd>D</kbd> this window,
-                <kbd>Alt</kbd>&thinsp;+&thinsp;<kbd>Shift</kbd>&thinsp;+&thinsp;<kbd>S</kbd> saves a snapshot. The toolbar icon tells you it worked.
+                <kbd>Alt</kbd>&thinsp;+&thinsp;<kbd>Shift</kbd>&thinsp;+&thinsp;<kbd>S</kbd> saves your open tabs. The toolbar icon tells you it worked.
               </p>
             </article>
             <article class="card">
@@ -235,15 +236,17 @@
               <p>
                 From version 1.1.0: a recovery copy of your open tabs and your last five sessions, kept on this
                 machine. If the browser crashes or starts without them, TabsPack says how many are missing and
-                shows them to you first. Automatic snapshots skip the times nothing changed and keep the newest ten.
+                reopens them asleep with one click. Automatic saves, every 30 minutes by default, skip the times
+                nothing changed and keep the newest ten. None of it can be switched off by mistake.
               </p>
             </article>
             <article class="card">
               <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" /><path d="M16 16l2 2 4-4" /></svg></span>
-              <h3>See what you export, and untick</h3>
+              <h3>Tick, then act</h3>
               <p>
-                From version 1.1.0 the export pane shows the tabs the file will hold, as the same tree the import
-                preview uses. Untick a tab and it is left out, and the report says how many you left out.
+                From version 1.3.0, tick any tabs on any of your devices and save them, export them, or copy them to
+                any window. Drag them onto a window to copy, hold Shift to move, and one bar at the bottom says what
+                happened, with Undo.
               </p>
             </article>
           </div>
@@ -318,7 +321,7 @@
                 </li>
                 <li>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
-                  <span><b>Requests happen only when you make them.</b> Pressing Send in the Support pane sends the message you wrote, with nothing about your tabs in it. Signing in to sync sends your tabs encrypted, unreadable to our server. Your browser asks first, and declining is fine.</span>
+                  <span><b>Requests happen only when you make them.</b> Pressing Send in the Support page sends the message you wrote, with nothing about your tabs in it. Signing in to sync sends your tabs encrypted, unreadable to our server. Your browser asks first, and declining is fine.</span>
                 </li>
               </ul>
               <div class="btn-row" style="margin-top: 28px">

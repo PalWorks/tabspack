@@ -29,20 +29,27 @@ and restores them exactly as they were, in the same browser or a different one.
 
 ## How it works
 
-Export: the user opens TabsPack, chooses the current window or all windows, and
-exports. A `.tabspack.json` file is written to the downloads folder, named with
-the date and time.
+Sessions page (from 1.3.0): one page lists the open tabs of this browser and,
+with optional sync, of every other browser profile on every computer, grouped
+by computer, browser profile and window, with each tab's opened time, address
+and how long it has been open; then recent sessions and saved ones. The user
+ticks tabs anywhere and saves, exports or copies them to any window, or drags
+them onto a window (Shift moves). Open recreates a session with every tab
+asleep, and Undo closes it again.
 
-Import: the user drops the file into TabsPack in any browser where it is
-installed. A preview shows the windows, groups and tabs the file contains before
-anything opens. Restore then recreates the session.
+Export: from the Export icon, all open tabs, a window, a saved session or the
+ticked tabs. A `.tabspack.json` file is written to the downloads folder, named
+with the date and time.
 
-Snapshots: sessions can be named and stored inside the extension's local
-storage instead of as a file. They survive a browser restart and are never
-synced or transmitted; optional sync carries only the open tabs.
+Import: the Import icon adds a file to the saved sessions, where every window
+can be expanded before anything opens.
+
+Saved sessions: stored inside the extension's local storage instead of as a
+file. They survive a browser restart and are never synced or transmitted;
+optional sync carries only the open tabs.
 
 Keyboard: Alt+Shift+E exports all windows, Alt+Shift+D the current window,
-Alt+Shift+S saves a snapshot. The browser owns these bindings and the user may
+Alt+Shift+S saves the open tabs. The browser owns these bindings and the user may
 change them; the extension reads back whatever the browser accepted.
 
 ## What is preserved
@@ -95,7 +102,7 @@ authenticate as the user anywhere.
   make any network request when installed.
 - There are exactly two optional host permissions it can ever hold:
   `https://tabspack-support.palworks.ai/*`, requested at the moment the user
-  presses Send in the Support pane, and `https://tabspack-sync.palworks.ai/*`,
+  presses Send in the Support page, and `https://tabspack-sync.palworks.ai/*`,
   requested when the user signs in to optional sync. Each is gated by the
   browser's own permission prompt, and declining is fully supported.
 - Sync, optional and off until sign-in: sign in by an emailed 6 digit code;
@@ -122,32 +129,30 @@ authenticate as the user anywhere.
 
 - `tabs` (required): read the address and title of open tabs. This is the core
   function. It is never used to read page content.
-- `storage` (required): store the user's settings, snapshots, the recovery
-  copy and recent sessions locally, and, if turned on, automatic snapshots.
+- `storage` (required): store the user's settings, saved sessions, the recovery
+  copy, recent sessions and automatic saves locally.
 - `alarms` (required, from 1.1.0): wake the background worker to update the
-  recovery copy, and take automatic snapshots when the user turned them on.
+  recovery copy, take automatic saves, and, while signed in to sync, check for
+  tabs copied or moved to this device.
 - `downloads` (required): write the export file without a save dialog each time.
 - `tabGroups` (optional): read and restore a tab group's title, colour and
   collapsed state. Requested from a button in the interface, before an export,
   because that is where the information would otherwise be silently lost.
-- `sessions` (optional, from 1.1.0): read and reopen the browser's own list of
-  recently closed windows and tabs, requested from a button.
 - `https://tabspack-support.palworks.ai/*` (optional host): deliver a support message the
   user wrote and sent.
 
-## Crash recovery and automatic snapshots, from 1.1.0
+## Crash recovery and automatic saves, from 1.1.0
 
-Both keep everything on the device. The recovery copy is on from install and
-can be turned off on the Snapshots pane; automatic snapshots are off until
-turned on. The recovery copy is one rolling copy of the open tabs, written
+Both keep everything on the device, and from 1.3.0 both are always on. The recovery copy is one rolling copy of the open tabs, written
 about half a minute after they change, and the last five browser sessions are
-kept from it as recent sessions, to preview, export, delete or keep. When the browser starts
+kept from it as recent sessions, to open, export, delete or keep. When the browser starts
 without a meaningful part of the previous session, TabsPack says how many tabs
-are missing on the toolbar, in the popup and on its manager page, and opens them
-in the import preview; it never restores on its own, and offers nothing when the
-browser restored everything itself. Automatic snapshots run hourly, every four
-hours or daily, write nothing when the session is unchanged, and keep the newest
-ten, or as many as chosen. Snapshots the user saves or renames are never removed.
+are missing on the toolbar, in the popup and on its manager page, and reopens
+them asleep when asked; it never restores on its own, and offers nothing when the
+browser restored everything itself. Automatic saves run every 30 minutes by
+default (5 minutes to a week, or a custom interval), write nothing when the
+session is unchanged, and keep the newest ten, or as many as chosen. Sessions
+the user saves or renames are never removed.
 
 ## Reference reader and writer
 

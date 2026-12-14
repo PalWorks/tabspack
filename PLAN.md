@@ -236,7 +236,6 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | `downloads` | Required | Write the export file |
 | `tabGroups` | Optional, requested on first use | Chrome shows an update warning for newly added required permissions. Requesting at first use avoids it |
 | `offscreen` | Never | Not needed. The background writes a file through a data URL on Chromium and a blob URL on Gecko, and the clipboard is only ever written from a page: ADR-021 supersedes ADR-015 |
-| `sessions` | Optional, requested from the Show recently closed button, since 1.1.0 | The browser's recently closed list, and reopening an entry with its history |
 | `https://tabspack-support.palworks.ai/*` | Optional host, requested when the user presses Send in the Support pane, since 1.0.0 | Delivers a support message the user wrote and read. ADR-039 |
 | `https://tabspack-sync.palworks.ai/*` | Optional host, requested when the user presses Sign in for sync, since 1.3.0 | Signs in by emailed code and stores this device's encrypted copy of its open tabs, and reads the other devices' encrypted copies. Nothing readable leaves the machine. ADR-051 |
 | Firefox data collection `browsingActivity` | Optional, asked in the same click as the sync host, since 1.3.0 | The encrypted tab copy counts as browsing activity under Mozilla's categories, even though the server cannot read it. Firefox 115 to 139 do not know the key and the request is retried without it. ADR-051 |
