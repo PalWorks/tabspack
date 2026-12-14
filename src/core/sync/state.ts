@@ -55,10 +55,15 @@ export interface SyncState {
 
 /** A device's label once decrypted: docs/SYNC.md section 5. */
 export interface DeviceLabel {
+  /** Equal to `computer` from T-724, so a 1.3 reader still shows something sensible. */
   name: string;
   browser: string;
   os: string;
   extensionVersion: string;
+  /** The computer this browser profile is on, ADR-059. Absent in labels written before T-724. */
+  computer?: string;
+  /** The browser profile's name, ADR-059. Absent in labels written before T-724. */
+  profile?: string;
 }
 
 export type DeviceReadState = "ok" | "unreadable" | "rolled_back" | "empty";
