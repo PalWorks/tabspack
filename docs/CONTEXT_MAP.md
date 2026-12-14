@@ -28,6 +28,7 @@ Where knowledge lives, so nothing is inferred twice. Read the file that owns a q
 | What carries a support message, and what does it hold | [../server/support-worker/README.md](../server/support-worker/README.md) | The extension, which holds no key |
 | How sync works between the extension and its server: routes, limits, storage, encryption, client behaviour | [SYNC.md](SYNC.md), the sync contract. Change it first, in the same commit as both sides. ADR-051 | The code on either side, which is built against it |
 | What has been explored but not agreed | [proposals/](proposals/) | The roadmap, which carries only agreed work |
+| How an agreed piece of work is being built, step by step | [plans/](plans/), one build brief per change, linked from its ROADMAP rows | The ADRs, which win where the two disagree |
 | How do I report a vulnerability | [../SECURITY.md](../SECURITY.md) | |
 | How do other programs read and write the format | [../packages/tabspack/README.md](../packages/tabspack/README.md), the npm package, built from `src/package/index.ts` | A second implementation, which is exactly what it avoids |
 | What changed and when | [../CHANGELOG.md](../CHANGELOG.md) | |

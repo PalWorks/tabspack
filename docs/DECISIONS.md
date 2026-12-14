@@ -1132,3 +1132,77 @@ Date 2026-12-13 (written 2026-12-13T19:16:19+00:00). Status accepted, requested 
 - The local note holds the address of each open tab, as well as its time, in extension storage on that machine. It does not leave the device except as the `openedAt` fields inside the person's own exports and snapshots, and the encrypted sync record.
 
 **Consequence.** `manifest.chrome.json` adds `favicon`. PLAN.md Table P8 gains the row and NFR-007 says five required permissions on Chromium. `docs/SPEC.md` gains two rows. The schema is regenerated. PRIVACY.md 1.7 and its site page, SECURITY.md, the store permission justifications, MANUAL-CHECKS row 9 and the CHANGELOG change with it. Lint and the manifest assertions expect the permission on Chromium only.
+
+---
+
+## ADR-056: One Sessions page in place of Export, Import, Snapshots and Devices
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, approved by the owner on the clickable preview, version 4. Task T-722. Amends ADR-054 where it lays out the manager's panes; keeps its tokens and its theme in reach.
+
+**Context.** Seven panes asked a person to know our words before doing anything: an export was a pane with a settings card, an import another pane, a snapshot a third, another device's tabs a fourth. Non technical users read "Snapshots" as jargon, and the same tabs appeared in three places with three different controls.
+
+**Options.** Keep the panes and rename them. Merge them into one page where open tabs, recent sessions and saved sessions share one list with one way to choose tabs. Or a wizard per task.
+
+**Decision.** One **Sessions** page: Open now (every browser profile on every computer, windows, tabs), Recent, Saved. One way to choose tabs, checkboxes everywhere, and one bar that acts on the choice (Copy to, Export, Save). Export and Import become icons in the title row; export settings move into a small panel under "More options", all kept. Duplicates and Combine are buttons, not a menu. The theme control is one icon that cycles System, Light, Dark. Dragging tabs onto a window copies them, and holding **Shift** while dropping moves them: Alt was rejected because most Linux desktops use Alt-drag to move the whole window, and Option-drag means copy on a Mac. Every drag has a click path, Copy to…, with a "Move instead" box.
+
+**Consequence.** The rail has four items. The Export, Import, Snapshots and Devices panes are retired, their engines are not. Plan: [plans/sessions-redesign.md](plans/sessions-redesign.md).
+
+---
+
+## ADR-057: Open from Sessions opens directly, asleep, with Undo
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted. Task T-722. Amends DOMAIN business rule 4 ("Nothing opens without an explicit action after the preview").
+
+**Context.** Business rule 4 put a preview between every pack and the tab strip, because a restore once loaded hundreds of pages at once. Two things have changed since: every restored tab is created asleep (ADR-024 to ADR-027), and the Sessions page already shows every window and tab of a session in place, expandable, before anything is pressed.
+
+**Decision.** Open on a session, a window or another device's browser profile opens it at once, asleep, in new windows, through the restore engine and its report. The explicit action is the Open button on a list the person has just seen. Undo closes what was opened. Anything the restore could not open is reported, as rule 5 requires. Business rule 4 now reads: the user chooses what to restore; nothing opens without an explicit action on a list that shows what will open.
+
+**Consequence.** The import preview is no longer a step on the way to opening. Importing a file adds it to Saved and opens nothing.
+
+---
+
+## ADR-058: Saving, waking and restore speed are not settings
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, requested by the owner. Task T-726. Amends ADR-047 (automatic snapshots off by default), ADR-048 (the recovery copy can be turned off), ADR-024 (opening asleep as a toggle), ADR-023 (recovering suspended tabs as a switch) and ADR-054 (restore speed presets).
+
+**Context.** Each of these switches existed so a person could turn off something that protects them. Nobody is better off with the recovery copy off, with suspended tabs saved as a suspender's page, or with a thousand tabs loading at once, and every switch is a question a first-time user has to answer.
+
+**Decision.** Always on, with no control: the recovery copy, recovering a suspender's real address, opening asleep. Restore speed is fixed at Balanced. Automatic saving is always on, every 30 minutes by default, with 5, 15, 30 minutes, an hour, a day, a week or a custom interval; the newest 10 automatic saves are kept by default, and a session saved by hand is never removed. Stored values are migrated: automatic snapshots that were off become every 30 minutes; any other interval in hours is kept in minutes.
+
+**Consequence.** Settings shrinks to Sync, Saving and Reset. The stored fields stay readable so older settings do not break, but the switches are gone.
+
+---
+
+## ADR-059: Computer and profile names, inside the encrypted label
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, owner's choice of Table M2 option A. Task T-724. Amends ADR-053's label.
+
+**Context.** Each browser profile is its own install of TabsPack and syncs as its own device. A person with Chrome, Edge, Brave and Firefox on one computer saw four unrelated "devices". An extension cannot read the computer's name or a browser profile's name; Chrome can give the signed-in account's email only behind a permission that warns at install.
+
+**Options.** Ask once (chosen). Read the profile's email (rejected: a warning at install, Chromium only, and an address is not a name). Do not group.
+
+**Decision.** The label plaintext gains `computer` and `profile`. Each browser profile asks once, as soon as it can read the account (right after making the key, or right after its approval opens it): which computer it is on, from the computers already known or a new name, and a name for the profile. Defaults are "<operating system> computer" and "Default", so dismissing the question costs nothing. `name` stays, equal to `computer`, for older readers. No new permission, nothing new the server can see.
+
+---
+
+## ADR-060: Copy and move tabs between devices through an encrypted inbox
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted. Task T-723, which delivers B-605 (send to device). Amends ADR-051's first release scope, which had no send-to-device.
+
+**Context.** Seeing another device's tabs was a pull. The approved design lets a person copy or move tabs between any windows on any of their devices, by Copy to… or by dragging.
+
+**Decision.** A per-device inbox on the sync server. A sender encrypts a command (open these addresses in that window, or close these tabs) with the account's data key, kind `command`, and posts it to the target's inbox; the target polls every 5 minutes and when a TabsPack page opens, applies it, marks it done and uploads. The server stores opaque blobs, 256 KB at most, 200 pending per device, for 14 days. A **move never removes the source before the copy is confirmed**: between two windows of this browser it is a native `tabs.move`; from another device it closes the source by command after the tabs exist here; to another device it closes the source only after the target has marked the open command done. A close removes a tab only when its address still sits where the command says, so a stale command cannot close the wrong tab. Opened tabs are created asleep with the same URL filtering as a restore.
+
+**What was given up.** A command waits for the target to be on and polling: minutes, not seconds. A window on another device is matched by its position, first address and tab count, and falls back to a new window when it has changed. Undo is offered only for changes inside this browser.
+
+---
+
+## ADR-061: Support messages carry a subject, a required email and attachments
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, owner's choice of Table R3 option A. Task T-725. Amends ADR-039.
+
+**Context.** A report we cannot answer is half a report, and "it looks wrong" without a screenshot is a guess. Attachments are also the most dangerous thing a public endpoint can accept.
+
+**Decision.** The form asks for a subject, a message and an email, all required, and accepts up to 3 files: PNG, JPEG, WebP or GIF up to 10 MB, MP4 or WebM up to 20 MB, 25 MB together. The type is decided by the file's first bytes, never its name, in the extension and again in the relay; SVG and everything else are refused. The relay strips location and camera metadata from JPEG and PNG, renames every file `attachment-N` with the extension of its real type, attaches it to the email and stores nothing. The relay still accepts the 1.3 payload. When the relay is unreachable the mail client fallback carries the text only, and says so.
+
+**Consequence.** PRIVACY.md 1.8 says an email address and any attached files are sent to support when the person presses Send, are kept only in the support mailbox, and are never stored by the relay. Metadata in WebP, GIF and video is not stripped: LIMITATIONS records it.
