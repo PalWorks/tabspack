@@ -10,7 +10,8 @@
  * profiles group under their computer in the order met; duplicates keep the
  * first copy; a Shift-click range follows screen order; and picking tabs out of
  * a session keeps their groups and rebuilds a tab that moved rather than drop
- * it.
+ * it; a choice never passes to another tab when the list is read again; and
+ * Open knows which tabs it would skip as already open.
  *
  * What green does not prove: how the rows look, which `npm run smoke` checks.
  */
@@ -19,6 +20,7 @@ import assert from "node:assert/strict";
 import type { RawWindow } from "../../src/core/adapter/types.js";
 import type { Session, SessionTab } from "../../src/types/session.js";
 import {
+  alreadyOpenTabs,
   chosenState,
   durationParts,
   extraCopies,
@@ -32,8 +34,10 @@ import {
   openedClock,
   pickFromSession,
   rangeKeys,
+  reconcileChosen,
   sessionWindows,
   shortUrl,
+  tabKey,
   withoutDuplicates,
 } from "../../src/ui/manager/sessions-model.js";
 
@@ -82,8 +86,8 @@ test("this browser's windows follow collectSession: normal, not private, tabs wi
   const first = windows[0];
   assert.ok(first);
   assert.deepEqual(first.tabs.map((tab) => [tab.key, tab.url, tab.tabId]), [
-    ["this|0:0", "https://example.com/a", 30],
-    ["this|0:1", "https://example.com/b", 31],
+    ["this|id:30", "https://example.com/a", 30],
+    ["this|id:31", "https://example.com/b", 31],
   ]);
   assert.equal(first.tabs[0]?.openedAt, 1_000);
   assert.equal(first.tabs[1]?.openedAt, undefined, "unknown stays unknown, never a guess");
@@ -158,7 +162,7 @@ test("duplicates open here keep the first copy, by the export's own rule", () =>
   );
   const sets = openDuplicates(windows);
   assert.equal(sets.length, 1);
-  assert.equal(sets[0]?.copies[0]?.key, "this|0:0");
+  assert.equal(sets[0]?.copies[0]?.key, "this|0:0|https://example.com/a");
   assert.equal(sets[0]?.copies.length, 2);
 });
 
@@ -215,4 +219,56 @@ test("a web address is shown without its scheme, and anything else keeps it", ()
   assert.equal(shortUrl("https://example.com/a?b=1"), "example.com/a?b=1");
   assert.equal(shortUrl("chrome://settings/"), "chrome://settings/");
   assert.equal(shortUrl(`https://example.com/${"x".repeat(200)}`).length, 90);
+});
+
+test("a choice is keyed by tab id here and by place and address elsewhere, never by place alone", () => {
+  assert.equal(tabKey("this", 0, 2, "https://example.com/a", 41), "this|id:41");
+  assert.equal(tabKey("d2", 1, 3, "https://example.com/a"), "d2|1:3|https://example.com/a");
+  const [win] = sessionWindows(sessionOf([sessionTab(0, "https://example.com/a")]), "d2");
+  assert.equal(win?.tabs[0]?.key, "d2|0:0|https://example.com/a");
+});
+
+test("after a tab closes elsewhere, the choice stays on its tab and never passes to the one that took its place", () => {
+  // This browser: three tabs, the third chosen. The first closes; the third is now second.
+  const before = localWindows(
+    [{ id: 1, tabs: [0, 1, 2].map((index) => ({ id: 10 + index, index, url: `https://example.com/${index}` })) }],
+    {},
+    { deviceId: "this", includeIncognito: false },
+  );
+  const chosen = new Set([before[0]?.tabs[2]?.key as string]);
+  const after = localWindows(
+    [{ id: 1, tabs: [1, 2].map((index, at) => ({ id: 10 + index, index: at, url: `https://example.com/${index}` })) }],
+    {},
+    { deviceId: "this", includeIncognito: false },
+  );
+  const kept = reconcileChosen(chosen, after);
+  assert.deepEqual([...kept.chosen], ["this|id:12"]);
+  assert.equal(after[0]?.tabs.find((tab) => kept.chosen.has(tab.key))?.url, "https://example.com/2");
+
+  // The chosen tab itself closes: nothing is chosen, not its neighbour.
+  const gone = localWindows([{ id: 1, tabs: [{ id: 11, index: 0, url: "https://example.com/1" }] }], {}, { deviceId: "this", includeIncognito: false });
+  assert.deepEqual(reconcileChosen(kept.chosen, gone), { chosen: new Set(), dropped: 1 });
+});
+
+test("on another device a chosen tab follows its address within its window, or is dropped when that is unclear", () => {
+  const was = sessionWindows(sessionOf([sessionTab(0, "https://example.com/a"), sessionTab(1, "https://example.com/b"), sessionTab(2, "https://example.com/c")]), "d2");
+  const chosen = new Set([was[0]?.tabs[2]?.key as string]);
+  // a closed on that device: c moved from place 2 to place 1.
+  const now = sessionWindows(sessionOf([sessionTab(0, "https://example.com/b"), sessionTab(1, "https://example.com/c")]), "d2");
+  assert.deepEqual([...reconcileChosen(chosen, now).chosen], ["d2|0:1|https://example.com/c"]);
+  // c closed instead: place 2 is empty, place 1 holds b. Nothing is chosen.
+  const without = sessionWindows(sessionOf([sessionTab(0, "https://example.com/a"), sessionTab(1, "https://example.com/b")]), "d2");
+  assert.equal(reconcileChosen(chosen, without).chosen.size, 0);
+  // Two copies of c: which one was meant is unclear, so the choice is dropped.
+  const twice = sessionWindows(sessionOf([sessionTab(0, "https://example.com/c"), sessionTab(1, "https://example.com/c")]), "d2");
+  assert.equal(reconcileChosen(chosen, twice).chosen.size, 0);
+});
+
+test("Open knows which tabs it would skip as already open: open ones and repeats, never unopenable ones", () => {
+  const session = sessionOf(
+    [sessionTab(0, "https://example.com/a"), sessionTab(1, "https://example.com/new"), sessionTab(2, "chrome://settings/")],
+    [sessionTab(0, "https://example.com/new"), sessionTab(1, "https://EXAMPLE.com/b")],
+  );
+  const skipped = alreadyOpenTabs(session, ["https://example.com/a", "https://example.com/b", "chrome://settings/"], (url) => !url.startsWith("chrome:"));
+  assert.deepEqual([...skipped].sort(), ["w1:0", "w2:0", "w2:1"]);
 });

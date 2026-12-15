@@ -456,6 +456,21 @@ try {
       { timeout },
     );
   const windowCount = () => worker.evaluate(async () => (await chrome.windows.getAll({})).length);
+  /** Makes the page read everything again, as coming back to it does, and waits for Open now to repaint. */
+  const reread = () =>
+    manager.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const list = document.querySelector("#open-now");
+          const seen = new MutationObserver(() => {
+            seen.disconnect();
+            setTimeout(resolve, 100);
+          });
+          seen.observe(list, { childList: true });
+          document.dispatchEvent(new Event("visibilitychange"));
+          setTimeout(() => resolve(), 3_000);
+        }),
+    );
 
   const rail = await manager.$$eval("#tasks [role='tab']", (nodes) => nodes.map((node) => node.textContent.trim()));
   check("the rail has four items: Sessions, Settings, Support, About", rail.join() === "Sessions,Settings,Support,About", rail.join());
@@ -498,6 +513,8 @@ try {
   check("a window row counts its tabs and says which window this is", /Window 1/.test(windowLine) && /\d+ tabs/.test(windowLine) && /This window/.test(windowLine), windowLine);
   await firstWindow.locator(".tog").click();
   check("its chevron turns when it opens", (await firstWindow.locator(".tog").getAttribute("aria-expanded")) === "true");
+  const boxHit = await firstWindow.locator(".ck-hit").evaluate((node) => node.getBoundingClientRect().toJSON());
+  check("the window's box sits in a 40 px square to click", boxHit.width >= 40 && boxHit.height >= 40, JSON.stringify(boxHit));
   const rows = await manager.$$eval("#open-now .inner .trow[data-k]", (nodes) =>
     nodes.map((node) => ({
       time: node.querySelector(".tm .lg")?.textContent ?? "",
@@ -572,6 +589,20 @@ try {
   check("Save says what it saved and under what name", true, (await barState()).text);
   check("the new Saved row is tinted where it landed", (await manager.$$("#saved .session-row.is-arrived")).length === 1);
   check("the bar offers Undo", (await manager.$("#feedback-bar .fb-undo")) !== null);
+  // T-722 audit: the page repaints the bar on every change, and the tint's own
+  // repaint comes 1.6 s later. Neither may move focus off Undo or insert the
+  // live line again, which a screen reader would read twice.
+  await manager.focus("#feedback-bar .fb-undo");
+  await manager.evaluate(() => (document.querySelector("#feedback-bar .fb-line").smokeMark = true));
+  await reread();
+  await manager.waitForTimeout(1_900);
+  const steady = await manager.evaluate(() => ({
+    focus: document.activeElement?.classList.contains("fb-undo") === true,
+    same: document.querySelector("#feedback-bar .fb-line")?.smokeMark === true,
+    lines: document.querySelectorAll("#feedback-bar [role=status]").length,
+  }));
+  check("a repaint keeps focus on Undo", steady.focus, JSON.stringify(steady));
+  check("and keeps the one live line it announced, rather than inserting it again", steady.same && steady.lines === 1, JSON.stringify(steady));
   await manager.click("#feedback-bar .fb-undo");
   await manager.waitForFunction(() => document.querySelectorAll("#saved .session-row").length === 0, null, { timeout: 5_000 });
   check("Undo takes the save back", true);
@@ -597,6 +628,19 @@ try {
   await manager.setInputFiles("#import-input", path.join(root, "package.json"));
   await waitBar("error", /^Could not import package\.json/);
   check("a file that is not a pack is refused, and the bar stays until it is read", true);
+  // T-722 audit: choosing tabs while an error shows still answers. The
+  // selection takes the slot and the error folds to a chip beside it.
+  await tabRows.nth(0).locator("input").check();
+  bar = await barState();
+  check("choosing a tab while an error shows brings up the selection bar", bar.tone === "selection" && bar.text === "1 tab chosen", JSON.stringify(bar));
+  check("with the error folded to a 1 problem chip beside it", ((await manager.textContent("#feedback-bar .fb-chip")) ?? "").trim() === "1 problem");
+  await manager.click("#feedback-bar .fb-chip");
+  check("the chip opens the error again", (await barState()).tone === "error");
+  await tabRows.nth(1).locator("input").check();
+  check("a new choice folds it again", (await barState()).tone === "selection" && (await manager.$("#feedback-bar .fb-chip")) !== null);
+  await manager.click("#feedback-bar [data-f='bar-clear']");
+  bar = await barState();
+  check("clearing the choice shows the error in full until it is dismissed", bar.tone === "error" && /^Could not import package\.json/.test(bar.text), JSON.stringify(bar));
   await manager.click("#feedback-bar .fb-btn");
   await manager.waitForSelector("#sessions-dialog[open]");
   const refusal = (await manager.textContent("#sessions-dialog-body")) ?? "";
@@ -665,15 +709,64 @@ try {
   await waitBar("success", /^Undone$/);
   check("Undo closes the windows Open made", (await windowCount()) === windowsBefore, `${windowsBefore} then ${await windowCount()}`);
 
+  /* T-722 audit: Open on a session whose tabs are already open says so in grey, with a way out. */
+  const windowIds = () => worker.evaluate(async () => (await chrome.windows.getAll({})).map((win) => win.id));
+  const keepWindows = await windowIds();
+  const onetabRow = manager.locator("#saved .session-row", { hasText: "onetab" });
+  await onetabRow.hover();
+  await onetabRow.getByRole("button", { name: "Open onetab" }).click();
+  await waitBar("success", /^Opened 5 tabs asleep in \d windows?$/, 30_000);
+  await onetabRow.hover();
+  await onetabRow.getByRole("button", { name: "Open onetab" }).click();
+  await waitBar("neutral", /^All 5 tabs are already open$/, 30_000);
+  check("Open on tabs already open says so in the neutral tone, not as an error", true, (await barState()).text);
+  const anywayLabel = await manager.$$eval("#feedback-bar .fb-btn", (nodes) => nodes.map((node) => node.textContent.trim()));
+  check("and offers Open anyway", anywayLabel.includes("Open anyway"), anywayLabel.join(", "));
+  // One of them closes: the next Open opens that one and offers the rest.
+  await worker.evaluate(async (keep) => {
+    const made = (await chrome.windows.getAll({ populate: true })).filter((win) => !keep.includes(win.id));
+    const tab = made[0]?.tabs?.[1];
+    if (tab?.id !== undefined) await chrome.tabs.remove(tab.id);
+  }, keepWindows);
+  await onetabRow.hover();
+  await onetabRow.getByRole("button", { name: "Open onetab" }).click();
+  await waitBar("success", /^Opened 1 tab asleep in 1 window; 4 were already open$/, 30_000);
+  check("a partial Open says how many were already open", true, (await barState()).text);
+  const tooLabel = await manager.$$eval("#feedback-bar .fb-btn", (nodes) => nodes.map((node) => node.textContent.trim()));
+  check("and offers Open those too", tooLabel.includes("Open those too"), tooLabel.join(", "));
+  const beforeToo = await windowCount();
+  await manager.locator("#feedback-bar .fb-btn", { hasText: "Open those too" }).click();
+  await waitBar("success", /^Opened 4 tabs asleep in \d windows?$/, 30_000);
+  check("Open those too opens exactly those, in new windows", (await windowCount()) > beforeToo);
+  await worker.evaluate(async (keep) => {
+    for (const win of await chrome.windows.getAll({})) if (!keep.includes(win.id)) await chrome.windows.remove(win.id);
+  }, keepWindows);
+
   /* Rename and delete, from More, with Undo. */
   await smokeRow.hover();
   await smokeRow.getByRole("button", { name: "More for Smoke pack" }).click();
   await manager.getByRole("menuitem", { name: "Rename" }).click();
+  await manager.fill("#saved .rename", "Renamed pa");
+  await reread();
+  const typing = await manager.evaluate(() => {
+    const field = document.querySelector("#saved .rename");
+    return { there: Boolean(field), value: field?.value ?? "", focused: document.activeElement === field };
+  });
+  check("a repaint mid-rename keeps the field, what was typed and the focus", typing.there && typing.value === "Renamed pa" && typing.focused, JSON.stringify(typing));
+  const storedName = await worker.evaluate(async () => (await chrome.storage.local.get("snapshots")).snapshots?.map((meta) => meta.name) ?? []);
+  check("and saves nothing until Enter", !storedName.includes("Renamed pa"), storedName.join(", "));
   await manager.fill("#saved .rename", "Renamed pack");
   await manager.press("#saved .rename", "Enter");
   await waitBar("success", /^Renamed to "Renamed pack"$/);
   check("Rename works inline, Enter saves", (await manager.textContent("#saved")).includes("Renamed pack"));
   const renamedRow = manager.locator("#saved .session-row", { hasText: "Renamed pack" });
+  await renamedRow.hover();
+  await renamedRow.getByRole("button", { name: "More for Renamed pack" }).click();
+  await manager.getByRole("menuitem", { name: "Export" }).click();
+  await manager.waitForSelector("#export-panel:not([hidden])");
+  await manager.keyboard.press("Escape");
+  const backTo = await manager.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+  check("closing a session's Export puts focus back on that row's More", backTo === "More for Renamed pack", backTo);
   await renamedRow.hover();
   await renamedRow.getByRole("button", { name: "More for Renamed pack" }).click();
   await manager.getByRole("menuitem", { name: "Delete" }).click();
@@ -693,6 +786,13 @@ try {
   await manager.waitForFunction(() => !document.querySelector("#duplicates-count")?.hidden, null, { timeout: 5_000 });
   const badge = Number(await manager.textContent("#duplicates-count"));
   check("Duplicates carries a count badge", badge >= 1, String(badge));
+  // T-722 audit: the export title counts after the filters, so a duplicate left out is not counted.
+  const openTotal = Number(await manager.textContent("#open-now .sechead .n"));
+  await manager.click("#export-toggle");
+  await manager.waitForFunction((total) => /^Export all (\d+) open tabs$/.test(document.querySelector("#export-title").textContent) && Number(/\d+/.exec(document.querySelector("#export-title").textContent)[0]) < total, openTotal, { timeout: 5_000 }).catch(() => undefined);
+  const exportTitle = (await manager.textContent("#export-title")) ?? "";
+  check("Export all counts the tabs the file will hold, after leaving out duplicates", Number(/\d+/.exec(exportTitle)?.[0]) < openTotal, `${exportTitle} of ${openTotal}`);
+  await manager.keyboard.press("Escape");
   const tabsBefore = await worker.evaluate(async () => (await chrome.tabs.query({})).length);
   await manager.click("#duplicates");
   await manager.waitForSelector("#sessions-dialog[open]");
@@ -713,7 +813,8 @@ try {
   await picks.nth(0).check();
   await picks.nth(1).check();
   await manager.click("#feedback-bar [data-f='bar-combine']");
-  await waitBar("success", /^Combined 2 snapshots into one/);
+  await waitBar("success", /^Combined 2 sessions into one/);
+  check("the combined session is named in the new words", ((await manager.textContent("#saved")) ?? "").includes("Combined, 2 sessions"));
   check("Combine leaves one session in place of two", (await manager.$$("#saved .session-row")).length === savedBefore - 1);
   await manager.click("#feedback-bar .fb-undo");
   await manager.waitForFunction((count) => document.querySelectorAll("#saved .session-row").length === count, savedBefore, { timeout: 5_000 });
@@ -733,6 +834,10 @@ try {
   const targets = await manager.$$eval("#feedback-bar .copy-target", (nodes) => nodes.map((node) => node.textContent.trim()));
   check("Copy to lists every window of every browser profile, and a new window", targets.some((label) => /Window 1$/.test(label)) && targets.some((label) => /new window$/.test(label)), targets.join(" | "));
   check("with a Move instead box", (await manager.textContent("#feedback-bar .copy-move")).includes("Move instead"));
+  await manager.check("#feedback-bar .copy-move input");
+  await manager.keyboard.press("Escape");
+  await manager.click("#feedback-bar [data-f='bar-copy']");
+  check("Move instead is unticked again when Copy to reopens", !(await manager.isChecked("#feedback-bar .copy-move input")));
   await manager.screenshot({ path: path.join(shots, "sessions-copy-to.png") });
   await manager.locator("#feedback-bar .copy-target", { hasText: "new window" }).click();
   await manager.waitForFunction(() => ["success", "error", "neutral"].includes(document.querySelector("#feedback-bar")?.dataset.tone ?? ""), null, { timeout: 15_000 });
@@ -761,6 +866,54 @@ try {
   check("dragging a tab over a window shows the pill: copy, hold Shift to move", hint.copy === "Copy 1 tab here · hold Shift to move" && hint.ok, JSON.stringify(hint));
   check("and with Shift held it says move", hint.move === "Move 1 tab here", hint.move);
   await manager.locator("#feedback-bar .fb-close").click().catch(() => undefined);
+
+  /*
+   * T-722 audit: a choice belongs to its tab. Three tabs at the end of a
+   * window; the last but one is chosen; the first closes elsewhere. After the
+   * page reads again, the same tab is chosen, not the one that moved into its
+   * place; when it closes too, nothing is chosen.
+   */
+  const choicePages = [];
+  for (const url of ["https://example.com/closes-first", "https://example.com/kept-choice", "https://example.com/after-choice"]) {
+    const page = await context.newPage();
+    await page.route("**/*", (route) => route.fulfill({ status: 200, contentType: "text/html", body: `<title>${url}</title>ok` }));
+    await page.goto(url).catch(() => undefined);
+    choicePages.push(page);
+  }
+  await manager.bringToFront();
+  await reread();
+  const showEverything = () =>
+    manager.evaluate(async () => {
+      for (let round = 0; round < 6; round += 1) {
+        const closed = [...document.querySelectorAll("#open-now .window-row .tog[aria-expanded='false']")];
+        const more = [...document.querySelectorAll("#open-now .more-tabs")];
+        if (closed.length + more.length === 0) return;
+        for (const node of [...closed, ...more]) node.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    });
+  await showEverything();
+  const keptRow = manager.locator("#open-now .trow[data-k]", { hasText: "example.com/kept-choice" });
+  await keptRow.locator("input").check();
+  await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://example.com/closes-first" });
+    if (tab?.id !== undefined) await chrome.tabs.remove(tab.id);
+  });
+  await reread();
+  await showEverything();
+  const chosenNow = await manager.$$eval("#open-now .trow[data-k] input:checked", (boxes) => boxes.map((box) => box.closest(".trow").querySelector(".dm")?.textContent ?? ""));
+  check("after a tab closes elsewhere, the chosen tab is still the one chosen", chosenNow.join() === "example.com/kept-choice", chosenNow.join(", "));
+  check("and the bar still counts one", (await barState()).text === "1 tab chosen", JSON.stringify(await barState()));
+  await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://example.com/kept-choice" });
+    if (tab?.id !== undefined) await chrome.tabs.remove(tab.id);
+  });
+  await reread();
+  await showEverything();
+  const chosenAfter = await manager.$$eval("#open-now .trow[data-k] input:checked", (boxes) => boxes.length);
+  check("when the chosen tab itself closes, nothing is chosen, not its neighbour", chosenAfter === 0 && (await barState()).tone !== "selection", JSON.stringify(await barState()));
+  for (const page of choicePages) await page.close().catch(() => undefined);
+  await manager.bringToFront();
 
   /* The recovery offer and Recent sessions, now at the top of Sessions and in Recent. */
   const lost = Array.from({ length: 12 }, (_, index) => ({ index, url: `https://lost.example/${index}`, title: `Lost ${index}` }));
@@ -880,6 +1033,8 @@ try {
 
   // Sync: one switch. Off, pressing it opens the sign in where it is.
   check("signed out, the sync switch is off", (await options.getAttribute("#sync-switch", "aria-checked")) === "false");
+  const switchBox = await options.$eval("#sync-switch", (node) => node.getBoundingClientRect().toJSON());
+  check("the sync switch is itself a 40 px target", switchBox.height >= 40 && switchBox.width >= 40, JSON.stringify(switchBox));
   check("and the sign in waits for it", await options.isHidden("#sync-flow"));
   await options.click("#sync-switch");
   check(
@@ -1034,8 +1189,8 @@ try {
       for (const node of document.querySelectorAll(scope)) {
         if (node.offsetParent === null || node.getAttribute("aria-hidden") === "true") continue;
         const box = node.getBoundingClientRect();
-        // A switch draws a 26 px track and takes the click on a 40 px area around it (::after, inset -8px).
-        const height = node.matches(".switch") ? box.height + 16 : box.height;
+        // A switch draws a 26 px track inside a button that is itself 40 px tall: the button is measured.
+        const height = box.height;
         if (height < 40 || (node.matches(".ib") && box.width < 40)) small.push(`${pane}:${node.id || node.className}`);
       }
     }
@@ -1403,6 +1558,17 @@ try {
     const managed = await manageArriving;
     await managed?.waitForLoadState("domcontentloaded").catch(() => undefined);
     check("Manage devices opens Settings, where the device list is", (managed?.url() ?? "").endsWith("/manager.html#settings"), managed?.url() ?? "none");
+
+    // T-722 audit: with sync on, a Recent row says which computer it came from.
+    await page.evaluate(async () => {
+      const text = JSON.stringify({ format: "tabspack", schemaVersion: 1, exportedAt: "2026-09-27T10:00:00+00:00", windows: [{ id: "w1", tabs: [{ index: 0, url: "https://example.com/r", title: "R" }] }] });
+      await chrome.storage.local.set({ recoverySessions: [{ capturedAt: Date.parse("2026-09-27T18:00:00Z"), signature: "r", windows: 1, tabs: 1, text }] });
+    });
+    await page.goto(`chrome-extension://${id2}/manager.html`);
+    await page.waitForSelector("#recent .session-row", { timeout: 10_000 }).catch(() => undefined);
+    await page.waitForFunction(() => /· (Home PC|Linux computer)$/.test(document.querySelector("#recent .session-row .rmeta")?.textContent ?? ""), null, { timeout: 5_000 }).catch(() => undefined);
+    const recentMeta = (await page.textContent("#recent .session-row .rmeta")) ?? "";
+    check("with sync on, a Recent row ends with the computer it came from", /^1 window · 1 tab · .+ · (Home PC|Linux computer)$/.test(recentMeta), recentMeta);
   } finally {
     await context2.close();
     await rm(profile2, { recursive: true, force: true });
