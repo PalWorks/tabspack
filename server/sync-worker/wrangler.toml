@@ -35,9 +35,17 @@ MAX_RECORD_BYTES = "5000000"
 MAX_ACCOUNT_BYTES = "50000000"
 STALE_DAYS = "180"
 MAIL_DAILY_CAP = "500"
+# The inbox, ADR-060: one command envelope at most this many bytes, at most
+# this many waiting per device, and a waiting command kept this many days.
+MAX_COMMAND_BYTES = "262144"
+INBOX_MAX_PENDING = "200"
+COMMAND_TTL_DAYS = "14"
+# All of one account's waiting command envelopes together.
+MAX_ACCOUNT_COMMAND_BYTES = "10000000"
 SYNC_MAIL_FROM = "TabsPack <TabsPack.sync@palworks.ai>"
 
-# The index: accounts, tokens, codes, rate counters and one row per device.
+# The index: accounts, tokens, codes, rate counters, one row per device, and
+# the inbox of sealed commands between devices.
 # Schema in migrations/, applied by `npm run sync:deploy` before each deploy.
 [[d1_databases]]
 binding = "DB"
@@ -50,10 +58,17 @@ migrations_dir = "migrations"
 binding = "RECORDS"
 bucket_name = "__SYNC_R2_BUCKET__"
 
-# Daily purge of stale devices, expired codes and old rate events. 03:17 UTC,
-# off the hour so it does not queue behind everybody else's midnight crons.
+# Hourly purge of stale devices, expired codes, expired commands and old rate events, at 17
+# minutes past, off the hour so it does not queue behind everybody else's crons. Hourly rather
+# than daily so an expired copy or move instruction is gone within the hour (PRIVACY.md 1.8).
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 * * * *"]
 
+# Our own console lines stay (they never hold an address). Cloudflare's automatic
+# per-request log is off: it records the caller's IP, city and coordinates, and
+# PRIVACY.md says the workers keep no address. Checked 2026-12-15 (ADR-063).
 [observability]
 enabled = true
+
+[observability.logs]
+invocation_logs = false

@@ -193,6 +193,12 @@ export interface BrowserAdapter {
   createTab(request: CreateTabRequest): Promise<RawTab>;
   updateTab(tabId: number, request: UpdateTabRequest): Promise<void>;
   removeTabs(tabIds: number[]): Promise<void>;
+  /**
+   * Moves live tabs into a window at an index, -1 for the end, keeping each
+   * tab as it is: loaded or asleep, its history, its form state. `tabs.move`,
+   * which needs nothing beyond `tabs` (T-723). Answers the moved tabs.
+   */
+  moveTabs(tabIds: number[], to: { windowId: number; index: number }): Promise<RawTab[]>;
   /** One tab by id, or null when it is gone. */
   getTab(tabId: number): Promise<RawTab | null>;
   /**
@@ -230,6 +236,29 @@ export interface BrowserAdapter {
    * one prompt; any other browser ignores it.
    */
   requestOrigins(origins: string[], dataCollection?: string[]): Promise<boolean>;
+  /**
+   * Whether this build declares optional data collection in its own manifest,
+   * which is Firefox's data consent system (ADR-048). Read from the manifest,
+   * not from a browser name, and synchronous so a caller can decide inside a
+   * click. Usage counts are off by default where this is true: ADR-063.
+   */
+  dataConsentDeclared(): boolean;
+  /**
+   * Whether the browser holds consent for these data collection categories.
+   * True where no consent system is declared, and on a Firefox too old to
+   * know the key, where the in-product switch is the only consent there is.
+   */
+  hasDataCollection(categories: string[]): Promise<boolean>;
+  /**
+   * Asks for data collection consent alone, with no host. Same rule as
+   * `requestOrigins`: call it inside the click, before any await. Resolves
+   * true with no prompt where no consent system is declared.
+   */
+  requestDataCollection(categories: string[]): Promise<boolean>;
+  /** Gives the consent back. Best effort: a browser without the call does nothing. */
+  removeDataCollection(categories: string[]): Promise<void>;
+  /** The browser's interface language, such as `en` or `pt-BR`. */
+  uiLocale(): string;
   isAllowedIncognitoAccess(): Promise<boolean>;
   download(request: DownloadRequest): Promise<number | null>;
   storageGet<T extends Record<string, unknown>>(defaults: T): Promise<T>;

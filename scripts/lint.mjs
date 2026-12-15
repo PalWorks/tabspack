@@ -90,6 +90,9 @@ const NETWORK_ALLOWLIST = [
   "http://www.w3.org/2000/svg",
   // Who made it, linked once at the foot of About: ADR-037.
   "https://palworks.ai",
+  // About's What's new and Privacy: pages the person chooses to open, never loaded.
+  "https://github.com/PalWorks/tabspack/blob/main/CHANGELOG.md",
+  "https://palworks.github.io/tabspack/privacy/",
   // The Chrome Web Store listing, where the rating ask sends people: ADR-036.
   // A link the user follows, not a request the extension makes.
   "https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm/reviews",
@@ -155,6 +158,9 @@ async function ruleI18n() {
   const used = new Set();
 
   const note = (file, line, key) => {
+    // `@@ui_locale` and the other `@@` names are the browser's own predefined
+    // messages, never entries of ours: ADR-063 reads the interface language.
+    if (key.startsWith("@@")) return;
     used.add(key);
     if (!known.has(key)) fail(file, line, "i18n-missing-key", `${key} has no entry in _locales/en/messages.json`);
   };

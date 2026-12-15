@@ -41,8 +41,7 @@
     "alarms"
   ],
   "optional_permissions": [
-    "tabGroups",
-    "sessions"
+    "tabGroups"
   ],
   "optional_host_permissions": [
     "https://tabspack-support.palworks.ai/*",

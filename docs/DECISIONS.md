@@ -64,7 +64,7 @@ Date 2026-09-24. Status accepted.
 
 ## ADR-005: No telemetry in v1, so no funnel metrics
 
-Date 2026-09-24. Status accepted.
+Date 2026-09-24. Status superseded by ADR-063 (2026-12-15T07:48:23+00:00).
 
 **Context.** v0.9 listed restore completion rate and crash free sessions as success metrics while also promising no telemetry by default. The two cannot both hold.
 
@@ -660,7 +660,7 @@ Found by reading the adapter while auditing the phase, not by a test. Written do
 
 ## ADR-039: One request, to one address, that the user grants and can refuse
 
-Date 2026-09-26. Status accepted. Supersedes ADR-035 in part. Scopes T-715.
+Date 2026-09-26. Status accepted. Supersedes ADR-035 in part. Scopes T-715. Amended by ADR-063 (2026-12-15T07:48:23+00:00): the same origin also takes anonymous usage counts at `/v1/events`, without a host permission.
 
 **Context.** ADR-035 shipped a support form that made no network request: it composed the message and handed it to the user's own mail client. That was the right first move and it kept `PRIVACY.md` true as written. It also assumed a configured mail client, and the person who asked for the form came back with the reason it is not enough: **a lot of people do not have one.** On those machines the Send button opened nothing. The message was still on the clipboard and the page still said so, but a support channel whose happy path is "paste this into webmail yourself" is not a support channel.
 
@@ -704,7 +704,7 @@ One measured surprise worth recording: Cloudflare's rate limiting binding is **a
 
 ## ADR-040: The site is committed HTML, rendered by a script, and loads nothing from anyone else
 
-Date 2026-09-26. Status accepted. Scopes T-716.
+Date 2026-09-26. Status accepted. Scopes T-716. Amended by ADR-063 (2026-12-15T07:48:23+00:00): the site loads Google Analytics, and only after a visitor presses Accept.
 
 **Context.** TabsPack needed a public site: something to link from a store listing, somewhere to host the privacy policy and the terms at a stable address, and a page that makes the case for the product to someone who has never heard of it. Ten pages, one of them long.
 
@@ -941,7 +941,7 @@ Date 2026-09-28. Status accepted. Revises decision D2 of [proposals/next-six.md]
 
 ## ADR-050: A painted door for cross-device tabs, counted by links rather than by the extension
 
-Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry), ADR-039 (one request, to one address) and ADR-040 (the site loads nothing from anyone else). B-604 stays declined while the test runs.
+Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry), ADR-039 (one request, to one address) and ADR-040 (the site loads nothing from anyone else). B-604 stays declined while the test runs. Amended by ADR-063 (2026-12-15T07:48:23+00:00): "no analytics in the extension" no longer holds; the counted links themselves are unchanged and still retired.
 
 **Context.** Cross-device sync was declined by design in B-604: the file is the sync mechanism. The maintainer wants to know whether anyone would pay for a way to see and open tabs left on another machine before anything is built, because building it means accounts, a backend and encryption, and sync on its own has a poor record as a product people pay for. The cheapest honest evidence is a priced offer that people can say yes to, plus their own words about when they needed it. TabsPack has no analytics and must not grow any in the extension.
 
@@ -1132,3 +1132,129 @@ Date 2026-12-13 (written 2026-12-13T19:16:19+00:00). Status accepted, requested 
 - The local note holds the address of each open tab, as well as its time, in extension storage on that machine. It does not leave the device except as the `openedAt` fields inside the person's own exports and snapshots, and the encrypted sync record.
 
 **Consequence.** `manifest.chrome.json` adds `favicon`. PLAN.md Table P8 gains the row and NFR-007 says five required permissions on Chromium. `docs/SPEC.md` gains two rows. The schema is regenerated. PRIVACY.md 1.7 and its site page, SECURITY.md, the store permission justifications, MANUAL-CHECKS row 9 and the CHANGELOG change with it. Lint and the manifest assertions expect the permission on Chromium only.
+
+---
+
+## ADR-056: One Sessions page in place of Export, Import, Snapshots and Devices
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, approved by the owner on the clickable preview, version 4. Task T-722. Amends ADR-054 where it lays out the manager's panes; keeps its tokens and its theme in reach.
+
+**Context.** Seven panes asked a person to know our words before doing anything: an export was a pane with a settings card, an import another pane, a snapshot a third, another device's tabs a fourth. Non technical users read "Snapshots" as jargon, and the same tabs appeared in three places with three different controls.
+
+**Options.** Keep the panes and rename them. Merge them into one page where open tabs, recent sessions and saved sessions share one list with one way to choose tabs. Or a wizard per task.
+
+**Decision.** One **Sessions** page: Open now (every browser profile on every computer, windows, tabs), Recent, Saved. One way to choose tabs, checkboxes everywhere, and one bar that acts on the choice (Copy to, Export, Save). Export and Import become icons in the title row; export settings move into a small panel under "More options", all kept. Duplicates and Combine are buttons, not a menu. The theme control is one icon that cycles System, Light, Dark. Dragging tabs onto a window copies them, and holding **Shift** while dropping moves them: Alt was rejected because most Linux desktops use Alt-drag to move the whole window, and Option-drag means copy on a Mac. Every drag has a click path, Copy to…, with a "Move instead" box.
+
+**Consequence.** The rail has four items. The Export, Import, Snapshots and Devices panes are retired, their engines are not. The browser's own recently closed list had no place on the new page, so the optional `sessions` permission it needed is removed from both manifests and PLAN.md Table P8: one permission fewer, never more. Plan: [plans/sessions-redesign.md](plans/sessions-redesign.md).
+
+---
+
+## ADR-057: Open from Sessions opens directly, asleep, with Undo
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted. Task T-722. Amends DOMAIN business rule 4 ("Nothing opens without an explicit action after the preview").
+
+**Context.** Business rule 4 put a preview between every pack and the tab strip, because a restore once loaded hundreds of pages at once. Two things have changed since: every restored tab is created asleep (ADR-024 to ADR-027), and the Sessions page already shows every window and tab of a session in place, expandable, before anything is pressed.
+
+**Decision.** Open on a session, a window or another device's browser profile opens it at once, asleep, in new windows, through the restore engine and its report. The explicit action is the Open button on a list the person has just seen. Undo closes what was opened. Anything the restore could not open is reported, as rule 5 requires. Business rule 4 now reads: the user chooses what to restore; nothing opens without an explicit action on a list that shows what will open.
+
+**Consequence.** The import preview is no longer a step on the way to opening. Importing a file adds it to Saved and opens nothing.
+
+---
+
+## ADR-058: Saving, waking and restore speed are not settings
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, requested by the owner. Task T-726. Amends ADR-047 (automatic snapshots off by default), ADR-048 (the recovery copy can be turned off), ADR-024 (opening asleep as a toggle), ADR-023 (recovering suspended tabs as a switch) and ADR-054 (restore speed presets).
+
+**Context.** Each of these switches existed so a person could turn off something that protects them. Nobody is better off with the recovery copy off, with suspended tabs saved as a suspender's page, or with a thousand tabs loading at once, and every switch is a question a first-time user has to answer.
+
+**Decision.** Always on, with no control: the recovery copy, recovering a suspender's real address, opening asleep. Restore speed is fixed at Balanced. Automatic saving is always on, every 30 minutes by default, with 5, 15, 30 minutes, an hour, a day, a week or a custom interval; the newest 10 automatic saves are kept by default, and a session saved by hand is never removed. Stored values are migrated: automatic snapshots that were off become every 30 minutes; any other interval in hours is kept in minutes.
+
+**Consequence.** Settings shrinks to Sync, Saving and Reset. The stored fields stay readable so older settings do not break, but the switches are gone.
+
+---
+
+## ADR-059: Computer and profile names, inside the encrypted label
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, owner's choice of Table M2 option A. Task T-724. Amends ADR-053's label.
+
+**Context.** Each browser profile is its own install of TabsPack and syncs as its own device. A person with Chrome, Edge, Brave and Firefox on one computer saw four unrelated "devices". An extension cannot read the computer's name or a browser profile's name; Chrome can give the signed-in account's email only behind a permission that warns at install.
+
+**Options.** Ask once (chosen). Read the profile's email (rejected: a warning at install, Chromium only, and an address is not a name). Do not group.
+
+**Decision.** The label plaintext gains `computer` and `profile`. Each browser profile asks once, as soon as it can read the account (right after making the key, or right after its approval opens it): which computer it is on, from the computers already known or a new name, and a name for the profile. Defaults are "<operating system> computer" and "Default", so dismissing the question costs nothing. `name` stays, equal to `computer`, for older readers. No new permission, nothing new the server can see.
+
+**Amended 2026-12-15T02:42:39+00:00 (audit of T-724).** A computer name is stored per browser profile, so renaming the computer from one profile split its group. Renaming the computer from a name the person gave now also sends a sealed inbox command `{"op":"rename","from","to"}` (ADR-060's inbox, docs/SYNC.md section 5) to every other device whose label names the old computer; a receiver whose computer is still `from` takes the new name, keeps its profile name and uploads, and anything else is ignored. The first naming sends none, because two computers that both still carry the default name are not one computer. Nothing new the server can see beyond one more opaque command.
+
+---
+
+## ADR-060: Copy and move tabs between devices through an encrypted inbox
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted. Task T-723, which delivers B-605 (send to device). Amends ADR-051's first release scope, which had no send-to-device.
+
+**Context.** Seeing another device's tabs was a pull. The approved design lets a person copy or move tabs between any windows on any of their devices, by Copy to… or by dragging.
+
+**Decision.** A per-device inbox on the sync server. A sender encrypts a command (open these addresses in that window, or close these tabs) with the account's data key, kind `command`, and posts it to the target's inbox; the target polls every 5 minutes and when a TabsPack page opens, applies it, marks it done and uploads. The server stores opaque blobs, 256 KB at most, 200 pending per device, for 14 days. A **move never removes the source before the copy is confirmed**: between two windows of this browser it is a native `tabs.move`; from another device it closes the source by command after the tabs exist here; to another device it closes the source only after the target has marked the open command done. A close removes a tab only when its address still sits where the command says, so a stale command cannot close the wrong tab. Opened tabs are created asleep with the same URL filtering as a restore.
+
+**What was given up.** A command waits for the target to be on and polling: minutes, not seconds. A window on another device is matched by its position, first address and tab count, and falls back to a new window when it has changed. Undo is offered only for changes inside this browser.
+
+---
+
+## ADR-061: Support messages carry a subject, a required email and attachments
+
+Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, owner's choice of Table R3 option A. Task T-725. Amends ADR-039.
+
+**Context.** A report we cannot answer is half a report, and "it looks wrong" without a screenshot is a guess. Attachments are also the most dangerous thing a public endpoint can accept.
+
+**Decision.** The form asks for a subject, a message and an email, all required, and accepts up to 3 files: PNG, JPEG, WebP or GIF up to 10 MB, MP4 or WebM up to 20 MB, 25 MB together. The type is decided by the file's first bytes, never its name, in the extension and again in the relay; SVG and everything else are refused. The relay strips location and camera metadata from JPEG and PNG, renames every file `attachment-N` with the extension of its real type, attaches it to the email and stores nothing. The relay still accepts the 1.3 payload. When the relay is unreachable the mail client fallback carries the text only, and says so.
+
+**Consequence.** PRIVACY.md 1.8 says an email address and any attached files are sent to support when the person presses Send, are kept only in the support mailbox, and are never stored by the relay. Metadata in WebP, GIF and video is not stripped: LIMITATIONS records it.
+
+---
+
+## ADR-062: The popup is a sync hub, and a tab clicked there opens in this window, asleep
+
+Date 2026-12-15 (written 2026-12-15T07:22:03+00:00). Status accepted, from the owner-approved preview [plans/sessions-redesign-preview-v5.html](plans/sessions-redesign-preview-v5.html). Task T-727. Amends ADR-009's popup (one click export) and extends ADR-057.
+
+**Context.** The product is moving from an export and import tool to a sync provider. The popup spent its space on a scope control, a format sentence, Export and Copy, while the other devices' tabs, the reason to sync, were a list that could only hand off to the manager.
+
+**Options.** Keep export in the popup and add the device list under it (rejected: two products in 360 px, two primary actions). Open a clicked tab in a new window through ADR-057's Open (rejected: a window per page for one tab). Open it in this window, loaded and in front, as the browser's own history menu does (rejected: breaks always asleep, ADR-058). Open it in this window, asleep, behind the tab in front (chosen).
+
+**Decision.** The popup shows the account and an honest status line, a compact banner per browser waiting to join, Save open tabs and Open TabsPack, then one row per other browser profile opening to its first four tabs. A tab click goes through the restore engine with `intoWindow` set to the current window, unloaded, unpinned, duplicates skipped, no placeholder page, and the popup says what happened. Signed out, the popup is a hero with Turn on sync. Export, import and Help are footer links to the manager; export stays on Sessions and the keyboard commands. The join banner cannot name the joining browser, because the request carries no label and adding one would tell the server a browser name (docs/SYNC.md section 7).
+
+**Consequence.** The popup no longer exports, so its toolbar badge after an export is gone (the keyboard commands keep theirs) and the smoke run checks the download from the Sessions page. Every other device's record is fetched once when the popup opens, for the tab counts, which is the same read the Sessions page makes.
+
+---
+
+## ADR-063: Anonymous usage counts through our relay, and site analytics after consent
+
+Date 2026-12-15 (written 2026-12-15T07:48:23+00:00). Status accepted, owner's decision of 2026-12-15. Task T-728. Supersedes ADR-005. Amends ADR-039 (a second path on the relay origin), ADR-040 (the site loads one thing from another server, after consent) and ADR-050 (the extension now has analytics, of a constrained kind).
+
+**Context.** ADR-005 chose no telemetry, accepting that quality and use would be judged from issue reports and store dashboards. Since then the product has grown from an exporter into a sync provider with a Sessions page, a popup hub, copy and move between devices and a support form, and nobody knows which of these people use, where sign in is abandoned, or whether the popup or the manager is where the work happens. The owner decided on 2026-12-15 to add product analytics in PostHog and GA4, on by default in Chrome and Edge with a clear switch, off in Firefox until the person opts in, and to change the privacy policy to say so. Sync stays end to end encrypted.
+
+**Options considered.**
+
+| | Cost |
+|---|---|
+| Keep no telemetry (ADR-005) | No new disclosure, no new path. Leaves every product question to guesswork, which the owner has decided is the larger cost |
+| Bundle the PostHog and GA4 SDKs in the extension | Not an option. MV3 forbids remote code, both SDKs fetch configuration and scripts, the keys would ship in the package, and every event would carry the person's IP to both vendors |
+| Call PostHog and GA4 directly from the extension with `fetch` | No SDK, but the PostHog token and the GA4 API secret would ship, both vendors would see the person's IP, and two new origins would need host permissions or would be refused by CORS |
+| **Send events to our own relay, which validates and forwards** | **Chosen.** One more path on an origin the extension already knows, no key in the package, the IP stripped before anything leaves Cloudflare, and one place where the allow list is enforced for every client version |
+
+**Decisions.**
+
+1. **What is collected.** An event name from a fixed list (installed, updated, daily_active, popup_opened, manager_opened, session_saved, session_restored, export_done, import_done, sync_signin_started, sync_signed_in, device_approved, tabs_copied, tabs_moved, support_sent, settings_changed, error_shown), each with at most a few properties whose values come from fixed lists: tab counts only as buckets (0, 1, 2-5, 6-20, 21-100, 100+), export and import formats, this browser or another, the support route, a setting's key and an error code. Each batch adds a random install id (`crypto.randomUUID`, kept locally, deleted when the switch goes off and replaced when it goes on), the extension version, the browser family (chrome, edge, firefox, other) and the interface language. The list lives in `src/core/analytics.ts` and, identically, in `server/support-worker/worker.js`; a unit test fails the build if they differ.
+2. **What never is.** No URL, title, host, email, sync account id, device or profile name, file name, exact count, free text or IP address. The extension drops unknown names, keys and values before storing; the relay refuses a whole batch containing any of them.
+3. **Defaults.** On by default where the build declares no data consent system (Chrome and Edge), off by default where the manifest declares Firefox's `data_collection_permissions` (decided from our own manifest, not a browser name, per AGENTS.md hard rule 2). In Firefox, turning the switch on calls `permissions.request({ data_collection: ["technicalAndInteraction"] })` through the adapter inside the click; declining leaves it off, and revoking it in Firefox stops sending. The switch is on Settings under Privacy, with one line of explanation and a link to the policy. It is not part of `Settings`, so Reset leaves the person's choice alone.
+4. **Transport.** Events are queued in `storage.local` (at most 50), a one shot alarm flushes them after 5 minutes, and `sendEvents` in `src/core/relay.ts` posts one batch to `RELAY_ORIGIN/v1/events`. The queue is deleted before the request, so a failure drops the batch with no retry. Nothing is queued while the switch is off. A daily alarm queues `daily_active` at most once per UTC day.
+5. **No new permission and no new install warning.** The relay origin stays an optional host permission. The route answers CORS for any origin, so a plain `fetch` from the service worker or a page succeeds without host access. Verified in Chromium by the smoke run, where the request is intercepted from the service worker. [Inference] Edge behaves as Chromium, and Firefox MV3 applies CORS the same way to extension requests without host permission; MANUAL-CHECKS row 14 confirms both against the deployed relay. The extension CSP has no `connect-src`, so nothing there needed to change. Lint is unchanged: the request is from `src/core/relay.ts` to `RELAY_ORIGIN`, the file and origin it already allows.
+6. **The relay.** `POST /v1/events`: JSON only, 12 KB cap, strict validation, its own rate limit binding `EVENTS_BURST` keyed `ev:<ip>`, then a 204 and, through `ctx.waitUntil`, a forward to PostHog's batch API (`https://us.i.posthog.com/batch/`, token from the secret `POSTHOG_PROJECT_TOKEN`, `distinct_id` the install id, `$process_person_profile: false`, `$geoip_disable: true`, `$lib: "tabspack-relay"`, no `$ip`) and to the GA4 Measurement Protocol (`G-7X7J3LR59W` as a plain variable, `api_secret` from the secret `GA4_API_SECRET`, `client_id` the install id, 25 events a request). Either destination is skipped when its secret is unset.
+7. **The website.** GA4 `G-DYV9JWXYMP`, with Consent Mode v2 defaulting every storage type to denied, an Accept or Reject card of equal weight, remembered in `localStorage`, and the tag requested only after Accept. Ads storage, ads user data and ads personalisation stay denied. `scripts/check-site.mjs` now fails on any remote load in a page and on any remote address in `site.js` other than Google's tag, and checks the denied default.
+
+**What was given up.**
+
+- "No analytics" and "no telemetry", in the extension and on the site. PRIVACY.md 1.9 says what replaced them, in its own section, and the store listings disclose User activity on Chrome and technical and interaction data on Firefox.
+- "Out of the box TabsPack cannot reach any address." It still holds no host permission at install and can read no site, but on Chrome and Edge it now sends counts to our relay by default.
+- Precision. Bucketed counts and no free text mean the counts say which features are used, not why. That is the point.
+- Integrity of the counts. Anyone can post well formed fake events to a public endpoint; the rate limit bounds the volume, and the counts are read as trends, never as an audit.
+
+**Consequence.** New `src/core/analytics.ts`, `src/background/analytics.ts`, five adapter methods (`dataConsentDeclared`, `hasDataCollection`, `requestDataCollection`, `removeDataCollection`, `uiLocale`), the route and its tests in the support worker, a smoke check with the switch on and off, MANUAL-CHECKS row 14, PRIVACY.md 1.9 with the site's privacy and cookie pages, the store listing's privacy answers, SECURITY.md rows for the route, and the lint i18n rule now skipping the browser's own `@@` messages. AGENTS.md hard rule 3, PLAN.md NFR-006 and NFR-009, and Table P8 change with it. Deploying needs the two secrets and `npm run relay:deploy`, documented in `server/support-worker/README.md`.

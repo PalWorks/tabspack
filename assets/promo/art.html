@@ -219,7 +219,7 @@ h1.long { font-size: 54px; }
   /* The five screenshots ------------------------------------------------ */
   const SLIDES = {
     1() {
-      copy("Every tab,<br>one file.", "Export every window, with its pinned tabs and its groups, in a single click.");
+      copy("Your tabs,<br>on every device.", "Save your open tabs, and see the tabs of your other browsers and computers, one click from the toolbar.");
       fan(640, 132, 5, 8);
       // A crowded browser behind the popup, drawn, because the popup is what
       // is captured and a popup floating in blue says nothing about tabs.
@@ -269,7 +269,7 @@ h1.long { font-size: 54px; }
       root.appendChild(el("div", { class: "flag", style: { left: px(ax + 6), top: px(ay - 46) } }, "How long since you last opened them"));
     },
     5() {
-      copy("Your tabs never leave this device.", "No account, no sync, no tracking, and nothing sent anywhere. Snapshots stay on this machine.",
+      copy("Your tabs stay on this device.", "Unless you turn on sync, and then only encrypted. No account needed. Snapshots stay on this machine.",
         `<div class="chips"><span>Free</span><span>Open source</span><span>No account</span></div>`);
       framed("snapshots.png", META.snapshots.card, { maxH: 560 });
     },

@@ -1,20 +1,20 @@
 {
   "title": "Privacy policy — TabsPack",
   "ogTitle": "TabsPack privacy policy",
-  "description": "TabsPack collects nothing unless you send a support message or sign in to optional sync, which is end to end encrypted. No analytics, no host permission at install. The full policy, version 1.7, dated 13 December 2026.",
+  "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off. No tabs, sites or email in counts. Version 1.9, 15 December 2026.",
   "crumb": "Privacy policy",
   "pageType": "WebPage",
   "published": "2026-09-24",
-  "modified": "2026-12-13",
-  "keywords": ["TabsPack privacy policy", "browser extension privacy", "no tracking tab manager", "data collection"],
+  "modified": "2026-12-15",
+  "keywords": ["TabsPack privacy policy", "browser extension privacy", "anonymous usage counts", "data collection"],
   "jsonld": {
     "@context": "https://schema.org",
     "@type": "PrivacyPolicy",
     "name": "TabsPack privacy policy",
     "url": "https://palworks.github.io/tabspack/privacy/",
-    "version": "1.7",
+    "version": "1.9",
     "datePublished": "2026-09-24",
-    "dateModified": "2026-12-13",
+    "dateModified": "2026-12-15",
     "inLanguage": "en",
     "publisher": { "@type": "Organization", "name": "palworks.ai", "url": "https://palworks.ai" }
   }
@@ -25,7 +25,7 @@
           <span class="eyebrow">Legal</span>
           <h1>Privacy policy</h1>
           <p class="page-meta">
-            Version 1.7, dated 13 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
+            Version 1.9, dated 15 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
             and Firefox, and to this website. This is both the plain answer and the policy the browser stores
             require.
           </p>
@@ -45,6 +45,7 @@
               <li><a href="#permissions">Permissions</a></li>
               <li><a href="#support">The support form</a></li>
               <li><a href="#sync">Sync</a></li>
+              <li><a href="#usage">Anonymous usage counts</a></li>
               <li><a href="#counted">Counted links</a></li>
               <li><a href="#third">Third parties</a></li>
               <li><a href="#site">This website</a></li>
@@ -56,23 +57,30 @@
           </div>
 
           <h2 id="short">The short version</h2>
-          <p>TabsPack makes network requests in only two cases, and only if you ask it to:</p>
+          <p>TabsPack makes network requests in three cases:</p>
           <ol>
-            <li><strong>Support.</strong> Pressing Send in the Support pane sends the message you wrote and read, to us.</li>
+            <li><strong>Support.</strong> Pressing Send on the Support page sends the subject, message and email address you typed, and any screenshots or recording you attached, to us.</li>
             <li><strong>Sync, optional and off until you sign in.</strong> If you sign in to sync, TabsPack uploads an
               encrypted copy of this browser's open tabs and downloads the encrypted copies of your other devices.
               They are encrypted on your device with a key that only your own devices hold, so our server cannot read your
               tabs. There is no passphrase to remember. See <a href="#sync">Sync</a>.</li>
+            <li><strong>Anonymous usage counts, which you can switch off.</strong> TabsPack counts which features are
+              used, such as "a session was saved", with a random number that identifies this installation and nothing
+              else. <strong>On Chrome and Edge this is on until you turn it off; on Firefox it is off until you turn it
+              on</strong>, and Firefox asks you first. Counts never include an address, a title, a site, an email
+              address, an account, a device or profile name, or anything you typed. See
+              <a href="#usage">Anonymous usage counts</a>.</li>
           </ol>
-          <p>Your browser asks your permission the first time for each, and saying no is fine.</p>
+          <p>Your browser asks your permission the first time for support and for sync, and saying no is fine. Usage counts have a switch in Settings, under Privacy.</p>
           <p>
             If you do not sign in to sync, <strong>your tabs are never sent anywhere</strong>, and nothing you do
             in TabsPack leaves the machine unless you export a file and send that file somewhere yourself.
           </p>
           <p>
-            There is no telemetry, no crash reporting, no advertising and no tracking of any kind. The only
-            account is the optional sync account, and it needs nothing but an email address. Nothing is collected
-            in the background, sold, shared or disclosed. The extension links no counted address; see
+            There is no crash reporting, no advertising and no tracking across sites. The only account is the
+            optional sync account, and it needs nothing but an email address. Apart from the usage counts, which
+            you can switch off, nothing is collected in the background. Nothing is sold, and nothing is shared or
+            disclosed except to the services named under <a href="#third">Third parties</a>. The extension links no counted address; see
             <a href="#counted">Counted links</a> for what that used to mean.
           </p>
 
@@ -87,12 +95,13 @@
                 <tr><th scope="row">Window position, size and state</th><td>To restore your layout</td><td>The same</td></tr>
                 <tr><th scope="row">Tab group title, colour and collapsed state</th><td>To restore your groups</td><td>The same</td></tr>
                 <tr><th scope="row">When you last looked at a tab, if your browser supplies it</th><td>To restore the same detail, and to show you which tabs you have not opened in months</td><td>The same. It is read on your machine and shown on your screen, and it is never sent anywhere</td></tr>
-                <tr><th scope="row">Favicon address, optional and off by default</th><td>Shown in the preview</td><td>The same. Imported favicon addresses are never fetched. Favicon addresses are no longer put in the sync copy of your tabs</td></tr>
-                <tr><th scope="row">When each open tab was opened, as far as TabsPack knows. Browsers do not say, so the extension keeps a small note in its local storage while it runs: for each open tab, the time it first saw it, whether that is exact, and its address. A tab already open when TabsPack was installed or updated is marked "at least"</th><td>To show how long a tab has been open, on the Devices pane and in the popup's device list</td><td>The note stays on this machine. The time (not the note) is also written into the files you export, your snapshots, the recovery copy and, encrypted, the sync copy of your tabs</td></tr>
-                <tr><th scope="row">The icon of a tab on another device, on Chrome and Edge</th><td>Shown next to the tab on the Devices pane</td><td>Read from the browser's own local icon cache, through the <code>favicon</code> permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead</td></tr>
-                <tr><th scope="row">Your settings and snapshots</th><td>To remember your preferences and saved sessions</td><td>Your browser's local extension storage, on this machine only</td></tr>
-                <tr><th scope="row">The recovery copy and your recent sessions, on from install and you can turn them off; automatic snapshots, only if you turn them on</th><td>So your tabs can be brought back after a crash, from one of your last five browser sessions, or from earlier in the day</td><td>Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced when your tabs change. Recent sessions are that copy as it stood when each of your last five browser sessions ended; the oldest goes when a new one arrives. Automatic snapshots keep the newest ones and remove older automatic ones; a snapshot you saved or renamed is never removed</td></tr>
-                <tr><th scope="row">The browser's recently closed list, only when you open it</th><td>To show you what you closed and reopen what you pick</td><td>Read on demand, never stored</td></tr>
+                <tr><th scope="row">Favicon address, optional and off by default</th><td>Kept in an export when you choose to</td><td>The same. Imported favicon addresses are never fetched. Favicon addresses are no longer put in the sync copy of your tabs</td></tr>
+                <tr><th scope="row">When each open tab was opened, as far as TabsPack knows. Browsers do not say, so the extension keeps a small note in its local storage while it runs: for each open tab, the time it first saw it, whether that is exact, and its address. A tab already open when TabsPack was installed or updated is marked "at least"</th><td>To show how long a tab has been open, on the Sessions page and in the popup's device list</td><td>The note stays on this machine. The time (not the note) is also written into the files you export, your snapshots, the recovery copy and, encrypted, the sync copy of your tabs</td></tr>
+                <tr><th scope="row">The icon of a tab on another device, on Chrome and Edge</th><td>Shown next to the tab on the Sessions page</td><td>Read from the browser's own local icon cache, through the <code>favicon</code> permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead</td></tr>
+                <tr><th scope="row">Your settings and saved sessions</th><td>To remember your preferences and saved sessions</td><td>Your browser's local extension storage, on this machine only</td></tr>
+                <tr><th scope="row">Your choice about usage counts, a random installation number, the day of the last daily count, and counts waiting to be sent</th><td>To honour the switch and to send counts in batches</td><td>Your browser's local extension storage. The number and the waiting counts are deleted the moment you turn the switch off</td></tr>
+                <tr><th scope="row">The computer and profile names you chose for sync, on a session you save</th><td>So a saved session says where it came from</td><td>In that saved session, on this machine, and in any file you export from it</td></tr>
+                <tr><th scope="row">The recovery copy, your recent sessions and automatic saves, always on (every 30 minutes by default, or the interval you choose)</th><td>So your tabs can be brought back after a crash, from one of your last five browser sessions, or from earlier in the day</td><td>Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced when your tabs change. Recent sessions are that copy as it stood when each of your last five browser sessions ended; the oldest goes when a new one arrives. Automatic saves keep the newest ones and remove older automatic ones; a session you saved or renamed is never removed</td></tr>
               </tbody>
             </table>
           </div>
@@ -134,20 +143,21 @@
               <thead><tr><th scope="col">Permission</th><th scope="col">Why it is needed</th></tr></thead>
               <tbody>
                 <tr><th scope="row"><code>tabs</code></th><td>To read the address and title of your open tabs. The extension cannot work without it</td></tr>
-                <tr><th scope="row"><code>storage</code></th><td>To save your settings, your snapshots, the recovery copy and your recent sessions, and, if you turn them on, automatic snapshots, on this machine</td></tr>
-                <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, and to take automatic snapshots on schedule when you have turned them on. With both off, nothing is scheduled</td></tr>
-                <tr><th scope="row"><code>favicon</code>, Chrome and Edge only</th><td>To show a tab's icon on the Devices pane from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead</td></tr>
+                <tr><th scope="row"><code>storage</code></th><td>To save your settings, your saved sessions, the recovery copy, your recent sessions and automatic saves, on this machine</td></tr>
+                <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, to take automatic saves on the interval you chose, and, only while you are signed in to sync, to check every 5 minutes for tabs you copied or moved to this device from another of yours</td></tr>
+                <tr><th scope="row"><code>favicon</code>, Chrome and Edge only</th><td>To show a tab's icon on the Sessions page from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead</td></tr>
                 <tr><th scope="row"><code>downloads</code></th><td>To write the export file you asked for</td></tr>
                 <tr><th scope="row"><code>tabGroups</code>, optional</th><td>Requested the first time you use a feature involving tab groups, and only then</td></tr>
-                <tr><th scope="row"><code>sessions</code>, optional</th><td>Requested only when you press Show recently closed, to read and reopen the browser's own list of what you closed</td></tr>
-                <tr><th scope="row"><code>https://tabspack-support.palworks.ai/*</code>, optional</th><td>Requested the first time you press Send in the Support pane, and only then. It is the address that receives the message</td></tr>
+                <tr><th scope="row"><code>https://tabspack-support.palworks.ai/*</code>, optional</th><td>Requested the first time you press Send in the Support page, and only then. It is the address that receives the message</td></tr>
                 <tr><th scope="row"><code>https://tabspack-sync.palworks.ai/*</code>, optional</th><td>Requested when you press Sign in for sync, and only then. It is the address that sends your sign-in code and stores the encrypted copies of your tabs. On Firefox, the same prompt asks for the data category "browsing activity", because your tabs are sent, even though they are encrypted</td></tr>
               </tbody>
             </table>
           </div>
           <p>
-            TabsPack asks for <strong>no</strong> host permission when you install it, so out of the box it
-            cannot reach any address at all. The only two it can ever be granted are
+            TabsPack asks for <strong>no</strong> host permission when you install it. The one address it reaches
+            without a permission is the usage counts route on <code>tabspack-support.palworks.ai</code>, which
+            answers any browser that asks, as a public web page does, and only while the usage counts switch is
+            on. The only two host permissions it can ever be granted are
             <code>tabspack-support.palworks.ai</code>, when you press Send, and <code>tabspack-sync.palworks.ai</code>,
             when you press Sign in. You can take either back at any time in your browser's extension settings. TabsPack still cannot read or modify
             the content of any web page, ever, because it injects no content script anywhere.
@@ -155,22 +165,32 @@
 
           <h2 id="support">The support form</h2>
           <p>
-            TabsPack has a Support pane. It is the one place where anything you write is meant to reach us, so it
+            TabsPack has a Support page. It is the one place where anything you write is meant to reach us, so it
             is worth being exact about how. There are two ways
             to send, and you choose.
           </p>
           <p>
             <strong>Send</strong> delivers the message to us directly. The first time, your browser asks whether
             TabsPack may connect to <code>tabspack-support.palworks.ai</code>. If you agree, the message is posted there
-            and forwarded to our inbox. Nothing else goes with it: no identifier, no account, no cookie, no
-            counter, no record of you having used the extension. We receive the message you wrote, and the
-            address you typed if you typed one.
+            and forwarded to our inbox. We receive the subject and message you wrote, the email address you typed
+            (required from version 1.8, so that we can answer you), and up to 3 files you chose to attach:
+            screenshots (PNG, JPEG, WebP or GIF) or a screen recording (MP4 or WebM). Nothing else goes with it:
+            no identifier, no account, no cookie, no counter, no record of you having used the extension.
           </p>
           <p>
-            <strong>Use my email app</strong> composes the same message and hands it to your own mail client
-            instead. TabsPack sends nothing and makes no request. This is also where Send falls back to if you
-            decline the permission, if you are offline, or if anything else goes wrong; if no mail app opens,
-            the message goes to your clipboard and the page says so. A message is never lost to a failure.
+            <strong>Attachments.</strong> Each file's type is checked from its contents, not its name, both in
+            TabsPack and again on arrival; anything else is refused. Before a JPEG or PNG is forwarded, its hidden
+            details are removed, such as where the picture was taken and which camera or phone took it. That is not
+            done for WebP, GIF or video files, so do not attach one whose hidden details you would rather keep to
+            yourself. Every file is renamed <code>attachment-1</code>, <code>attachment-2</code> and so on, so your own
+            file names do not reach us. The relay keeps no copy: the files and the message exist only as the email in
+            our support mailbox.
+          </p>
+          <p>
+            <strong>When Send cannot reach us,</strong> because you declined the permission, are offline, or anything
+            else went wrong, TabsPack composes the same text and hands it to your own mail client instead, and if no
+            mail app opens, puts it on your clipboard and says so. That route carries the text only, never the
+            attachments, and the page tells you. A message is never lost to a failure.
           </p>
           <p>
             What travels is what is on the screen and nothing else. If you leave the "include which browser I
@@ -196,9 +216,10 @@
               <tbody>
                 <tr><th scope="row">Your email address, to send you a 6 digit sign-in code and to identify your sync account</th><td>Yes</td></tr>
                 <tr><th scope="row">An encrypted copy of this browser's open tabs (addresses, titles, windows, groups, and when each tab was opened and last used, if known; no icon addresses), replaced each time it uploads</th><td>No. Encrypted on your device</td></tr>
-                <tr><th scope="row">An encrypted label for this device (the name you see, the browser, the operating system and the TabsPack version)</th><td>No. Encrypted on your device</td></tr>
+                <tr><th scope="row">An encrypted label for this device (the computer name and browser profile name you chose, the browser, the operating system and the TabsPack version)</th><td>No. Encrypted on your device</td></tr>
+                <tr><th scope="row">When you copy or move tabs to or from another device: an encrypted instruction for that device (the addresses and titles of those tabs, and which window), kept until that device carries it out, and for at most 14 days</th><td>No. Encrypted on your device. Our server sees only which of your devices sent it to which, its size, when, and whether it has been carried out</td></tr>
                 <tr><th scope="row">While a browser is being added: its public key, the public key of the device that approves it, and the data key encrypted for the new browser (an encrypted hand over, read once and deleted)</th><td>The public keys, yes. The encrypted hand over, no. Only the new browser can open it</td></tr>
-                <tr><th scope="row">Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved</th><td>Yes</td></tr>
+                <tr><th scope="row">Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved. A count of copy and move instructions each account sent in the last hour, kept under a scrambled account identifier for 2 days, to stop abuse</th><td>Yes</td></tr>
               </tbody>
             </table>
           </div>
@@ -216,6 +237,12 @@
             minutes. A dot on the TabsPack toolbar button shows when a browser is waiting. If you have no other
             browser to approve from, Start fresh deletes what the server holds and makes a new key; nothing is lost
             that your browsers do not upload again.
+          </p>
+          <p>
+            <strong>Copying and moving tabs between devices.</strong> Tabs you copy or move to another of your devices
+            travel as an encrypted instruction that waits on our server until that device picks it up, within minutes
+            while it is on. A move closes the original tabs only after the copy has arrived. A carried out instruction
+            is deleted after 7 days, one never picked up after 14.
           </p>
           <p>
             <strong>Private windows are never synced.</strong> Sync takes its own copy of your open tabs, at most
@@ -238,7 +265,7 @@
           <p>
             <strong>How to delete it.</strong> In TabsPack: Sign out deletes this device's copy and signs it out.
             Remove device deletes another device's copy and signs it out. Start fresh deletes every copy, the encryption key's
-            identifier and any pending requests. To have your sync account and email address deleted as well, ask through the Support pane
+            identifier and any pending requests. To have your sync account and email address deleted as well, ask through the Support page
             or a GitHub issue.
           </p>
           <p>
@@ -249,6 +276,61 @@
           <p>
             <strong>Price.</strong> Sync is free during launch. If it becomes paid, this policy and the store
             listings will say so before it happens.
+          </p>
+
+          <h2 id="usage">Anonymous usage counts</h2>
+          <p>
+            From version 1.9 of this policy, TabsPack counts how its features are used, so that we can tell what
+            people rely on and what nobody finds. It is designed so that no count can say anything about you, your
+            tabs or your browsing.
+          </p>
+          <p>
+            <strong>The switch.</strong> Settings, under Privacy, has a switch named "Share anonymous usage
+            counts". On Chrome and Edge it is on when you install TabsPack, and you can turn it off at any time. On
+            Firefox it is off when you install TabsPack; if you turn it on, Firefox asks you to allow "technical and
+            interaction data" first, and if you decline, it stays off. You can also take that consent back in
+            Firefox's own add-on settings, and TabsPack then sends nothing.
+          </p>
+          <p><strong>What is sent, all of it:</strong></p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Field</th><th scope="col">What it holds</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Installation number</th><td>A random number made on your device when counting starts, not derived from anything about you. Turning the switch off deletes it; turning it on again makes a new one, which cannot be linked to the old</td></tr>
+                <tr><th scope="row">Extension version</th><td>Such as 1.3.0</td></tr>
+                <tr><th scope="row">Browser family</th><td>Chrome, Edge, Firefox or other. Not the version</td></tr>
+                <tr><th scope="row">Interface language</th><td>Such as <code>en</code> or <code>pt-BR</code></td></tr>
+                <tr><th scope="row">Event</th><td>One name from a fixed list: installed, updated, active today, popup opened, a page of TabsPack opened (and which of its four pages), session saved, session opened, export done, import done, sync sign in started, signed in to sync, browser approved, tabs copied, tabs moved, support message sent, a setting changed, an error shown</td></tr>
+                <tr><th scope="row">A few details of the event</th><td>Each from a fixed list: a count of tabs as a range (1, 2 to 5, 6 to 20, 21 to 100, more than 100), never the exact number; an export or import format; whether tabs went to this browser or another of yours; how a support message went; which setting changed, by name only, never its value; and the code of an error, such as <code>sync_offline</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>What is never sent:</strong> any web address, page title, site name or host, any email address,
+            your sync account, any computer, device or profile name, any file name, anything you typed, the exact
+            number of your tabs, your IP address or anything else not in the table above. The extension checks
+            every event against the fixed list before storing it, and our relay checks it again and refuses a
+            batch containing anything else.
+          </p>
+          <p>
+            <strong>How it travels.</strong> Counts wait on your device for a few minutes and then go in one batch
+            to our relay at <code>tabspack-support.palworks.ai/v1/events</code>, a Cloudflare Worker. A batch that
+            fails is dropped, not retried. While the switch is off nothing is counted, nothing waits on your device
+            and nothing is sent. The relay passes each batch on to PostHog and Google Analytics <strong>without your
+            IP address</strong>: it sends the batch itself, so those services see Cloudflare's address, not yours,
+            and the relay keeps neither your address nor the batch. PostHog is told not to build a profile of a
+            person and not to look up a location. Neither script runs in the extension: TabsPack contains no code
+            from either.
+          </p>
+          <p>
+            <strong>Retention and use.</strong> PostHog and Google Analytics keep the counts under the retention
+            settings of our accounts with them, at most 14 months for Google Analytics. Counts are used only to
+            understand how TabsPack is used. They are not sold, not used for advertising, and not used to decide
+            anything about anyone, such as credit.
+          </p>
+          <p>
+            <strong>Sync stays end to end encrypted.</strong> Counts never contain your tabs or anything from the
+            encrypted sync copy, and turning counts on or off changes nothing about sync.
           </p>
 
           <h2 id="counted">Counted links</h2>
@@ -263,31 +345,38 @@
 
           <h2 id="third">Third parties</h2>
           <p>
-            No analytics vendor, no advertising network, no tracker, no sub processor of anything to do with
-            your tabs. The extension contains no third party script, font or remote resource: every byte a
+            No advertising network, no tracker across sites, no sub processor of anything to do with your
+            tabs. The extension contains no third party script, font or remote resource: every byte a
             TabsPack page loads comes from the package itself.
           </p>
-          <p>Two services carry a message you choose to send, or run sync if you sign in:</p>
+          <p>These services carry a message you choose to send, run sync if you sign in, or receive the anonymous usage counts while that switch is on:</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th scope="col">Service</th><th scope="col">What it handles</th><th scope="col">What it never sees</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Cloudflare (Workers, D1, R2)</th><td>Receives a support message at <code>tabspack-support.palworks.ai</code> and passes it on, keeping no copy and no log of it, and counting each delivered message by kind and time only, for 400 days. If you sign in to sync, stores your email address and the encrypted copies at <code>tabspack-sync.palworks.ai</code></td><td>Your tabs, device names or settings in readable form</td></tr>
+                <tr><th scope="row">Cloudflare (Workers, D1, R2)</th><td>Receives a support message at <code>tabspack-support.palworks.ai</code> and passes it on with its attachments, keeping no copy and no log of them, and counting each delivered message by kind and time only, for 400 days. If you sign in to sync, stores your email address, the encrypted copies and any encrypted copy or move instructions at <code>tabspack-sync.palworks.ai</code></td><td>Your tabs, device names or settings in readable form</td></tr>
                 <tr><th scope="row">Resend</th><td>Delivers a support message to our inbox as email, and sends sync sign-in codes to the address you typed</td><td>The same</td></tr>
+                <tr><th scope="row">PostHog (US region)</th><td>The anonymous usage counts described under <a href="#usage">Anonymous usage counts</a>, from our relay</td><td>Your IP address, your tabs, sites, email address or anything that names you or your devices</td></tr>
+                <tr><th scope="row">Google Analytics</th><td>The same counts, from our relay; and on this website, visits, only if you press Accept on the cookie banner</td><td>The same, for the extension. For this website, see <a href="#site">This website</a></td></tr>
               </tbody>
             </table>
           </div>
           <p>
-            If you use the mail client route for support and do not sign in to sync, neither is involved and
-            TabsPack makes no request at all.
+            If you use the mail client route for support, do not sign in to sync and turn usage counts off (or
+            leave them off on Firefox), none is involved and TabsPack makes no request at all.
           </p>
 
           <h2 id="site">This website</h2>
           <p>
-            This site is static HTML hosted on GitHub Pages. It sets no cookies, runs no analytics script, embeds
-            nothing, and loads no font, script, stylesheet or image from any other server. There is nothing to
-            consent to, which is why there is no consent banner. The <a href="../cookies/">cookie notice</a>
-            says the same thing at greater length, because some jurisdictions expect a page with that title.
+            This site is static HTML hosted on GitHub Pages. It loads nothing from any other server
+            <strong>unless you press Accept</strong> on its cookie banner. Then, and only then, it loads Google
+            Analytics (measurement id <code>G-DYV9JWXYMP</code>), which sets its own <code>_ga</code> cookies to
+            count visits and pages. Google Consent Mode starts with every kind of storage denied, and advertising
+            storage and signals stay denied after Accept, because this site runs no ads. Press Reject, or answer
+            nothing, and nothing from Google loads. Your answer is remembered in your browser's local storage,
+            which is not a cookie and is never sent; the footer's Cookie choice lets you change it, and changing
+            to Reject deletes the <code>_ga</code> cookies. The <a href="../cookies/">cookie notice</a> has the
+            details.
           </p>
           <p>
             GitHub serves the pages and, like any web server, processes the request: your IP address, the page
@@ -300,7 +389,10 @@
           <p>
             Data protection law gives you rights of access, correction, erasure, portability and objection.
             They apply to personal data a company holds about you. Unless you send a support message or sign in to
-            sync, we hold none: there is no identifier, no profile and no log of your use of the extension.
+            sync, we hold no name, email address or profile. While usage counts are on, PostHog and Google
+            Analytics hold counts under a random installation number that we cannot connect to you; turning the
+            switch off stops them at once, and turning it on again starts a new number. If you want the counts
+            for your number deleted, the number is shown nowhere, so the simplest way is to turn the switch off.
           </p>
           <p>
             A support message you chose to send us is kept in an inbox in order to answer it. If you sign in to
@@ -315,7 +407,7 @@
           </p>
 
           <h2 id="children">Children</h2>
-          <p>TabsPack collects nothing from anyone, of any age, unless they send a support message or sign in to sync, and neither is directed at children.</p>
+          <p>TabsPack collects nothing from anyone, of any age, except the anonymous usage counts described above, which carry nothing that identifies a person, and what they send when they send a support message or sign in to sync. None of it is directed at children.</p>
 
           <h2 id="changes">Changes to this policy</h2>
           <p>
@@ -346,12 +438,23 @@
             the browser's local cache with no network request, and a local note of when each open tab was opened, which
             appears as <code>openedAt</code> in exports, snapshots, the recovery copy and the encrypted sync copy. Favicon
             addresses are no longer included in the sync copy. The sync copy gains no new kind of data beyond those
-            times. Decision records ADR-053 and ADR-055.
+            times. Decision records ADR-053 and ADR-055. Version 1.9 adds anonymous usage counts, a new
+            transmission: a random installation number, the extension version, browser family, interface language
+            and events from a fixed list with counts as ranges, sent through our relay to PostHog and Google
+            Analytics without your IP address. They are on by default on Chrome and Edge and off by default on
+            Firefox, with a switch in Settings. This website gains Google Analytics, loaded only after you press
+            Accept on a cookie banner. Decision record ADR-063. Version 1.8 asks for an email address with every support
+            message, so that we can answer it, and lets you attach up to 3 screenshots or a recording, checked by their
+            contents, with hidden location and camera details removed from JPEG and PNG, and stored only as the email
+            in our support mailbox (ADR-061). It adds the computer and profile names you choose to the encrypted device
+            label (ADR-059), and encrypted instructions to copy or move tabs between your own devices, held on our
+            server for at most 14 days (ADR-060). The recovery copy and automatic saves are now always on, and still
+            never leave your machine (ADR-058).
           </p>
 
           <h2 id="contact">Contact</h2>
           <p>
-            Use the Support pane inside TabsPack, write to
+            Use the Support page inside TabsPack, write to
             <a href="mailto:support@palworks.ai">support@palworks.ai</a>, or raise a
             <a href="https://github.com/PalWorks/tabspack/issues">GitHub issue</a>. For a security concern,
             follow the <a href="../security/">security page</a> instead.

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Words for sync, shared by the popup's Other devices section and the
- * manager's Devices pane, task T-719. Every sentence comes from `_locales`;
+ * manager's Settings and Sessions pages, task T-719. Every sentence comes from `_locales`;
  * times are the browser's own locale formatting, never English spelled here.
  */
-import type { CachedDevice, SyncProblem } from "../../core/sync/state.js";
+import type { SyncProblem } from "../../core/sync/state.js";
 import type { SyncError } from "../../core/sync/transport.js";
 import { el } from "./dom.js";
 import { t } from "./i18n.js";
@@ -27,25 +27,6 @@ export function clock(when: number, now = Date.now()): string {
   return sameDay
     ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
     : date.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
-export function deviceName(device: CachedDevice): string {
-  return device.label?.name || t("syncUnnamedDevice");
-}
-
-/** "Chrome on Linux", or the browser alone when the platform said nothing. */
-export function browserOnOs(browser: string, os: string): string {
-  if (browser && os) return t("syncBrowserOnOs", browser, os);
-  return browser || os;
-}
-
-/** The second line of a device row: what it is, and how fresh. */
-export function deviceMeta(device: CachedDevice, now = Date.now()): string {
-  const parts: string[] = [];
-  const what = device.label ? browserOnOs(device.label.browser, device.label.os) : "";
-  if (what) parts.push(what);
-  parts.push(device.updatedAt ? t("syncUpdatedAgo", ago(device.updatedAt, now)) : t("syncNeverUpdated"));
-  return parts.join(" · ");
 }
 
 /**
@@ -111,20 +92,24 @@ export interface JoinRequestView {
 /**
  * One banner per browser waiting to join, with the number it should be
  * showing: Approve is the primary action, Not me the other. The same banner in
- * the popup and in the Devices pane.
+ * the popup and on Settings; the popup's is the compact one of T-727, which
+ * puts the number in its one line ("Approve if it shows 05"). The request
+ * carries no browser or system name, because the server is not allowed to
+ * know them (docs/SYNC.md section 7), so neither banner can say which browser.
  */
 export function renderJoinRequests(
   container: HTMLElement,
   requests: JoinRequestView[],
   act: (request: JoinRequestView, approve: boolean, button: HTMLButtonElement) => void,
+  options: { compact?: boolean } = {},
 ): void {
   container.replaceChildren();
   container.hidden = requests.length === 0;
   for (const request of requests) {
-    const banner = el("div", { class: "sync-request", attrs: { role: "group", "aria-labelledby": `sync-request-${request.joinId}` } });
+    const banner = el("div", { class: options.compact ? "sync-request compact" : "sync-request", attrs: { role: "group", "aria-labelledby": `sync-request-${request.joinId}` } });
     const words = el("div", { class: "sync-request-words" });
-    words.appendChild(el("p", { class: "sync-request-title", text: t("syncRequestTitle"), attrs: { id: `sync-request-${request.joinId}` } }));
-    words.appendChild(el("p", { class: "sync-request-hint", text: t("syncRequestHint") }));
+    words.appendChild(el("p", { class: "sync-request-title", text: t(options.compact ? "popupRequestTitle" : "syncRequestTitle"), attrs: { id: `sync-request-${request.joinId}` } }));
+    words.appendChild(el("p", { class: "sync-request-hint", text: options.compact ? t("popupRequestHint", request.number) : t("syncRequestHint") }));
     const number = el("p", {
       class: "sync-number sync-request-number",
       text: request.number,
@@ -251,10 +236,12 @@ function same(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
 /**
  * A 16px icon for a tab: the letter at once, replaced by the cached icon if
  * the browser has a real one. `faviconUrl` is the adapter's, null on Firefox.
+ * `letters` replaces the host's first letter, for the Sessions page's title
+ * initials (T-722).
  */
-export function tabAvatar(url: string, faviconUrl: (pageUrl: string) => string | null): HTMLElement {
+export function tabAvatar(url: string, faviconUrl: (pageUrl: string) => string | null, letters?: string): HTMLElement {
   const host = hostOf(url);
-  const letter = (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  const letter = letters ?? (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
   const avatar = el("span", { class: "tab-avatar", text: letter, attrs: { "aria-hidden": "true" } });
   const src = /^https?:/.test(url) ? faviconUrl(url) : null;
   if (!src) return avatar;

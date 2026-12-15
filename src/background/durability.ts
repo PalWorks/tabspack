@@ -4,8 +4,8 @@
  * the browser starts, when an alarm fires, and when a setting changes.
  *
  * Every entry point reads the settings afresh, because the worker keeps
- * nothing between wakes. When both features are off, a tab event costs one
- * storage read and nothing else.
+ * nothing between wakes. Both features are always on since ADR-058, and the
+ * automatic series' alarm period is the interval in minutes.
  */
 import type { BrowserAdapter } from "../core/adapter/types.js";
 import {

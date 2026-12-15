@@ -82,6 +82,16 @@ async function detectBrowser(): Promise<{ name: string; version: string }> {
   return { name: label, version: match[2] ?? "unknown" };
 }
 
+/**
+ * Our own manifest's Firefox data consent block, or undefined in a build that
+ * declares none. The Chrome and Edge manifests have no such block, so this is
+ * a property of the package rather than a guess about the browser.
+ */
+function geckoConsent(): unknown {
+  const manifest = browser.runtime.getManifest() as { browser_specific_settings?: { gecko?: { data_collection_permissions?: unknown } } };
+  return manifest.browser_specific_settings?.gecko?.data_collection_permissions;
+}
+
 export const realAdapter: BrowserAdapter = {
   async platform(): Promise<PlatformInfo> {
     const detected = await detectBrowser();
@@ -159,6 +169,13 @@ export const realAdapter: BrowserAdapter = {
   async removeTabs(tabIds: number[]): Promise<void> {
     if (tabIds.length === 0) return;
     await browser.tabs.remove(tabIds);
+  },
+
+  async moveTabs(tabIds: number[], to: { windowId: number; index: number }): Promise<RawTab[]> {
+    if (tabIds.length === 0) return [];
+    // One tab answers a tab, several answer an array: both browsers, as documented.
+    const moved = await browser.tabs.move(tabIds, { windowId: to.windowId, index: to.index });
+    return (Array.isArray(moved) ? moved : [moved]) as RawTab[];
   },
 
   /**
@@ -276,6 +293,50 @@ export const realAdapter: BrowserAdapter = {
       // access, which the caller handles the same way as a declined prompt.
       return false;
     }
+  },
+
+  dataConsentDeclared(): boolean {
+    return geckoConsent() !== undefined;
+  },
+
+  async hasDataCollection(categories: string[]): Promise<boolean> {
+    if (geckoConsent() === undefined) return true;
+    try {
+      return await browser.permissions.contains({ data_collection: categories });
+    } catch {
+      // Firefox 115 to 139 predate data consent and reject the key. The switch
+      // in Settings is then the only consent there is to hold.
+      return true;
+    }
+  },
+
+  async requestDataCollection(categories: string[]): Promise<boolean> {
+    if (geckoConsent() === undefined) return true;
+    let pending: Promise<boolean>;
+    try {
+      pending = browser.permissions.request({ data_collection: categories });
+    } catch {
+      // Same as above: a Firefox with no consent system has nothing to ask.
+      return true;
+    }
+    try {
+      return await pending;
+    } catch {
+      return false;
+    }
+  },
+
+  async removeDataCollection(categories: string[]): Promise<void> {
+    if (geckoConsent() === undefined || typeof browser.permissions.remove !== "function") return;
+    try {
+      await browser.permissions.remove({ data_collection: categories });
+    } catch {
+      /* nothing held, or a Firefox that predates the key */
+    }
+  },
+
+  uiLocale(): string {
+    return browser.i18n?.getMessage("@@ui_locale") ?? "";
   },
 
   async isAllowedIncognitoAccess(): Promise<boolean> {

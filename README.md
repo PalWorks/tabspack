@@ -7,7 +7,7 @@
 [![Spec](https://img.shields.io/badge/format-tabspack%20v1%20draft-lightgrey)](docs/SPEC.md)
 [![Browsers](https://img.shields.io/badge/browsers-Chrome%20%7C%20Edge%20%7C%20Firefox-informational)](PLAN.md#5-browsers)
 
-> **Project status: 1.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm), and 1.1.0 is pending review there as an update.** Milestones M0 to M9 are done. 1.1.0 adds the export preview, automatic snapshots, crash recovery, recent sessions and the snapshot tools, and is the first version Edge and AMO will receive. The extension exports your tabs to `.tabspack.json`, a URL list or the clipboard, imports a pack back, reads the export files of seven other tab tools, restores 200 tabs without taking the browser down, saves named snapshots, and has keyboard commands, settings, a theme and a translation layer. The cross browser matrix is green on Chrome, Edge and Firefox, there is a public site with the legal pages, and a support form that reaches us without a mail client.
+> **Project status: 1.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm), and 1.1.0 is pending review there as an update.** Milestones M0 to M9 are done. 1.1.0 adds the export preview, automatic snapshots, crash recovery, recent sessions and the snapshot tools, and is the first version Edge and AMO will receive. The extension exports your tabs to `.tabspack.json`, a URL list or the clipboard, imports a pack back, reads the export files of seven other tab tools, restores 200 tabs without taking the browser down, keeps saved sessions, and has keyboard commands, settings, a theme and a translation layer. The next release, 1.3.0, adds optional encrypted sync, one Sessions page with copy and move between devices, always-on saving and support attachments: see the CHANGELOG. The cross browser matrix is green on Chrome, Edge and Firefox, there is a public site with the legal pages, and a support form that reaches us without a mail client.
 >
 > What is left is what a machine cannot do: [the manual checks](docs/MANUAL-CHECKS.md), and the Edge and Firefox submissions, which each need a developer account. The [`tabspack` npm package](https://www.npmjs.com/package/tabspack) is published. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -41,28 +41,28 @@ TabsPack is that format, plus the reference extension that reads and writes it.
 
 Working today:
 
-- **Export** the current window, all windows or the selected tabs, to `.tabspack.json`, a plain URL list or the clipboard.
+- **One Sessions page.** Open now lists every browser profile on every computer you sync, then its windows, then its tabs, each with when it was opened, its site icon, its address and how long it has been open; then your Recent sessions and your Saved ones. Tick any tabs, on any device, and Save, Export or Copy them to any window. Drag tabs onto a window to copy them, hold Shift to move them, and every result shows in one bar at the bottom, green, red or grey, with Undo where it can be undone. ADR-056.
+- **Export** all open tabs, a window, a saved session or just the tabs you ticked, to `.tabspack.json`, a plain URL list or flat JSON, from the Export icon.
 - **Captured faithfully:** window position and state, tab order, pinned tabs, the active tab, muted and unloaded tabs, opener relationships, and tab groups with title, colour and collapsed state.
 - **Filters** for duplicates, non web pages, pinned tabs, tab age, a wildcard exclude list and sorting, with every dropped tab named in the report.
-- **See which tabs died months ago.** The export pane groups your open tabs by when you last looked at them, and can leave out anything untouched for a month, three months, six months or a year. It never guesses: a pinned tab is never called old, and a tab the browser gives no date for is counted separately and never dropped.
+- **See which tabs died months ago.** The export panel can leave out anything untouched for a month, three months, six months or a year, and the Sessions page shows how long each tab has been open. It never guesses: a pinned tab is never called old, and a tab the browser gives no date for is counted separately and never dropped.
 **Website:** <https://palworks.github.io/tabspack/> &nbsp;·&nbsp; **Privacy:** <https://palworks.github.io/tabspack/privacy/>
 
-- **Your tabs stay on your machine unless you choose to sync.** No account needed, no telemetry, and no host permission at install, so out of the box TabsPack cannot reach any address. It makes a request only when you ask: a support message you write and press Send on, or optional sync after you sign in, each behind the browser's own permission prompt. `npm run lint` enforces that exactly two files in the source can make a request, each to its own address.
-- **Import and preview** a pack before anything opens: a tree of windows, groups and tabs, with per row selection, that stays responsive at 5000 tabs.
-- **Restore without freezing the browser.** Tabs are created inactive, in throttled batches, and unloaded by default, so a 200 tab pack costs almost nothing until you open a tab. The one tab you land on in each window loads, and the rest wait for you.
+- **Your tabs stay on your machine unless you choose to sync.** No account needed and no host permission at install, so TabsPack can read no site. Your tabs leave only with optional sync, end to end encrypted, after you sign in; a support message goes only when you press Send. Anonymous usage counts (feature names, never addresses, titles or email) go to our own relay while the switch in Settings is on: on by default in Chrome and Edge, off by default in Firefox (ADR-063). `npm run lint` enforces that exactly two files in the source can make a request, each to its own address.
+- **Import** a pack with the Import icon: it lands in Saved, where you can expand it window by window before anything opens.
+- **Restore without freezing the browser.** Open creates every tab asleep, always, so a 200 or 2000 tab session costs almost nothing until you click a tab. The one tab you land on in each window loads, and the rest wait for you. There is no setting for it, by design: ADR-058.
 - **Suspended tabs come back as pages, not as placeholders.** A tab parked by The Great Suspender, Tiny Suspender, Auto Tab Discard or a fork of any of them is read back to the address it stands for, on export and on import, and the count is reported. Without this, a session full of suspended tabs exports as a list of pages no browser will reopen.
 - **Told, never guessed.** Every validation failure carries the path into the file and a suggested fix, and every restore reports what was skipped, already open, ungrouped or impossible to open. Addresses no extension may open are listed on a page of their own instead of vanishing.
 
 - **Import from other tools.** Tab Session Manager, Session Buddy JSON and CSV, OneTab, Markdown link lists, browser bookmark exports, flat JSON and plain lists of addresses, all detected by what is in the file rather than by its name. Each import states what the source format could not carry.
-- **Search and select** in the preview, for taking part of a pack rather than all of it.
 
-- **Snapshots**, saved locally, named and tagged, for the days when you do not want to think about where a file went. Export one to a file, or add a file as a snapshot without opening a single tab. Compare any snapshot with the one before it, tidy runs of identical ones, find the addresses that keep turning up, and combine several into one.
-- **Automatic protection.** A recovery copy of your open tabs, on from install, means a crash, or a browser that starts without your tabs, ends with TabsPack showing you what is missing and restoring it from the preview. Automatic snapshots run hourly, every four hours or daily, skip the times nothing changed, and keep the newest ten. Recent sessions keep your last five browser sessions, to preview, export or keep as a snapshot.
-- **Preview what you export.** The export pane shows the tabs the file will hold, as the same tree the import preview uses, and a tab you untick is left out.
+- **Saved sessions**, kept locally, for the days when you do not want to think about where a file went. Rename, export or delete one, combine several into one, and find and remove duplicate tabs (open here, inside saved sessions, or whole sessions that repeat) from one Duplicates button.
+- **Always-on protection.** A recovery copy of your open tabs means a crash, or a browser that starts without your tabs, ends with TabsPack offering to reopen what is missing, asleep. Automatic saves run every 30 minutes by default (5 minutes to a week, or your own interval), skip the times nothing changed, and keep the newest ten. Recent keeps your last five browser sessions. None of it can be switched off, because nobody is better off without it: ADR-058.
 - **Keyboard commands** for exporting all windows, exporting this window and saving a snapshot, with no page in the way.
-- **Optional encrypted sync, free during launch.** See the open tabs of your other browsers and computers and open them here, through the import preview. Sign in with your email and a 6 digit code; there is no passphrase: your first browser makes the encryption key, and each further browser is approved with one click on a browser that already syncs, after both show the same 2 digit number. Your tabs and device names are encrypted before anything leaves, so the server cannot read them. Each browser uploads only its own copy, at most every 5 minutes and only when its tabs changed, and private windows are never synced. Sign out, remove a device or Start fresh at any time. Off until you sign in. ADR-051, ADR-053, [docs/SYNC.md](docs/SYNC.md).
+- **Optional encrypted sync, free during launch.** See the open tabs of your other browsers and computers, grouped by computer and browser profile with names you choose once, open them here asleep, and copy or move tabs between any of their windows: a move closes the original only after the copy has arrived. Sign in with your email and a 6 digit code; there is no passphrase: your first browser makes the encryption key, and each further browser is approved with one click on a browser that already syncs, after both show the same 2 digit number. Your tabs and device names are encrypted before anything leaves, so the server cannot read them. Each browser uploads only its own copy, at most every 5 minutes and only when its tabs changed, and private windows are never synced. Sign out, remove a device or Start fresh at any time. Off until you sign in. ADR-051, ADR-053, ADR-059, ADR-060, [docs/SYNC.md](docs/SYNC.md).
 
-- **Settings, a theme and translations.** Every default, filter and restore policy in one place, light or dark or whatever the system says, and every string the interface shows read from `_locales`.
+- **Support from inside the extension.** A subject, a message, your email so we can answer, and up to 3 screenshots or a recording, checked by their contents and with location details stripped from JPEG and PNG before they reach us. ADR-061.
+- **A short Settings page, a theme and translations.** Sync, automatic saving and your keyboard shortcut; one icon that cycles System, Light and Dark; every string read from `_locales`.
 
 Deliberately not in scope: accounts for anything but sync, AI features and bookmark management. Send a tab to another device and paid sync are planned for later. See [PLAN.md](PLAN.md) section 7.
 
@@ -109,9 +109,12 @@ import { read, write, validate } from "tabspack";
 One source tree, two manifests, no server, no network, one runtime dependency.
 
 ```
-popup            launcher: counts, one click export, import hands off to the manager
-manager page     everything else, on one rail: export, import and preview and
-                 restore, snapshots, settings, support, about. All file work
+popup            sync hub: account and sync status, approve a joining browser,
+                 save open tabs, other devices' tabs to open here; files hand
+                 off to the manager
+manager page     everything else, on one rail: Sessions (open now on every
+                 device, recent, saved, export, import, copy and move),
+                 settings, support, about. All file work
 service worker   keyboard commands, badge, and writing a file when asked by one
 placeholder page addresses a restore could not open, as inert text
 ```
@@ -174,9 +177,9 @@ Then load it unpacked:
 The sync server is live at `tabspack-sync.palworks.ai`, so a local build talks to it with no setup:
 
 1. On each device: `git pull`, `npm install`, `npm run build`, then load `dist/chrome` or `dist/firefox` as above. A second browser profile on one machine works as a second device too.
-2. On the first device, open the popup or the manager's Devices pane, press Sign in, allow the browser's prompt, enter your email and the 6 digit code it receives. This device makes the encryption key.
-3. On the second device, sign in with the same email and the code. It shows a 2 digit number and "Waiting for approval". On the first device a banner shows the same number: press Approve.
-4. Once approved, change a tab on the first device, wait up to 5 minutes, then open the popup on the second. The first device appears under Other devices; Open here goes through the import preview.
+2. On the first device, open the popup or the manager's Settings page, turn on Sync, allow the browser's prompt, enter your email and the 6 digit code it receives. This device makes the encryption key, then asks once which computer it is on and what to call this browser profile.
+3. On the second device, sign in with the same email and the code. It shows a 2 digit number and "Waiting for approval". On the first device a banner shows the same number: press Approve. The second device then asks for its computer and profile names too; pick the same computer if it is the same machine.
+4. Once approved, change a tab on the first device, wait up to 5 minutes, then open the popup on the second. The first device appears under Open now on the Sessions page. Tick a tab there and Copy to a window here, or drag it with Shift held to move it; the original closes once the copy has arrived.
 
 The full check, including Not me, Start fresh, sign out, remove device and private windows, is row 7 of [docs/MANUAL-CHECKS.md](docs/MANUAL-CHECKS.md); record the result there. `npm run sync:tally` shows the server's account and device counts (needs `server/sync-worker/.env`, which is not in the repository).
 
@@ -261,7 +264,7 @@ New here? Read in this order: this file, then [PLAN.md](PLAN.md), then [docs/DOM
 
 ## Privacy
 
-Unless you sign in to sync, TabsPack sends nothing about your tabs anywhere. It has no telemetry, needs no account, requests no host permission at install, and an export never contains cookies, tokens, form data or storage contents. It makes a request in two cases only: the Support pane's Send button, which sends the message you wrote, and optional sync, which sends your tabs end to end encrypted so the server cannot read them. Your browser asks you first for each. See [PRIVACY.md](PRIVACY.md), which is also the privacy policy the stores require.
+Unless you sign in to sync, TabsPack sends nothing about your tabs anywhere. It needs no account, requests no host permission at install, and an export never contains cookies, tokens, form data or storage contents. It makes a request in three cases: the Support page's Send button, which sends the message you wrote; optional sync, which sends your tabs end to end encrypted so the server cannot read them; and anonymous usage counts, which carry event names from a fixed list and tab counts as ranges, never an address, title, site, email or device name, and go through our relay to PostHog and Google Analytics without your IP address. Usage counts are on by default in Chrome and Edge and off by default in Firefox, with a switch in Settings under Privacy. The website loads Google Analytics only after you press Accept on its cookie banner. See [PRIVACY.md](PRIVACY.md), version 1.9, which is also the privacy policy the stores require.
 
 ## Contributing
 

@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import {
   ALARM_AUTO,
   ALARM_RECOVERY,
+  AUTO_MIN_PERIOD_MINUTES,
   AUTO_TAG,
+  autoPeriodMinutes,
   OFFER_KEY,
   PENDING_KEY,
   RECENT_KEEP,
@@ -27,12 +29,13 @@ import {
   scheduleRecovery,
   writeRecovery,
 } from "../../src/core/durability.js";
-import { DEFAULT_SETTINGS, type Settings } from "../../src/core/settings.js";
+import { DEFAULT_SETTINGS, loadSettings, type Settings } from "../../src/core/settings.js";
 import { listSnapshots, renameSnapshot, saveSnapshot } from "../../src/core/snapshots.js";
-import { onAlarm, onStartup, onTabsChanged } from "../../src/background/durability.js";
+import { onAlarm, onSettingsChanged, onStartup, onTabsChanged } from "../../src/background/durability.js";
 import { createFakeAdapter, tab, window_, type FakeAdapter } from "../tools/fake-adapter.js";
 
-const ON: Settings = { ...DEFAULT_SETTINGS, recoveryCopy: true, autoSnapshotHours: 1, autoSnapshotKeep: 3 };
+const ON: Settings = { ...DEFAULT_SETTINGS, recoveryCopy: true, autoSnapshotMinutes: 60, autoSnapshotKeep: 3 };
+/** A settings object that still says off. Since ADR-058 nothing reads it as off. */
 const OFF: Settings = { ...DEFAULT_SETTINGS, recoveryCopy: false };
 
 function browserWith(count: number, prefix = "a", storage: Record<string, unknown> = {}): FakeAdapter {
@@ -53,11 +56,11 @@ test("the recovery copy is on from install, with nothing to agree to first", () 
   assert.equal(DEFAULT_SETTINGS.recoveryCopy, true);
 });
 
-test("turned off, the recovery copy writes and schedules nothing", async () => {
+test("ADR-058: a stored off does not stop the recovery copy", async () => {
   const adapter = browserWith(3);
-  assert.equal(await writeRecovery(adapter, OFF), "off");
-  assert.equal(await scheduleRecovery(adapter, OFF), false);
-  assert.equal(adapter.alarms.size, 0);
+  assert.equal(await writeRecovery(adapter, OFF), "written");
+  assert.equal(await scheduleRecovery(adapter, OFF), true);
+  assert.ok(adapter.alarms.has(ALARM_RECOVERY));
 });
 
 test("the copy is written once, and not again until the tabs change", async () => {
@@ -127,11 +130,11 @@ test("a restart the browser restored itself offers nothing", async () => {
   assert.equal(await readOffer(adapter), null);
 });
 
-test("with the copy off, a start sets nothing aside", async () => {
+test("ADR-058: a start sets the copy aside even when the stored settings say off", async () => {
   const adapter = browserWith(3);
   await writeRecovery(adapter, ON, 1000);
-  assert.equal(await beginStartup(adapter, OFF), false);
-  assert.deepEqual(await readRecent(adapter), []);
+  assert.equal(await beginStartup(adapter, OFF), true);
+  assert.equal((await readRecent(adapter)).length, 1);
   assert.equal((await adapter.storageGet({ [OFFER_KEY]: null as unknown }))[OFFER_KEY], null);
 });
 
@@ -163,6 +166,20 @@ test("the rolling limit removes the oldest automatic snapshots and never a manua
   assert.equal((await readAutoState(adapter)).removed, 2);
 });
 
+test("a stored keep count above the page's 50 deletes no automatic snapshot on the next run", async () => {
+  // Kept from before ADR-058, when up to 100 could be kept.
+  const adapter = browserWith(2, "a", { settings: { ...ON, autoSnapshotKeep: 60 } });
+  const settings = await loadSettings(adapter);
+  assert.equal(settings.autoSnapshotKeep, 60);
+  for (let run = 0; run < 55; run += 1) {
+    setTabs(adapter, 3 + run);
+    await runAutoSnapshot(adapter, settings, 1000 * (run + 1));
+  }
+  const autos = (await listSnapshots(adapter)).filter((meta) => meta.tags.includes(AUTO_TAG));
+  assert.equal(autos.length, 55, "all 55 kept under a stored 60");
+  assert.equal((await readAutoState(adapter)).removed, 0);
+});
+
 test("naming an automatic snapshot takes it out of the series", async () => {
   const adapter = browserWith(2);
   await runAutoSnapshot(adapter, ON, 1000);
@@ -172,15 +189,48 @@ test("naming an automatic snapshot takes it out of the series", async () => {
   assert.equal(renamed?.tags.includes(AUTO_TAG), false);
 });
 
-test("alarms follow the settings", async () => {
+test("the automatic alarm runs every autoSnapshotMinutes, and is always set", async () => {
   const adapter = browserWith(1);
   await reconcileAlarms(adapter, ON);
   assert.equal(adapter.alarms.get(ALARM_AUTO)?.periodInMinutes, 60);
-  await reconcileAlarms(adapter, { ...ON, autoSnapshotHours: 24 });
-  assert.equal(adapter.alarms.get(ALARM_AUTO)?.periodInMinutes, 1440);
+  for (const minutes of [5, 15, 30, 1440, 10080, 7]) {
+    await reconcileAlarms(adapter, { ...ON, autoSnapshotMinutes: minutes });
+    assert.equal(adapter.alarms.get(ALARM_AUTO)?.periodInMinutes, minutes, String(minutes));
+  }
   await scheduleRecovery(adapter, ON);
-  await reconcileAlarms(adapter, { ...OFF, autoSnapshotHours: 0 });
-  assert.equal(adapter.alarms.size, 0);
+  await reconcileAlarms(adapter, OFF);
+  assert.equal(adapter.alarms.get(ALARM_AUTO)?.periodInMinutes, 30, "the default, never cleared");
+  assert.ok(adapter.alarms.has(ALARM_RECOVERY), "a stored off no longer drops a pending copy");
+});
+
+test("the alarm period never goes under the browsers' one minute floor", () => {
+  assert.equal(AUTO_MIN_PERIOD_MINUTES, 1);
+  assert.equal(autoPeriodMinutes({ autoSnapshotMinutes: 1 }), 1);
+  assert.equal(autoPeriodMinutes({ autoSnapshotMinutes: 0.2 }), 1);
+  assert.equal(autoPeriodMinutes({ autoSnapshotMinutes: 0 }), 30);
+  assert.equal(autoPeriodMinutes({ autoSnapshotMinutes: Number.NaN }), 30);
+});
+
+test("an alarm already at the right period is not recreated, so the next save is not pushed back", async () => {
+  const adapter = browserWith(1);
+  await reconcileAlarms(adapter, ON);
+  let created = 0;
+  const original = adapter.alarmCreate.bind(adapter);
+  adapter.alarmCreate = async (name, when) => {
+    created += 1;
+    await original(name, when);
+  };
+  await reconcileAlarms(adapter, ON);
+  assert.equal(created, 0);
+});
+
+test("a settings change from a 1.3 install migrates the interval and sets the alarm in minutes", async () => {
+  const adapter = browserWith(1, "a", { settings: { autoSnapshotHours: 4, recoveryCopy: false } });
+  await onSettingsChanged(adapter);
+  assert.equal(adapter.alarms.get(ALARM_AUTO)?.periodInMinutes, 240);
+  const off = browserWith(1, "a", { settings: { autoSnapshotHours: 0 } });
+  await onSettingsChanged(off);
+  assert.equal(off.alarms.get(ALARM_AUTO)?.periodInMinutes, 30, "automatic saving that was off is now every 30 minutes");
 });
 
 test("a new browser session is noticed by the first tab event, even if onStartup never fires", async () => {

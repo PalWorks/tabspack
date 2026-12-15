@@ -63,6 +63,13 @@ export const RECOVERY_DELAY_MINUTES = 0.5;
  * report tabs that are about to reappear.
  */
 export const STARTUP_DELAY_MINUTES = 0.5;
+/**
+ * The shortest repeating alarm asked for. Chromium refuses a period under 30
+ * seconds and Firefox one under a minute [Unverified: Firefox's floor as
+ * documented on MDN, not measured here], so one minute is safe in both, and it
+ * is also the shortest interval the Settings page allows.
+ */
+export const AUTO_MIN_PERIOD_MINUTES = 1;
 
 /** The tag that makes a snapshot automatic, and so part of the rolling series. */
 export const AUTO_TAG = "auto";
@@ -108,7 +115,7 @@ async function read<T>(adapter: BrowserAdapter, key: string): Promise<T | null> 
 
 /* The recovery copy, B-102 ------------------------------------------------- */
 
-export type RecoveryWrite = "off" | "pending" | "empty" | "unchanged" | "written";
+export type RecoveryWrite = "pending" | "empty" | "unchanged" | "written";
 
 /**
  * Writes the rolling copy if the tabs changed. Never writes an empty session:
@@ -117,7 +124,7 @@ export type RecoveryWrite = "off" | "pending" | "empty" | "unchanged" | "written
  * matters.
  */
 export async function writeRecovery(adapter: BrowserAdapter, settings: Settings, now = Date.now()): Promise<RecoveryWrite> {
-  if (!settings.recoveryCopy) return "off";
+  // Always on since ADR-058: there is no off to check.
   if (await read<boolean>(adapter, PENDING_KEY)) return "pending";
   const session = await captureAll(adapter, settings, now);
   const counts = countSession(session);
@@ -142,8 +149,7 @@ export async function writeRecovery(adapter: BrowserAdapter, settings: Settings,
  * the browser's own restore cannot overwrite the evidence. The same copy joins
  * the recent sessions.
  */
-export async function beginStartup(adapter: BrowserAdapter, settings: Settings): Promise<boolean> {
-  if (!settings.recoveryCopy) return false;
+export async function beginStartup(adapter: BrowserAdapter, _settings: Settings): Promise<boolean> {
   const copy = await read<RecoveryRecord>(adapter, RECOVERY_KEY);
   if (!copy) return false;
   await adapter.storageSet({ [PREVIOUS_KEY]: copy, [PENDING_KEY]: true, [RECENT_KEY]: rollRecent(await readRecent(adapter), copy) });
@@ -256,7 +262,7 @@ export async function readPrevious(
 
 /* Automatic snapshots, B-101 ----------------------------------------------- */
 
-export type AutoRun = "off" | "empty" | "unchanged" | "full" | "written";
+export type AutoRun = "empty" | "unchanged" | "full" | "written";
 
 export async function readAutoState(adapter: BrowserAdapter): Promise<AutoState> {
   return (await read<AutoState>(adapter, AUTO_STATE_KEY)) ?? { removed: 0 };
@@ -270,7 +276,6 @@ export async function readAutoState(adapter: BrowserAdapter): Promise<AutoState>
  * says why, which the Snapshots pane shows.
  */
 export async function runAutoSnapshot(adapter: BrowserAdapter, settings: Settings, now = Date.now()): Promise<{ outcome: AutoRun; removed: string[] }> {
-  if (settings.autoSnapshotHours <= 0) return { outcome: "off", removed: [] };
   const state = await readAutoState(adapter);
   const session = await captureAll(adapter, settings, now);
   const counts = countSession(session);
@@ -311,29 +316,30 @@ export async function runAutoSnapshot(adapter: BrowserAdapter, settings: Setting
 
 /* Alarms --------------------------------------------------------------------- */
 
+/** The automatic series' alarm period for these settings, never under the browsers' floor. */
+export function autoPeriodMinutes(settings: Pick<Settings, "autoSnapshotMinutes">): number {
+  const minutes = settings.autoSnapshotMinutes;
+  if (!Number.isFinite(minutes) || minutes <= 0) return 30;
+  return Math.max(AUTO_MIN_PERIOD_MINUTES, Math.round(minutes));
+}
+
 /**
- * Brings the alarms in line with the settings: the automatic series has a
- * repeating alarm when it is on and none when it is off, and a pending
- * recovery write is dropped when the copy is turned off. Called on install, on
+ * Brings the automatic series' repeating alarm in line with the interval. The
+ * series and the recovery copy are always on since ADR-058, so there is always
+ * an alarm. An alarm already at the right period is left alone, so a settings
+ * change elsewhere does not push the next snapshot back. Called on install, on
  * start, and whenever the settings change.
  */
 export async function reconcileAlarms(adapter: BrowserAdapter, settings: Settings): Promise<void> {
-  const period = settings.autoSnapshotHours * 60;
+  const period = autoPeriodMinutes(settings);
   const current = await adapter.alarmGet(ALARM_AUTO);
-  if (period <= 0) {
-    if (current) await adapter.alarmClear(ALARM_AUTO);
-  } else if (current?.periodInMinutes !== period) {
+  if (current?.periodInMinutes !== period) {
     await adapter.alarmCreate(ALARM_AUTO, { delayInMinutes: period, periodInMinutes: period });
-  }
-  if (!settings.recoveryCopy) {
-    await adapter.alarmClear(ALARM_RECOVERY);
-    await adapter.storageRemove([PENDING_KEY]);
   }
 }
 
 /** A tab changed: write the copy once things are quiet, if nothing is already scheduled. */
-export async function scheduleRecovery(adapter: BrowserAdapter, settings: Settings): Promise<boolean> {
-  if (!settings.recoveryCopy) return false;
+export async function scheduleRecovery(adapter: BrowserAdapter, _settings: Settings): Promise<boolean> {
   if (await adapter.alarmGet(ALARM_RECOVERY)) return false;
   await adapter.alarmCreate(ALARM_RECOVERY, { delayInMinutes: RECOVERY_DELAY_MINUTES });
   return true;

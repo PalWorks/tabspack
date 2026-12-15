@@ -20,7 +20,7 @@ Where knowledge lives, so nothing is inferred twice. Read the file that owns a q
 | How do I load, build, release, roll back, add an adapter, change the format | [PLAYBOOK.md](PLAYBOOK.md) | |
 | What is tested, how, and what must be green before a release | [TESTING.md](TESTING.md) | |
 | How should an agent behave in this repository | [../AGENTS.md](../AGENTS.md) | |
-| What data leaves the machine | [../PRIVACY.md](../PRIVACY.md) | Short answer: nothing about your tabs unless you sign in to sync, and then only encrypted |
+| What data leaves the machine | [../PRIVACY.md](../PRIVACY.md) | Short answer: nothing about your tabs unless you sign in to sync, and then only encrypted; anonymous usage counts while their switch is on (ADR-063) |
 | Where does a user facing string live | `_locales/en/messages.json`. Nothing in `src/ui/` spells an English sentence: ADR-022 |
 | What goes to the stores, and what do I answer a reviewer | [store/listing.md](store/listing.md) and [store/submission.md](store/submission.md) | An improvised justification. PLAN.md Table P8 is the source |
 | What exactly do I paste into each dashboard field | [../store_listing.md](../store_listing.md), the name, summary, description, permission justifications, privacy answers and artwork, in dashboard order | Writing it again in the dashboard |
@@ -28,6 +28,7 @@ Where knowledge lives, so nothing is inferred twice. Read the file that owns a q
 | What carries a support message, and what does it hold | [../server/support-worker/README.md](../server/support-worker/README.md) | The extension, which holds no key |
 | How sync works between the extension and its server: routes, limits, storage, encryption, client behaviour | [SYNC.md](SYNC.md), the sync contract. Change it first, in the same commit as both sides. ADR-051 | The code on either side, which is built against it |
 | What has been explored but not agreed | [proposals/](proposals/) | The roadmap, which carries only agreed work |
+| How an agreed piece of work is being built, step by step | [plans/](plans/), one build brief per change, linked from its ROADMAP rows | The ADRs, which win where the two disagree |
 | How do I report a vulnerability | [../SECURITY.md](../SECURITY.md) | |
 | How do other programs read and write the format | [../packages/tabspack/README.md](../packages/tabspack/README.md), the npm package, built from `src/package/index.ts` | A second implementation, which is exactly what it avoids |
 | What changed and when | [../CHANGELOG.md](../CHANGELOG.md) | |

@@ -1,26 +1,105 @@
-/* Popup. 360px wide, content height, never scrolls in the default state. */
+/*
+ * Popup, a sync hub (T-727, docs/plans/sessions-redesign-preview-v5.html).
+ * 360px wide, content height. Every target is at least 40px.
+ */
 
 html {
   width: 360px;
+  max-width: 100%;
 }
 
 body.popup {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow-x: hidden;
 }
 
-/* Theme and settings, side by side at the right of the bar, 40px each. */
-.app-bar {
-  padding-top: var(--space-1);
-  padding-bottom: var(--space-1);
-}
-
-.app-bar-actions {
+/* The account, its status line, theme and settings. */
+.p-head {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  margin-right: calc(var(--space-2) * -1);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-dense);
+  font-weight: 700;
+}
+
+.avatar.on {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.avatar img {
+  display: block;
+  border-radius: 4px;
+}
+
+.avatar [hidden] {
+  display: none;
+}
+
+.who {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.who-name {
+  overflow: hidden;
+  font-size: var(--text-dense);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.who-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.who-line > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.dot[data-dot="ok"] {
+  background: var(--success);
+}
+
+.dot[data-dot="busy"] {
+  background: var(--accent);
+}
+
+.dot[data-dot="warn"] {
+  background: var(--warn);
 }
 
 .popup main {
@@ -30,127 +109,71 @@ body.popup {
   padding: var(--space-3);
 }
 
-.summary {
-  margin: 0;
-  font-size: var(--text-caption);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+/* Signed out: one reason, one button. */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  text-align: center;
 }
 
-/*
- * The format is a setting people choose once, so it reads as a sentence under
- * the actions rather than a form field beside them: "Saves as TabsPack file",
- * the format underlined with a chevron, like a link that opens a menu. It is
- * still a native select, so the keyboard and screen readers get a real one.
- */
-.format-row {
-  justify-content: space-between;
+.hero[hidden] {
+  display: none;
+}
+
+.hero-marks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.hero-title {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+
+.hero-lead {
+  max-width: 280px;
+  margin: 0;
+  font-size: var(--text-dense);
+  color: var(--text-muted);
+}
+
+.hero .btn-primary {
+  margin-top: var(--space-1);
+}
+
+/* Save open tabs and Open TabsPack, evenly split. */
+.actions {
+  display: flex;
   gap: var(--space-2);
 }
 
-.format-line {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.actions .btn {
+  flex: 1 1 0;
   min-width: 0;
-  font-size: var(--text-caption);
-  color: var(--text-muted);
-}
-
-.format-lead {
-  white-space: nowrap;
-}
-
-.inline-select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  border-radius: var(--radius-control);
-  color: var(--text);
-}
-
-.inline-select select {
-  appearance: none;
-  field-sizing: content;
-  height: auto;
-  min-width: 0;
-  min-height: 40px;
-  padding: 2px 18px 2px 4px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: inherit;
-  font-size: var(--text-caption);
-  font-weight: 500;
-  text-decoration: underline dotted;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.inline-select svg {
-  position: absolute;
-  right: 3px;
-  pointer-events: none;
-}
-
-.inline-select:hover,
-.inline-select:focus-within {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.inline-select:hover select {
-  text-decoration-style: solid;
-  text-decoration-color: currentColor;
-}
-
-/*
- * Gecko draws no text decoration on a select, measured in Firefox 156, so the
- * underline there is a dotted bottom border. It runs under the chevron too.
- */
-@supports (-moz-appearance: none) {
-  .inline-select select {
-    border-bottom: 1px dotted var(--border-strong);
-    border-radius: var(--radius-control) var(--radius-control) 0 0;
-  }
-
-  .inline-select:hover select {
-    border-bottom-style: solid;
-    border-bottom-color: currentColor;
-  }
-}
-
-/* Copy is the other way out, so it is quiet: a word, not a box. */
-.btn-quiet {
   height: 40px;
   padding: 0 var(--space-2);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--text-caption);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-dense);
 }
 
-.btn-quiet:hover:not([disabled]) {
-  background: var(--surface);
-  color: var(--accent);
+.actions .btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/*
- * Export leads and import sits beside it, because those are the two things a
- * person opens this popup to do. Export keeps the width it earns from its own
- * count; import is sized to its word and matched to the primary height, so the
- * pair reads as one action row rather than a button with an afterthought.
- */
-.actions #export {
-  flex: 1 1 auto;
-  min-width: 0;
+.actions .btn-primary {
+  width: auto;
+  font-weight: 600;
 }
 
-.actions #import {
-  flex: 0 0 auto;
-  height: var(--control-h-primary);
-  padding: 0 var(--space-4);
+.report:empty {
+  display: none;
 }
 
 /* A start that lost tabs, B-102: one line and one button, above everything. */
@@ -158,11 +181,14 @@ body.popup {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--warn-edge);
   border-radius: var(--radius-control);
   background: var(--warn-soft);
+}
+
+.recovery-line[hidden] {
+  display: none;
 }
 
 .recovery-text {
@@ -172,44 +198,15 @@ body.popup {
   color: var(--text);
 }
 
-/*
- * T-719. Other devices, like a browser's own device menu: one row per device,
- * a 40px target, opening in place to show its first tabs. Rows are not links:
- * tabs open through the manager's import preview, never from here.
- */
-.sync {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
-
-.sync-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.sync-title {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.btn-quiet.sync-manage {
-  height: 40px;
-  color: var(--accent);
-}
-
 .sync-note {
   margin: 0;
   font-size: var(--text-caption);
   color: var(--text-muted);
+}
+
+.sync-note[hidden],
+.sync-action[hidden] {
+  display: none;
 }
 
 .sync-action {
@@ -217,106 +214,189 @@ body.popup {
   width: 100%;
 }
 
-.sync-list,
-.sync-tab-list {
-  list-style: none;
+/*
+ * Tabs from other devices, like a browser's own history menu: one 40px row per
+ * browser profile, opening in place to its first tabs, each a button that
+ * opens that page here, asleep.
+ */
+.hub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 calc(var(--space-2) * -1);
+}
+
+.hub[hidden] {
+  display: none;
+}
+
+.hub-title {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-1);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
-.sync-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.hub-empty,
+.hub-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption);
+  color: var(--text-muted);
 }
 
-.sync-device {
+.hub-dev,
+.hub-tab,
+.hub-more {
   appearance: none;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
   width: 100%;
-  min-height: 40px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.sync-device:hover {
-  border-color: var(--border-strong);
+.hub-dev {
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
 }
 
-.sync-device[aria-expanded="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.hub-dev:hover,
+.hub-tab:hover,
+.hub-more:hover {
+  background: var(--surface);
 }
 
-.sync-device-name {
-  font-size: var(--text-dense);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.sync-device-meta {
-  font-size: var(--text-caption);
+.hub-dev-icon {
+  flex: none;
   color: var(--text-muted);
 }
 
-.sync-device[data-read="unreadable"] .sync-device-meta,
-.sync-device[data-read="rolled_back"] .sync-device-meta {
+.hub-dev-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.hub-dev-name {
+  overflow: hidden;
+  font-size: var(--text-dense);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hub-dev-meta {
+  overflow: hidden;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hub-dev[data-read] .hub-dev-meta {
   color: var(--warn);
 }
 
-.sync-tabs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-1) var(--space-1);
+.hub-dev .bmark {
+  width: 16px;
+  height: 16px;
 }
 
-.sync-tab {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-height: 40px;
-  padding: var(--space-1) 0;
-  min-width: 0;
-}
-
-.sync-tab-words {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.sync-tab-meta {
-  font-size: var(--text-micro);
+.hub-chev {
+  flex: none;
   color: var(--text-muted);
 }
 
-.sync-tab-meta-exact {
-  display: none;
+@media (prefers-reduced-motion: no-preference) {
+  .hub-chev {
+    transition: transform var(--dur-fast) var(--ease);
+  }
+}
+
+.hub-dev[aria-expanded="true"] .hub-chev {
+  transform: rotate(90deg);
+}
+
+.hub-tabs {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--space-1) 30px;
+}
+
+.hub-tab {
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-dense);
+}
+
+.hub-tab[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.hub-tab .tab-avatar {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 0;
+  font-size: 9px;
+  letter-spacing: -0.02em;
+}
+
+.hub-tab-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hub-tab-host {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hub-more {
+  align-self: flex-start;
+  width: auto;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  color: var(--accent);
+  font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 .tab-avatar {
-  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: var(--text-micro);
   font-weight: 700;
   line-height: 1;
 }
@@ -331,43 +411,40 @@ body.popup {
   height: 16px;
 }
 
-.sync-tab-title {
-  font-size: var(--text-caption);
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sync-tab-url {
-  font-size: var(--text-micro);
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sync-tabs-note {
-  margin: 0;
-  font-size: var(--text-caption);
-  color: var(--text-muted);
-}
-
-.sync-tab-actions {
+/* Export or import a file, and Help: small, at the bottom. */
+.foot {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--border);
 }
 
-.sync-tab-actions .btn {
-  flex: 1 1 0;
+.foot-btn {
+  min-width: 0;
   height: 40px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
   font-size: var(--text-dense);
 }
 
+.foot-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foot-btn:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
 /*
- * T-720. A browser waiting to join: a banner at the very top of the popup,
- * with the number to compare and two evenly split 40px buttons. And this
- * browser waiting to be approved: the number, large, inside Other devices.
+ * T-720. A browser waiting to join: a banner at the very top, compact in the
+ * popup (T-727): the number, one line, and two evenly split 40px buttons. And
+ * this browser waiting to be approved: its number, large.
  */
 .sync-requests {
   display: flex;
@@ -387,11 +464,10 @@ body.popup {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--accent);
-  border-left-width: 4px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
 }
 
 .sync-request-words p {
@@ -405,7 +481,6 @@ body.popup {
 }
 
 .sync-request-hint {
-  margin-top: 2px;
   font-size: var(--text-caption);
   color: var(--text-muted);
 }
@@ -418,20 +493,27 @@ body.popup {
 
 .sync-request-actions .btn {
   flex: 1 1 0;
+  width: auto;
   height: 40px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-dense);
+}
+
+.sync-request-actions .btn-secondary {
+  background: var(--bg);
 }
 
 .sync-number {
   margin: 0;
-  padding: var(--space-1) var(--space-3);
+  padding: 2px var(--space-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
-  background: var(--accent-soft);
+  background: var(--bg);
   color: var(--text);
-  font-size: 28px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0.08em;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -444,8 +526,11 @@ body.popup {
 }
 
 .sync-join .sync-number {
-  font-size: 40px;
   min-width: 96px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--accent-soft);
+  font-size: 40px;
+  line-height: 1.15;
 }
 
 .sync-join-title {

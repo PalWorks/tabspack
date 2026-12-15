@@ -11,11 +11,11 @@ TabsPack is a browser extension with no runtime dependencies beyond one polyfill
 | Context | File | Lives for | What belongs here |
 |---|---|---|---|
 | Service worker (background) | `src/background/sw.ts` | Event to event, terminated when idle | Keyboard commands, badge, opening the manager page. It writes a file directly for an export command, which is bounded work. No long lived state, because the worker is killed |
-| Popup | `src/ui/popup/` | While open, closes on focus loss | One click export, tab count, an import button that hands off to the manager page and a gear that opens settings. Never a file dialog, never a long task |
-| Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Import, preview, selection, restore, snapshot list. All file input and output. This is where the product actually lives |
-| Settings and About | `src/ui/manager/settings-panel.ts` | While open | Two panes of the manager page, not a page of their own: a setting that belongs to a task lives with that task, and these hold what belongs to none. Written the moment it changes, no Save button, because a settings page with one invents a state where what you see is not what is in force. ADR-028 |
-| Devices | `src/ui/manager/devices-panel.ts` | While open | A pane of the manager page, added by T-718 to ask whether cross-device tabs were worth building (ADR-050). ADR-051 retires that question and its counted link; from T-719 the cross-device surface is sync, section 11 |
-| Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that can make a request, and only after the browser has granted the relay's host: ADR-035, ADR-039 |
+| Popup | `src/ui/popup/` | While open, closes on focus loss | The sync hub of T-727, ADR-062: the account and its status line, approving a joining browser, Save open tabs, and the other devices' tabs, each opened here through the restore engine. Files hand off to the manager page. Never a file dialog, never a long task |
+| Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Four pages on one rail, ADR-056: Sessions (open tabs on every synced device, recent and saved sessions, choosing, copy and move, export, import, open asleep), Settings, Support, About. All file input and output |
+| Settings and About | `src/ui/manager/settings-panel.ts`, `sync-panel.ts`, `about-panel.ts` | While open | Two pages of the manager: Settings holds sync (sign in, approvals, devices by computer and profile), automatic saving and the shortcut; nothing that turns protection off (ADR-058) |
+| Sessions | `src/ui/manager/sessions-page.ts` with `sessions-model.ts`, `sessions-dialogs.ts`, `export-panel.ts`, `feedback-bar.ts` | While open | The page of ADR-056. Reads this browser through the adapter and other devices through `openDevice`; moves tabs through `core/transfer.ts`; reports every action in one feedback bar |
+| Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that sends a message, and only after the browser has granted the relay's host: ADR-035, ADR-039. Usage counts go to the same relay from the worker, without a host permission: ADR-063 |
 | Placeholder page | `src/ui/placeholder/` | Until the user closes the tab | Lists the addresses a restore could not open, as inert text. Opened by a restore, never by the user |
 
 The single most important placement decision: **import and export do not live in the popup**. A popup closes when the file picker takes focus, which is the most common cause of broken import in the extensions we studied. The popup is a launcher.
@@ -33,6 +33,7 @@ src/
     commands.ts           what each keyboard command does
     save-file.ts          writing a file from the background: blob, data URL, page
     durability.ts         tab, start and alarm listeners for M9: ADR-048
+    analytics.ts          install, update and daily events, and the flush alarm: ADR-063
   core/
     adapter/              the only code allowed to touch browser.*
       types.ts            BrowserAdapter interface, Raw* shapes, Capabilities
@@ -62,9 +63,13 @@ src/
     urls.ts               which addresses an extension may open, and why not
     rating.ts             when to ask for a rating, and when to stop: ADR-036
     restore.ts            Session to browser state, throttle and discard policy
-    relay.ts              one of the two files permitted to make a request: ADR-039
+    relay.ts              one of the two files permitted to make a request: support (ADR-039) and usage counts (ADR-063)
+    analytics.ts          usage counts: the allow list, buckets, the queue and the switch, no request of its own: ADR-063
     sync/                 optional encrypted sync, contract in docs/SYNC.md: ADR-051
       transport.ts        the other file permitted to make a request, to SYNC_ORIGIN only
+      names.ts            computer and profile names inside the label: ADR-059
+      inbox.ts            commands between devices, applied and confirmed: ADR-060
+    transfer.ts           copy and move tabs between windows and devices: ADR-060
     support.ts            composes the support message, and carries no tab data
     unsuspend.ts          a suspender's wrapper read back to the real page: ADR-023
     adapters/             foreign format readers, one file per source
@@ -93,20 +98,27 @@ src/
       save.ts             Blob plus downloads API, anchor fallback, clipboard
       notify.ts           the toolbar badge and tooltip, from any surface: ADR-033
       groups-callout.ts   the tabGroups permission offer, where it is lost: ADR-030
+      naming-card.ts      asks once for the computer and profile names: ADR-059
     popup/
-      popup.ts            launcher: counts, scope, one primary action
+      popup.ts            the shell: theme, Save open tabs, the footer links
+      sync-section.ts     the sync hub: account, status, approvals, other
+                          devices' tabs opened here asleep: T-727, ADR-062
+      hub-model.ts        the status line's rules, tested on their own
       popup.css
     manager/
-      manager.ts          the shell and the export task
-      import-panel.ts     file intake, validation display, restore controls
-      preview-tree.ts     the virtualised windows, groups and tabs tree
-      snapshot-panel.ts   save, list, rename, tag, export and delete snapshots,
-                          and compare, tidy, overlap and combine them: B-103, B-201
-      recovery-panel.ts   the recovery offer, and the Automatic protection
-                          card with recent sessions: B-101, B-102, B-104
-      settings-panel.ts   the Settings and About panes: ADR-028
-      support-panel.ts    compose, send through the relay, fall back: ADR-039
-      devices-panel.ts    the same route for the cross-device question: ADR-050
+      manager.ts          the shell: four pages on one rail, the theme icon, hashes
+      sessions-page.ts    Open now, Recent and Saved, choosing, Copy to, drag,
+                          open asleep, duplicates, combine: T-722, ADR-056, ADR-057
+      sessions-model.ts   the pure rules the page uses, tested on their own
+      sessions-dialogs.ts the Duplicates dialog and the Copy to list
+      export-panel.ts     the export panel and every export setting in it
+      feedback-bar.ts     the one bar for choosing and for every result
+      recovery-panel.ts   the recovery offer, now reopening asleep: B-101, B-102
+      settings-panel.ts   automatic saving, the shortcut, reset: ADR-058
+      sync-panel.ts       the two-line sign in, approvals, devices by computer
+                          and profile
+      support-panel.ts    subject, email, attachments, send or fall back: ADR-061
+      about-panel.ts      version, what's new, privacy
       rating-panel.ts     the ask, built once per pane, never a modal: ADR-036
       manager.css         the manager's own styles, on top of shared/base.css
     placeholder/
@@ -282,13 +294,13 @@ Why TypeScript: the published JSON Schema is generated from `src/types/tabspack.
 
 ## 10. What is deliberately absent
 
-Two servers. `server/support-worker/` exists to hold a mail key the extension must not ship, receives only what a user typed into the Support pane, and stores nothing. `server/sync-worker/` exists only for people who sign in to sync, and stores opaque encrypted records it cannot read (section 11). No analytics. No message passing to other extensions. No content scripts, because nothing needs to run inside a page. No `<all_urls>`, and no host permission at all until a user grants one. No remote code, which is also a hard store policy requirement.
+Two servers. `server/support-worker/` exists to hold a mail key the extension must not ship, receives only what a user typed into the Support pane, and stores nothing; since T-728 it also takes anonymous usage counts at `/v1/events`, checks them against the allow list, and forwards them without the IP address to PostHog and GA4 (ADR-063). `server/sync-worker/` exists only for people who sign in to sync, and stores opaque encrypted records it cannot read (section 11). No analytics SDK in the package: usage counts are built in `src/core/analytics.ts`, queued in local storage, flushed by the worker's alarm through `src/core/relay.ts`, and only the relay talks to PostHog and Google (ADR-063). No message passing to other extensions. No content scripts, because nothing needs to run inside a page. No `<all_urls>`, and no host permission at all until a user grants one. No remote code, which is also a hard store policy requirement.
 
 Exactly two files in `src/` may make a request, `src/core/relay.ts` and `src/core/sync/transport.ts`, each only with `fetch` and each only to its own origin. `scripts/lint.mjs` fails the build on any transport anywhere else, and on `XMLHttpRequest`, `EventSource`, `WebSocket` or `importScripts` even there. Each address is written in four places (its source constant, both manifests and its worker's route), and a lint rule fails the build if they disagree.
 
 ## 11. Sync
 
-Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. The contract between the extension and the server, routes, limits, storage, encryption and client behaviour, is [SYNC.md](SYNC.md), and it is the authority: this section only places sync in the architecture.
+Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. Updated 2026-12-14T20:12:52+00:00 for T-723 and T-724 (ADR-059, ADR-060). The contract between the extension and the server, routes, limits, storage, encryption and client behaviour, is [SYNC.md](SYNC.md), and it is the authority: this section only places sync in the architecture.
 
 - **Where it lives.** `src/core/sync/` in the extension; `server/sync-worker/` on Cloudflare (D1 for the index, R2 for the records) at `tabspack-sync.palworks.ai`.
 - **One writer per record.** Each install uploads only its own encrypted copy of its open tabs and reads the others. The server never merges, parses or decrypts.
@@ -296,4 +308,6 @@ Added 2026-12-13T14:51:35+00:00 for T-719. ADR-051. The contract between the ext
 - **Capture is its own.** The sync engine collects the session itself, excluding private windows, and never reads the recovery copy.
 - **When it talks.** Uploads ride the worker's alarm, at most every 5 minutes and only when the tabs changed. Reads happen when the popup or the manager opens.
 - **Opening tabs** goes through `loadPack` and the import preview, exactly like a file.
+- **Copy and move between devices** (ADR-060) go through a per-device inbox on the same server, in D1: a sealed command (open these addresses, close these tabs) that the target polls every 5 minutes and when a page opens, applies through the restore engine's tab creation path, marks done, and answers with a fresh upload. A move removes a source only once the target's own record holds the copy. Between two windows of this browser it is `tabs.move` through the adapter, with nothing sent.
+- **Names** (ADR-059): the label carries the computer and browser profile names the person gave, so the pages can group browser profiles under their computer.
 - **Permission.** The sync origin is an optional host permission, asked for when the person presses Sign in; a default install makes no sync request.

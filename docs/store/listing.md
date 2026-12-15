@@ -18,7 +18,7 @@ TabsPack
 
 ## Summary, 132 characters or fewer
 
-Export, move and restore your tabs across browsers, in one open file you can read. Optional encrypted sync. No telemetry.
+Export, move and restore your tabs across browsers, in one open file you can read. Optional encrypted sync. No ads.
 
 ## Category
 
@@ -68,14 +68,17 @@ in today's meeting.
 
 **What it does not do**
 
-No account needed. No telemetry. No advertising. Unless you sign in to sync,
+No account needed. No advertising. Unless you sign in to sync,
 your tabs are never sent anywhere, and the project's own build check enforces
 that rather than promises it.
 Nothing that could identify you or sign you in ever goes into a file: a pack
 holds addresses, titles and structure, never cookies, tokens or form data.
 
-TabsPack asks for no host permission at install, so out of the box it cannot
-reach any address on the internet. There are exactly two exceptions and you are
+TabsPack asks for no host permission at install, so it can read no site.
+Anonymous usage counts, which never carry an address, title, site or email, go
+to our relay while the switch in Settings is on (on by default in Chrome and
+Edge, off by default in Firefox; ADR-063). Beyond that there are exactly two
+host permissions and you are
 the one who triggers each, after your browser has asked whether TabsPack may
 connect. Pressing Send in the Support pane sends the message you wrote; decline
 and the same message goes to your own email app instead, and nothing about your

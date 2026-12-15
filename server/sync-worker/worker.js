@@ -56,6 +56,23 @@ const JOIN_PUB_CHARS = 87;
 const GRANT_CHARS = 167;
 const JOIN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * The inbox, T-723: docs/SYNC.md Table S1 and the note under Table S2. A
+ * command id is 16 random bytes chosen by the sender, base64url without
+ * padding. A done command is kept for its sender to read for this long, and
+ * the outbox and the inbox answer at most this many at once.
+ */
+const COMMAND_ID = /^[A-Za-z0-9_-]{22}$/;
+const COMMAND_DONE_DAYS = 7;
+const INBOX_PAGE = 50;
+const OUTBOX_MAX_IDS = 50;
+/**
+ * Commands one account may send in an hour, counted in `rate_events` like the
+ * join limit. A person moving tabs by hand sends a few; this only stops a
+ * runaway or hostile client from filling the table.
+ */
+const COMMANDS_PER_HOUR = 120;
+
 /** Rate events older than this are no use to any limit above. */
 const RATE_EVENT_KEEP_MS = 2 * DAY_MS;
 
@@ -66,6 +83,10 @@ const DEFAULTS = {
   MAX_ACCOUNT_BYTES: 50_000_000,
   STALE_DAYS: 180,
   MAIL_DAILY_CAP: 500,
+  MAX_COMMAND_BYTES: 262_144,
+  INBOX_MAX_PENDING: 200,
+  COMMAND_TTL_DAYS: 14,
+  MAX_ACCOUNT_COMMAND_BYTES: 10_000_000,
 };
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
@@ -110,7 +131,11 @@ async function route(request, env, ctx) {
     (path === "/v1/auth/reauth" && method === "POST") ||
     (path === "/v1/keys" && (method === "GET" || method === "PUT")) ||
     (path === "/v1/devices" && method === "GET") ||
-    (path.startsWith("/v1/devices/") && ["GET", "PUT", "DELETE"].includes(method)) ||
+    (/^\/v1\/devices\/[^/]+\/inbox$/.test(path) && method === "POST") ||
+    (path.startsWith("/v1/devices/") && !path.endsWith("/inbox") && ["GET", "PUT", "DELETE"].includes(method)) ||
+    (path === "/v1/inbox" && method === "GET") ||
+    (/^\/v1\/inbox\/[^/]+\/done$/.test(path) && method === "POST") ||
+    (path === "/v1/outbox" && method === "GET") ||
     (path === "/v1/account/data" && method === "DELETE") ||
     (path === "/v1/join" && (method === "GET" || method === "POST")) ||
     (/^\/v1\/join\/[^/]+$/.test(path) && (method === "GET" || method === "DELETE")) ||
@@ -123,6 +148,22 @@ async function route(request, env, ctx) {
   if (path === "/v1/auth/reauth") return reauth(request, env, auth);
   if (path === "/v1/keys") return method === "GET" ? getKey(env, auth) : putKey(request, env, auth);
   if (path === "/v1/devices") return listDevices(env, auth);
+  if (path === "/v1/inbox") return listInbox(env, auth);
+  if (path === "/v1/outbox") return readOutbox(env, auth, url);
+  if (path.startsWith("/v1/inbox/")) {
+    const commandId = path.slice("/v1/inbox/".length, -"/done".length);
+    if (!COMMAND_ID.test(commandId)) return error(404, "not_found");
+    return markDone(env, auth, commandId);
+  }
+  if (path.endsWith("/inbox")) {
+    let target;
+    try {
+      target = decodeURIComponent(path.slice("/v1/devices/".length, -"/inbox".length));
+    } catch {
+      return error(404, "not_found");
+    }
+    return sendCommand(request, env, auth, target);
+  }
   if (path === "/v1/account/data") return resetAccount(env, auth);
   if (path === "/v1/join") return method === "POST" ? createJoin(request, env, auth) : listJoins(env, auth);
   if (path.startsWith("/v1/join/")) {
@@ -663,6 +704,8 @@ async function resetAccount(env, auth) {
   await env.DB.batch([
     env.DB.prepare("UPDATE accounts SET key_id = NULL, key_updated_at = NULL WHERE id = ?").bind(auth.accountId),
     env.DB.prepare("DELETE FROM joins WHERE account_id = ?").bind(auth.accountId),
+    // Sealed with the key that is going: nobody could open them after this.
+    env.DB.prepare("DELETE FROM commands WHERE account_id = ?").bind(auth.accountId),
     env.DB.prepare("DELETE FROM devices WHERE account_id = ?").bind(auth.accountId),
     env.DB.prepare(
       "INSERT INTO devices (account_id, device_id, last_seen_at) " +
@@ -680,14 +723,191 @@ async function deleteDevice(env, accountId, deviceId) {
     env.DB.prepare("DELETE FROM devices WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
     env.DB.prepare("DELETE FROM tokens WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
     env.DB.prepare("DELETE FROM joins WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
+    // Its commands, sent and received: a removed device neither reads nor
+    // answers any more, and what it sent is no use to anyone else.
+    env.DB.prepare("DELETE FROM commands WHERE account_id = ? AND (target_device_id = ? OR sender_device_id = ?)").bind(
+      accountId,
+      deviceId,
+      deviceId,
+    ),
   ]);
+}
+
+/* The inbox, T-723 ---------------------------------------------------------- */
+
+/**
+ * The decoded size of a base64url text without padding, or -1 when no byte
+ * string encodes to it. The blob itself is never decoded: the size is all the
+ * worker needs, for the cap.
+ */
+function base64UrlBytes(text) {
+  if (text.length % 4 === 1) return -1;
+  return Math.floor((text.length * 3) / 4);
+}
+
+/**
+ * Another device of the account leaves a command for `target`: open these
+ * addresses, or close these tabs. The blob is an envelope sealed with the
+ * account's data key, so the worker sees its size, its sender, its target and
+ * when, and nothing of what it says. ADR-060.
+ */
+async function sendCommand(request, env, auth, target) {
+  const maxBytes = limit(env, "MAX_COMMAND_BYTES");
+  // The JSON around the blob is small; the blob is base64url, four characters
+  // for every three bytes.
+  const maxJson = Math.ceil((maxBytes * 4) / 3) + 1_024;
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxJson) return error(413, "too_large");
+  const body = await readJson(request, maxJson);
+  const commandId = body?.commandId;
+  const keyId = body?.keyId;
+  const blob = body?.blob;
+  if (
+    typeof commandId !== "string" ||
+    !COMMAND_ID.test(commandId) ||
+    typeof keyId !== "string" ||
+    keyId.length > MAX_KEY_FIELD_CHARS ||
+    !B64URL.test(keyId) ||
+    typeof blob !== "string" ||
+    !B64URL.test(blob)
+  ) {
+    return error(400, "bad_request");
+  }
+  const size = base64UrlBytes(blob);
+  if (size < 1) return error(400, "bad_request");
+  if (size > maxBytes) return error(413, "too_large");
+  if (!DEVICE_ID.test(target)) return error(404, "not_found");
+
+  const device = await env.DB.prepare("SELECT 1 AS x FROM devices WHERE account_id = ? AND device_id = ?")
+    .bind(auth.accountId, target)
+    .first();
+  if (device === null) return error(404, "not_found");
+  const accountKey = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
+  if (accountKey === null || accountKey === undefined || accountKey !== keyId) return error(409, "key_mismatch");
+  const existing = await env.DB.prepare("SELECT 1 AS x FROM commands WHERE id = ?").bind(commandId).first();
+  if (existing !== null) return error(409, "duplicate");
+
+  const t = now(env);
+  await dropExpired(env, auth.accountId, t);
+  const bucket = `send:${await sha256(`${auth.accountId}:${env.CODE_PEPPER ?? ""}`)}`;
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(at) AS oldest FROM rate_events WHERE bucket = ? AND at > ?")
+    .bind(bucket, t - HOUR_MS)
+    .first();
+  if (Number(recent?.n ?? 0) >= COMMANDS_PER_HOUR) return limited(Number(recent.oldest) + HOUR_MS - t);
+  const pending = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM commands WHERE account_id = ? AND target_device_id = ? AND status = 'pending' AND expires_at > ?",
+  )
+    .bind(auth.accountId, target, t)
+    .first("n");
+  if (Number(pending ?? 0) >= limit(env, "INBOX_MAX_PENDING")) return error(429, "inbox_full");
+  // Waiting blobs count against the account as a whole, apart from records:
+  // a done command keeps no blob, so only pending ones hold bytes.
+  const held = await env.DB.prepare(
+    "SELECT COALESCE(SUM(size), 0) AS total FROM commands WHERE account_id = ? AND status = 'pending' AND expires_at > ?",
+  )
+    .bind(auth.accountId, t)
+    .first("total");
+  if (Number(held ?? 0) + size > limit(env, "MAX_ACCOUNT_COMMAND_BYTES")) return error(413, "account_quota");
+
+  // `OR IGNORE` with a check of what changed, so two sends racing with one
+  // id store it once and the loser hears `duplicate`.
+  const done = await env.DB.prepare(
+    "INSERT OR IGNORE INTO commands (id, account_id, target_device_id, sender_device_id, key_id, blob, size, created_at, expires_at, status) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+  )
+    .bind(commandId, auth.accountId, target, auth.deviceId, keyId, blob, size, t, t + limit(env, "COMMAND_TTL_DAYS") * DAY_MS)
+    .run();
+  if (Number(done.meta?.changes ?? 0) === 0) return error(409, "duplicate");
+  await env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(bucket, t).run();
+  return json({ ok: true }, 201);
+}
+
+/**
+ * An expired command is gone, not merely hidden: a pending one past
+ * COMMAND_TTL_DAYS, blob and all, and a done one COMMAND_DONE_DAYS after it
+ * was done. Run for the account on every inbox route, so nothing outlives its
+ * time waiting for the cron, which still sweeps accounts nobody reads.
+ */
+async function dropExpired(env, accountId, t) {
+  await env.DB.prepare("DELETE FROM commands WHERE account_id = ? AND expires_at <= ?").bind(accountId, t).run();
+}
+
+/** The caller's own pending commands, oldest first, a page at a time. */
+async function listInbox(env, auth) {
+  await dropExpired(env, auth.accountId, now(env));
+  const { results } = await env.DB.prepare(
+    "SELECT id, sender_device_id, key_id, blob, created_at FROM commands " +
+      "WHERE account_id = ? AND target_device_id = ? AND status = 'pending' AND expires_at > ? " +
+      `ORDER BY created_at, id LIMIT ${INBOX_PAGE}`,
+  )
+    .bind(auth.accountId, auth.deviceId, now(env))
+    .all();
+  return json(
+    {
+      commands: results.map((row) => ({
+        commandId: row.id,
+        senderDeviceId: row.sender_device_id,
+        keyId: row.key_id,
+        blob: row.blob,
+        createdAt: row.created_at,
+      })),
+    },
+    200,
+  );
+}
+
+/**
+ * The target, and only it, says a command is done. The blob goes at once,
+ * since nobody reads it again; the row stays COMMAND_DONE_DAYS so the sender
+ * can learn it was done. Saying it twice is not an error, because the first
+ * answer may have been lost on the way back.
+ */
+async function markDone(env, auth, commandId) {
+  const t = now(env);
+  await dropExpired(env, auth.accountId, t);
+  const row = await env.DB.prepare("SELECT status FROM commands WHERE id = ? AND account_id = ? AND target_device_id = ?")
+    .bind(commandId, auth.accountId, auth.deviceId)
+    .first();
+  if (row === null) return error(404, "not_found");
+  if (row.status !== "done") {
+    await env.DB.prepare(
+      "UPDATE commands SET status = 'done', done_at = ?, expires_at = ?, blob = '' WHERE id = ? AND status = 'pending'",
+    )
+      .bind(t, t + COMMAND_DONE_DAYS * DAY_MS, commandId)
+      .run();
+  }
+  return json({ ok: true }, 200);
+}
+
+/**
+ * Where the caller's own sent commands stand. An id this device did not send,
+ * or one that has expired or gone with its target, is left out rather than
+ * refused, so asking reveals nothing about anybody else's commands.
+ */
+async function readOutbox(env, auth, url) {
+  const raw = url.searchParams.get("ids") ?? "";
+  const ids = raw === "" ? [] : raw.split(",");
+  if (ids.length === 0 || ids.length > OUTBOX_MAX_IDS || !ids.every((id) => COMMAND_ID.test(id))) {
+    return error(400, "bad_request");
+  }
+  const unique = [...new Set(ids)];
+  await dropExpired(env, auth.accountId, now(env));
+  const { results } = await env.DB.prepare(
+    `SELECT id, status FROM commands WHERE account_id = ? AND sender_device_id = ? AND expires_at > ? AND id IN (${unique
+      .map(() => "?")
+      .join(", ")})`,
+  )
+    .bind(auth.accountId, auth.deviceId, now(env), ...unique)
+    .all();
+  return json({ commands: results.map((row) => ({ commandId: row.id, status: row.status })) }, 200);
 }
 
 /* Daily cron -------------------------------------------------------------- */
 
 /**
- * Devices unseen for STALE_DAYS (record, index row, tokens, join requests),
- * expired codes, expired join requests and rate events no limit still reads. Exported for the unit suite.
+ * Devices unseen for STALE_DAYS (record, index row, tokens, join requests,
+ * commands), expired codes, expired join requests, expired commands and rate
+ * events no limit still reads. Exported for the unit suite.
  */
 export async function purge(env) {
   const t = now(env);
@@ -707,6 +927,9 @@ export async function purge(env) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM codes WHERE expires_at < ?").bind(t),
     env.DB.prepare("DELETE FROM joins WHERE expires_at < ?").bind(t),
+    // Pending ones after COMMAND_TTL_DAYS, done ones COMMAND_DONE_DAYS after
+    // they were done: both are written into expires_at.
+    env.DB.prepare("DELETE FROM commands WHERE expires_at <= ?").bind(t),
     env.DB.prepare("DELETE FROM rate_events WHERE at < ?").bind(t - RATE_EVENT_KEEP_MS),
     env.DB.prepare("DELETE FROM mail_daily WHERE day < ?").bind(utcDay(t - RATE_EVENT_KEEP_MS)),
   ]);
@@ -771,12 +994,12 @@ function normaliseEmail(value) {
 }
 
 /** A JSON object body, or null for anything else, including one over the cap. */
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_JSON_BYTES) {
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) return null;
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
   try {
     const text = await request.text();
-    if (text.length > MAX_JSON_BYTES) return null;
+    if (text.length > maxBytes) return null;
     const value = JSON.parse(text);
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
   } catch {

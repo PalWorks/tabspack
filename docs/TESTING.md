@@ -150,6 +150,7 @@ Worth stating plainly, because the difference is where the remaining risk lives.
 | A user agreeing to the relay's host | Chrome answers `permissions.request` with its own bubble, which is browser chrome and no script can click | `npm run smoke` launches a second context loading a copy of the build whose optional host permission has been promoted to a required one. Everything after the consent is then real: `requestOrigins` runs, `contains` answers true, and the page makes an actual request, which the run intercepts so a smoke check never mails anybody |
 | A real message arriving in the inbox | A smoke run must not send mail, and the worker's upstream needs a live key | The curl check in `server/support-worker/README.md`, run once against the deployment |
 | How it looks | Nothing automated has an opinion | A person, and the screenshots `npm run smoke` writes |
+| Firefox's data consent prompt for usage counts, and counts arriving in PostHog and GA4 | No driver can answer Firefox's prompt, and a test run must not send counts to the real services | Unit tests cover the Firefox default (off), the consent check and the forwarded bodies with a mocked fetch; `npm run smoke` intercepts `/v1/events` and checks a batch with the switch on and none with it off. A person does MANUAL-CHECKS row 14 (T-728, ADR-063) |
 
 ### Table X4: How each browser is driven
 
@@ -223,6 +224,7 @@ came from is not a fact about the product.
 | Optional permission prompt for `tabGroups` | not run, a driver cannot answer a prompt. `--grant-groups` grants it programmatically and exercises everything behind it, which leaves the dialogue itself as the one untested thing: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) section 1 | not run | not run |
 | Containers | not applicable | not applicable | pass, the field is carried as `firefox-default` |
 | Sync sign-in by emailed code, a two-device sync and the approve flow (match number, Approve, Not me, Start fresh), T-719 and T-720 | not run, needs the deployed sync worker, a real inbox and the host prompt answered by a person: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 7 | not run | not run, the same, and Firefox's `browsingActivity` consent is part of the prompt |
+| The popup as a sync hub opening a real device's tab asleep, the real code filled in by the browser's one-time-code suggestion, T-727 | not run, smoke covers it against a stand-in server and `scripts/e2e-sync.mjs` against a local worker; the deployed worker, a real inbox and an unloaded tab a person clicks are [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 13 | not run | not run |
 
 **The matrix has not been rerun against 1.3.0** (noted 2026-12-13T14:51:35+00:00). The totals below are 1.1.0's; the rerun is [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 8, and the sync row above is not counted in them.
 

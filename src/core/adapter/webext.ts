@@ -31,6 +31,7 @@ export interface WebExtApi {
     create(props: Record<string, unknown>): Promise<unknown>;
     update(tabId: number, props: Record<string, unknown>): Promise<unknown>;
     remove(tabIds: number | number[]): Promise<void>;
+    move(tabIds: number | number[], props: { windowId?: number; index: number }): Promise<unknown>;
     discard?(tabIds: number | number[]): Promise<unknown>;
     group?(options: Record<string, unknown>): Promise<number>;
     onCreated?: Listener<[unknown]>;
@@ -75,8 +76,9 @@ export interface WebExtApi {
     };
   };
   permissions: {
-    contains(permissions: { permissions?: string[]; origins?: string[] }): Promise<boolean>;
+    contains(permissions: { permissions?: string[]; origins?: string[]; data_collection?: string[] }): Promise<boolean>;
     request(permissions: { permissions?: string[]; origins?: string[]; data_collection?: string[] }): Promise<boolean>;
+    remove?(permissions: { permissions?: string[]; origins?: string[]; data_collection?: string[] }): Promise<boolean>;
   };
   downloads?: {
     download(options: Record<string, unknown>): Promise<number>;

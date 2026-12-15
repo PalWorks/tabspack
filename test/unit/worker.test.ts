@@ -167,7 +167,8 @@ test("a good message is sent once to Resend, as text, and counted as support", a
   assert.equal(harness.sent.length, 1);
   const [mail] = harness.sent;
   assert.equal(mail?.url, "https://api.resend.com/emails");
-  assert.equal(mail?.body.subject, good.subject);
+  // T-725: every subject arrives with the prefix, once.
+  assert.equal(mail?.body.subject, `[TabsPack] ${good.subject}`);
   assert.equal(mail?.body.text, good.body);
   assert.deepEqual(mail?.body.reply_to, ["someone@example.com"]);
   assert.deepEqual(feedbackKinds(), ["tabspack/support"]);
@@ -270,4 +271,105 @@ test("the subject the Devices pane really composes is the one the relay counts",
     { extensionVersion: "1.2.0", browser: "Chrome", browserVersion: "142", os: "linux", tabGroups: false, recoverSuspended: true, unloadRestored: true },
   );
   assert.equal(kindForSubject(composed.subject), "sync-interest");
+});
+
+/* Usage counts, T-728 and ADR-063 ----------------------------------------- */
+
+const batch = {
+  v: 1,
+  id: "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+  ver: "1.3.0",
+  browser: "chrome",
+  locale: "en-US",
+  events: [
+    { name: "popup_opened", props: {} },
+    { name: "tabs_copied", props: { tabs: "6-20", target: "other" } },
+  ],
+};
+
+function withCounts(): void {
+  harness.env = { ...harness.env, POSTHOG_PROJECT_TOKEN: "phc_test_token", GA4_API_SECRET: "test-secret", GA4_MEASUREMENT_ID: "G-7X7J3LR59W", EVENTS_BURST: new FakeBurst(2) };
+}
+
+test("a good batch is answered 204 and forwarded to PostHog and Google, without the sender's IP", async () => {
+  withCounts();
+  const response = await call(post(batch, { path: "/v1/events", ip: "198.51.100.23" }));
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  const urls = harness.sent.map((entry) => entry.url);
+  assert.equal(urls.length, 2);
+  assert.equal(urls[0], "https://us.i.posthog.com/batch/");
+  assert.match(urls[1] ?? "", /^https:\/\/www\.google-analytics\.com\/mp\/collect\?measurement_id=G-7X7J3LR59W&api_secret=test-secret$/);
+  const forwarded = JSON.stringify(harness.sent.map((entry) => entry.body));
+  assert.doesNotMatch(forwarded, /198\.51\.100\.23/, "the IP never leaves");
+  assert.doesNotMatch(forwarded, /"\$ip"|ip_override|https?:\/\/(?!us\.i\.posthog)/, "no IP field and no address in any body");
+  const posthog = harness.sent[0]?.body as { api_key: string; batch: { event: string; distinct_id: string; properties: Record<string, unknown> }[] };
+  assert.equal(posthog.api_key, "phc_test_token");
+  assert.deepEqual(posthog.batch.map((event) => event.event), ["popup_opened", "tabs_copied"]);
+  assert.equal(posthog.batch[1]?.distinct_id, batch.id);
+  assert.equal(posthog.batch[1]?.properties.$process_person_profile, false);
+  assert.equal(posthog.batch[1]?.properties.$lib, "tabspack-relay");
+  assert.equal(posthog.batch[1]?.properties.tabs, "6-20");
+  const ga = harness.sent[1]?.body as { client_id: string; events: { name: string; params: Record<string, unknown> }[] };
+  assert.equal(ga.client_id, batch.id);
+  assert.deepEqual(ga.events.map((event) => event.name), ["popup_opened", "tabs_copied"]);
+  assert.equal(ga.events[1]?.params.target, "other");
+});
+
+test("without GA4_API_SECRET, Google is skipped silently; without either secret nothing is forwarded", async () => {
+  withCounts();
+  delete harness.env.GA4_API_SECRET;
+  assert.equal((await call(post(batch, { path: "/v1/events" }))).status, 204);
+  assert.deepEqual(harness.sent.map((entry) => entry.url), ["https://us.i.posthog.com/batch/"]);
+  harness.sent.length = 0;
+  delete harness.env.POSTHOG_PROJECT_TOKEN;
+  assert.equal((await call(post(batch, { path: "/v1/events" }))).status, 204);
+  assert.equal(harness.sent.length, 0);
+});
+
+test("a batch with any unknown key, event, property or value is refused whole and forwards nothing", async () => {
+  withCounts();
+  const bad = [
+    { ...batch, url: "https://example.com/" },
+    { ...batch, email: "someone@example.com" },
+    { ...batch, events: [{ name: "page_viewed", props: {} }] },
+    { ...batch, events: [{ name: "popup_opened", props: { title: "Secret" } }] },
+    { ...batch, events: [{ name: "session_restored", props: { tabs: "17" } }] },
+    { ...batch, events: [{ name: "session_restored", props: { tabs: 17 } }] },
+    { ...batch, events: [{ name: "popup_opened", props: {}, host: "example.com" }] },
+    { ...batch, id: "not-a-uuid" },
+    { ...batch, locale: "https://example.com/" },
+    { ...batch, browser: "Chrome 141 on Linux" },
+    { ...batch, v: 2 },
+    { ...batch, events: [] },
+  ];
+  for (const body of bad) {
+    const response = await call(post(body, { path: "/v1/events" }));
+    assert.equal(response.status, 400, JSON.stringify(body).slice(0, 120));
+  }
+  assert.equal(harness.sent.length, 0);
+});
+
+test("a batch over the size cap, or not JSON, is refused before it is read", async () => {
+  withCounts();
+  const huge = { ...batch, events: Array.from({ length: 51 }, () => ({ name: "popup_opened", props: {} })) };
+  assert.equal((await call(post(huge, { path: "/v1/events" }))).status, 400);
+  assert.equal((await call(post("x".repeat(13_000), { path: "/v1/events" }))).status, 413);
+  assert.equal((await call(post(batch, { path: "/v1/events", type: "text/plain" }))).status, 415);
+  assert.equal(harness.sent.length, 0);
+});
+
+test("counts have their own burst key and binding, so they never use up a support message's allowance", async () => {
+  withCounts();
+  for (let index = 0; index < 2; index += 1) assert.equal((await call(post(batch, { path: "/v1/events" }))).status, 204);
+  assert.equal((await call(post(batch, { path: "/v1/events" }))).status, 429);
+  assert.equal(harness.burst.keys.length, 0, "the support burst binding was not touched");
+  assert.equal((await call(post(good))).status, 200, "a support message still goes");
+});
+
+test("a failing destination still answers 204 and does not stop the other", async () => {
+  withCounts();
+  resendStatus = 500;
+  assert.equal((await call(post(batch, { path: "/v1/events" }))).status, 204);
+  assert.equal(harness.sent.length, 2);
 });

@@ -15,6 +15,11 @@
  *   5. No page except 404 links to its own origin absolutely, because that is
  *      what breaks the day the site moves to a custom domain.
  *   6. The sitemap lists every page and nothing that does not exist.
+ *   7. Nothing loads from anyone else (ADR-040), with exactly one exception
+ *      (ADR-063): `assets/site.js` may load Google's tag from
+ *      www.googletagmanager.com, and only after the visitor presses Accept,
+ *      with Consent Mode defaulting to denied. No page may name a remote
+ *      script, stylesheet, image or frame itself.
  */
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -110,6 +115,17 @@ for (const rel of pages) {
     if (!/\btitle="[^"]{10,}"/.test(frame[0])) fail(file, `iframe without a title: ${frame[0].slice(0, 70)}`);
   }
 
+  /* 7. Nothing from anyone else in the page itself. --------------------- */
+  // Our own origin is not someone else: 404.html links to it absolutely, by design.
+  for (const match of html.matchAll(/<(script|img|iframe)\b[^>]*?\bsrc="(https?:[^"]+)"/g)) {
+    if (match[2].startsWith(SITE_ORIGIN)) continue;
+    fail(file, `loads a remote ${match[1]} from ${match[2]}: ADR-040, only site.js may load Google's tag after consent (ADR-063)`);
+  }
+  for (const match of html.matchAll(/<link\b[^>]*?rel="(?:stylesheet|preload|modulepreload|preconnect|dns-prefetch)"[^>]*?href="(https?:[^"]+)"/g)) {
+    if (match[1].startsWith(SITE_ORIGIN)) continue;
+    fail(file, `loads ${match[1]} from another server: ADR-040`);
+  }
+
   /* 2. Images. ------------------------------------------------------------ */
   for (const img of html.matchAll(/<img\b[^>]*>/g)) {
     const tag = img[0];
@@ -156,6 +172,27 @@ for (const [event, { page }] of Object.entries(GO_EVENTS)) {
   if (!(await exists(path.join(site, page, "index.html")))) {
     fail("server/support-worker/worker.js", `GO_EVENTS.${event} redirects to ${page}, which the site does not have`);
   }
+}
+
+/*
+ * 7. The one script that may reach another server, and what it may reach.
+ * ADR-063 allows Google Analytics on the site after consent, and nothing
+ * else: any other remote address in site.js fails the build, as does losing
+ * the denied-by-default consent or loading the tag outside the Accept path.
+ */
+{
+  const script = await readFile(path.join(site, "assets", "site.js"), "utf8");
+  const ALLOWED_REMOTE = ["https://www.googletagmanager.com/gtag/js?id="];
+  for (const match of script.matchAll(/https?:\/\/[^\s"'`)]+/g)) {
+    if (!ALLOWED_REMOTE.includes(match[0])) fail("website/assets/site.js", `remote address ${match[0]} is not allowed: ADR-040, ADR-063`);
+  }
+  if (!/gtag\("consent", "default", \{[^}]*analytics_storage: "denied"/.test(script)) {
+    fail("website/assets/site.js", "Consent Mode must default analytics_storage to denied: ADR-063");
+  }
+  if (!/ad_storage: "denied"/.test(script)) fail("website/assets/site.js", "ad_storage must default to denied: ADR-063");
+  const tagLoads = [...script.matchAll(/script\.src = TAG/g)].length;
+  if (tagLoads !== 1) fail("website/assets/site.js", `the tag must be loaded from exactly one place, the Accept path; found ${tagLoads}`);
+  if (!/if \(choice === "granted"\) load\(\);/.test(script)) fail("website/assets/site.js", "the tag may load on arrival only for a stored Accept: ADR-063");
 }
 
 if (problems.length > 0) {

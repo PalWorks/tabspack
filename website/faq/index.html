@@ -54,7 +54,7 @@
             "name": "Does TabsPack send my tabs anywhere?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. TabsPack requests no host permission when you install it, so out of the box it cannot reach any address on the internet at all. Your tabs are read only when you ask for an export, and they are written to a file on your own machine. TabsPack makes a request only when you ask: a support message you write and press Send on, or, if you choose to sign in, optional sync, which sends your tabs encrypted with a key only your own devices hold, so our server cannot read them. Your browser asks your permission before either happens."
+              "text": "No. Your tabs are read only when you ask for an export or a save, and they stay on your own machine. They leave it only if you choose to sign in to optional sync, which sends them encrypted with a key only your own devices hold, so our server cannot read them. Two other things can be sent: a support message you write and press Send on, and anonymous usage counts, such as how often the popup is opened, which never include an address, title, site or email and which you can turn off in Settings (on Firefox they are off until you turn them on)."
             }
           },
           {
@@ -158,15 +158,15 @@
             "name": "What are the keyboard shortcuts?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Alt + Shift + E exports every window, Alt + Shift + D exports the current one, and Alt + Shift + S saves a snapshot. Your browser owns these and you can change them; TabsPack reads back whatever the browser actually accepted and shows it in About."
+              "text": "Alt + Shift + E exports every window, Alt + Shift + D exports the current one, and Alt + Shift + S saves your open tabs. Your browser owns these and you can change them; TabsPack reads back whatever the browser actually accepted and shows it in About."
             }
           },
           {
             "@type": "Question",
-            "name": "Where are snapshots stored, and do they sync?",
+            "name": "Where are saved sessions stored, and do they sync?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "In your browser's local extension storage, on the machine where you made them. They are not synced across your devices, they survive a browser restart, and they are removed if you uninstall the extension. Files you have exported are never touched."
+              "text": "In your browser's local extension storage, on the machine where you made them. They are not synced across your devices (sync carries only your open tabs), they survive a browser restart, and they are removed if you uninstall the extension. Files you have exported are never touched."
             }
           },
           {
@@ -182,7 +182,7 @@
             "name": "How do I find the tabs I have not opened in months?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "TabsPack groups your open tabs by when you last looked at them and shows the bands on the export pane, so you can see at a glance how many you have not touched in months. One filter leaves those tabs out of the export, at a month, three months, six months or a year, which gives you a file of exactly the dead ones to archive before you close them. It is off by default. Two things it will never do: call a pinned tab old, because pinning is you saying you want it, and guess about a tab your browser gives no date for, which is counted separately and never dropped."
+              "text": "TabsPack shows, for every open tab on the Sessions page, when it was opened and how long it has been open, so you can see at a glance which ones you have not touched in months. One filter in the export panel leaves tabs you have not looked at out of the export, at a month, three months, six months or a year, which gives you a file of exactly the dead ones to archive before you close them. It is off by default. Two things it will never do: call a pinned tab old, because pinning is you saying you want it, and guess about a tab your browser gives no date for, which is counted separately and never dropped."
             }
           },
           {
@@ -314,7 +314,7 @@
             </details>
             <details>
               <summary>Does TabsPack send my tabs anywhere?</summary>
-              <p>No. TabsPack requests no host permission when you install it, so out of the box it cannot reach any address on the internet at all. Your tabs are read only when you ask for an export, and they are written to a file on your own machine. TabsPack makes a request only when you ask: a support message you write and press Send on, or, if you choose to sign in, optional sync, which sends your tabs encrypted with a key only your own devices hold, so our server cannot read them. Your browser asks your permission before either happens.</p>
+              <p>No. Your tabs are read only when you ask for an export or a save, and they stay on your own machine. They leave it only if you choose to sign in to optional sync, which sends them encrypted with a key only your own devices hold, so our server cannot read them. Two other things can be sent: a support message you write and press Send on, and anonymous usage counts, such as how often the popup is opened, which never include an address, title, site or email and which you can turn off in Settings (on Firefox they are off until you turn them on).</p>
             </details>
             <details>
               <summary>Which browsers does it work in?</summary>
@@ -366,11 +366,11 @@
             </details>
             <details>
               <summary>What are the keyboard shortcuts?</summary>
-              <p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd> exports every window, <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> exports the current one, and <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> saves a snapshot. Your browser owns these and you can change them; TabsPack reads back whatever the browser actually accepted and shows it in About.</p>
+              <p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd> exports every window, <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> exports the current one, and <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> saves your open tabs. Your browser owns these and you can change them; TabsPack reads back whatever the browser actually accepted and shows it in About.</p>
             </details>
             <details>
-              <summary>Where are snapshots stored, and do they sync?</summary>
-              <p>In your browser's local extension storage, on the machine where you made them. They are not synced across your devices, they survive a browser restart, and they are removed if you uninstall the extension. Files you have exported are never touched.</p>
+              <summary>Where are saved sessions stored, and do they sync?</summary>
+              <p>In your browser's local extension storage, on the machine where you made them. They are not synced across your devices (sync carries only your open tabs), they survive a browser restart, and they are removed if you uninstall the extension. Files you have exported are never touched.</p>
             </details>
             <details>
               <summary>Does an export contain anything sensitive?</summary>
@@ -378,7 +378,7 @@
             </details>
             <details>
               <summary>How do I find the tabs I have not opened in months?</summary>
-              <p>TabsPack groups your open tabs by when you last looked at them and shows the bands on the export pane, so you can see at a glance how many you have not touched in months. One filter leaves those tabs out of the export, at a month, three months, six months or a year, which gives you a file of exactly the dead ones to archive before you close them. It is off by default. Two things it will never do: call a pinned tab old, because pinning is you saying you want it, and guess about a tab your browser gives no date for, which is counted separately and never dropped.</p>
+              <p>TabsPack shows, for every open tab on the Sessions page, when it was opened and how long it has been open, so you can see at a glance which ones you have not touched in months. One filter in the export panel leaves tabs you have not looked at out of the export, at a month, three months, six months or a year, which gives you a file of exactly the dead ones to archive before you close them. It is off by default. Two things it will never do: call a pinned tab old, because pinning is you saying you want it, and guess about a tab your browser gives no date for, which is counted separately and never dropped.</p>
             </details>
             <details>
               <summary>Is the source available?</summary>
@@ -389,7 +389,7 @@
           <div class="note" style="margin-top: 40px">
             <p style="margin-bottom: 0">
               <b>Still stuck?</b> Write to <a href="mailto:support@palworks.ai">support@palworks.ai</a>, use the
-              Support pane inside TabsPack, or
+              Support page inside TabsPack, or
               <a href="https://github.com/PalWorks/tabspack/issues/new/choose">open an issue</a>.
             </p>
           </div>
@@ -436,6 +436,7 @@
               <li><a href="../privacy/">Privacy policy</a></li>
               <li><a href="../terms/">Terms of use</a></li>
               <li><a href="../cookies/">Cookie notice</a></li>
+              <li hidden><button class="foot-consent" type="button" data-consent-open>Cookie choice</button></li>
               <li><a href="../security/">Security</a></li>
               <li><a href="https://github.com/PalWorks/tabspack/blob/main/LICENSE">Licence</a></li>
             </ul>
@@ -443,7 +444,7 @@
         </div>
         <div class="foot-base">
           <span>&copy; 2026 palworks.ai. TabsPack is free and open source under the GNU AGPL 3.0.</span>
-          <span>This site sets no cookies, loads nothing from anyone else, and measures nothing.</span>
+          <span>This site loads nothing from anyone else and sets no cookies, unless you accept Google Analytics.</span>
         </div>
       </div>
     </footer>

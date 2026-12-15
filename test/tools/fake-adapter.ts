@@ -71,6 +71,14 @@ export interface FakeState {
    * interface has to work that way round: ADR-039.
    */
   grantOrigins?: boolean;
+  /**
+   * A build that declares Firefox's data consent, ADR-063. `dataConsent` is
+   * whether that consent is held, and what a request for it answers.
+   */
+  consentDeclared?: boolean;
+  dataConsent?: boolean;
+  /** The browser's interface language. Default `en-US`. */
+  locale?: string;
   /** The browser's recently closed list. Absent means the permission was never granted. */
   recentlyClosed?: import("../../src/core/adapter/types.js").ClosedItem[];
 }
@@ -324,6 +332,32 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
       state.windows = state.windows.filter((win) => tabsOf(win).length > 0);
     },
 
+    /**
+     * `tabs.move`: the tabs leave their windows, in the order given, and land
+     * at the index (or the end for -1) of the target, keeping every property.
+     * A pinned tab stays in the pinned region, and a window left empty closes,
+     * as in a real browser.
+     */
+    async moveTabs(tabIds: number[], to: { windowId: number; index: number }) {
+      adapter.calls.push({ method: "moveTabs", detail: { tabIds, to } });
+      const target = windowOf(to.windowId);
+      const moving = tabIds.map((tabId) => findTab(tabId));
+      for (const { win, tab } of moving) {
+        win.tabs = tabsOf(win).filter((candidate) => candidate !== tab);
+        normalise(win);
+      }
+      const tabs = tabsOf(target);
+      let at = to.index < 0 || to.index > tabs.length ? tabs.length : to.index;
+      for (const { tab } of moving) {
+        tab.windowId = target.id;
+        tabs.splice(at, 0, tab);
+        at += 1;
+      }
+      normalise(target);
+      state.windows = state.windows.filter((win) => tabsOf(win).length > 0);
+      return moving.map(({ tab }) => tab);
+    },
+
     async getTab(tabId: number) {
       try {
         const { tab } = findTab(tabId);
@@ -436,6 +470,22 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
       adapter.originsAsked.push(...origins);
       adapter.dataCollectionAsked.push(...dataCollection);
       return state.grantOrigins ?? false;
+    },
+    dataConsentDeclared() {
+      return state.consentDeclared ?? false;
+    },
+    async hasDataCollection() {
+      return state.consentDeclared ? (state.dataConsent ?? false) : true;
+    },
+    async requestDataCollection(categories: string[]) {
+      adapter.dataCollectionAsked.push(...categories);
+      return state.consentDeclared ? (state.dataConsent ?? false) : true;
+    },
+    async removeDataCollection() {
+      if (state.consentDeclared) state.dataConsent = false;
+    },
+    uiLocale() {
+      return state.locale ?? "en-US";
     },
     async isAllowedIncognitoAccess() {
       return state.incognitoAllowed ?? false;

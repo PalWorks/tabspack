@@ -83,14 +83,33 @@ export interface Settings {
    * revised by the maintainer on 2026-09-28. It never leaves the device.
    */
   recoveryCopy: boolean;
-  /** Hours between automatic snapshots. `0` is off, the default. B-101. */
-  autoSnapshotHours: number;
+  /**
+   * Minutes between automatic snapshots, 1 to 10080 (a week), default 30.
+   * Always on since ADR-058: there is no off. Replaces `autoSnapshotHours`,
+   * which `mergeSettings` migrates.
+   */
+  autoSnapshotMinutes: number;
   /** How many automatic snapshots are kept. Older ones are removed: ADR-047. */
   autoSnapshotKeep: number;
 }
 
-/** The intervals the Snapshots pane offers. Anything else falls back to off. */
-export const AUTO_SNAPSHOT_HOURS = [0, 1, 4, 24] as const;
+/**
+ * The intervals the Settings page offers, in minutes: 5, 15, 30 (the default),
+ * an hour, a day, a week. Any whole number from `AUTO_SNAPSHOT_MINUTES_MIN` to
+ * `AUTO_SNAPSHOT_MINUTES_MAX` is also allowed, as the custom interval. ADR-058.
+ */
+export const AUTO_SNAPSHOT_PRESETS = [5, 15, 30, 60, 1440, 10080] as const;
+export const AUTO_SNAPSHOT_MINUTES_MIN = 1;
+export const AUTO_SNAPSHOT_MINUTES_MAX = 10080;
+export const AUTO_SNAPSHOT_KEEP_MIN = 1;
+/** The most the Settings page offers. */
+export const AUTO_SNAPSHOT_KEEP_MAX = 50;
+/**
+ * The most a stored value may be. Before ADR-058 up to 100 could be kept, and
+ * a stored count is honoured as it is: lowering it to the page's ceiling would
+ * delete automatic snapshots the person chose to keep on the next run.
+ */
+export const AUTO_SNAPSHOT_KEEP_STORED_MAX = 100;
 
 export const DEFAULT_SETTINGS: Settings = {
   scope: "all_windows",
@@ -118,7 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
 
   recoveryCopy: true,
-  autoSnapshotHours: 0,
+  autoSnapshotMinutes: 30,
   autoSnapshotKeep: 10,
 };
 
@@ -162,8 +181,42 @@ const NUMERIC_LIMITS: Record<string, { min: number; max: number }> = {
   discardThreshold: { min: 0, max: 10_000 },
   restoreBatchSize: { min: 1, max: 100 },
   restoreDelayMs: { min: 0, max: 5_000 },
-  autoSnapshotKeep: { min: 1, max: 100 },
+  autoSnapshotMinutes: { min: AUTO_SNAPSHOT_MINUTES_MIN, max: AUTO_SNAPSHOT_MINUTES_MAX },
+  autoSnapshotKeep: { min: AUTO_SNAPSHOT_KEEP_MIN, max: AUTO_SNAPSHOT_KEEP_STORED_MAX },
 };
+
+/**
+ * Before ADR-058 the interval was stored in hours, with 0 meaning off, and up
+ * to 100 automatic snapshots could be kept. Off becomes the default 30
+ * minutes and any other number of hours is kept as that many minutes. A
+ * stored keep count from 51 to 100 is left as it is, not lowered to the page's
+ * ceiling of 50, because a lower count deletes snapshots on the next run. A
+ * stored `autoSnapshotMinutes` wins over a stored `autoSnapshotHours`.
+ */
+function migrateLegacy(raw: Partial<Settings> & { autoSnapshotHours?: unknown }): Partial<Settings> {
+  const next: Partial<Settings> & { autoSnapshotHours?: unknown } = { ...raw };
+  if (next.autoSnapshotMinutes === undefined && typeof next.autoSnapshotHours === "number") {
+    const hours = next.autoSnapshotHours;
+    next.autoSnapshotMinutes = hours === 0 ? DEFAULT_SETTINGS.autoSnapshotMinutes : hours * 60;
+  }
+  delete next.autoSnapshotHours;
+  return next;
+}
+
+/**
+ * Always on since ADR-058, whatever is stored: the recovery copy, recovering a
+ * suspender's real address, opening restored tabs asleep, and restore speed at
+ * Balanced. The fields stay in the type so older stored settings still read,
+ * and so callers that pass them on keep compiling, but no stored value can
+ * turn any of them off.
+ */
+function applyAlwaysOn(settings: Settings): void {
+  settings.recoveryCopy = true;
+  settings.recoverSuspended = true;
+  settings.unloadRestored = true;
+  settings.restoreBatchSize = RESTORE_SPEEDS.balanced.restoreBatchSize;
+  settings.restoreDelayMs = RESTORE_SPEEDS.balanced.restoreDelayMs;
+}
 
 const STORAGE_KEY = "settings";
 
@@ -197,9 +250,10 @@ export async function saveSettings(
 }
 
 /** Unknown keys are dropped and unknown values fall back to the default. */
-export function mergeSettings(raw: Partial<Settings> | undefined): Settings {
+export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
   const merged = { ...DEFAULT_SETTINGS };
-  if (!raw || typeof raw !== "object") return merged;
+  if (!stored || typeof stored !== "object") return merged;
+  const raw = migrateLegacy(stored);
   for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
     const value = raw[key];
     if (value === undefined || value === null) continue;
@@ -223,9 +277,6 @@ export function mergeSettings(raw: Partial<Settings> | undefined): Settings {
   if (!["system", "light", "dark"].includes(merged.theme)) {
     merged.theme = DEFAULT_SETTINGS.theme;
   }
-  if (!(AUTO_SNAPSHOT_HOURS as readonly number[]).includes(merged.autoSnapshotHours)) {
-    merged.autoSnapshotHours = DEFAULT_SETTINGS.autoSnapshotHours;
-  }
   for (const [key, limit] of Object.entries(NUMERIC_LIMITS)) {
     const current = (merged as unknown as Record<string, unknown>)[key];
     const fallback = (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[key];
@@ -236,5 +287,6 @@ export function mergeSettings(raw: Partial<Settings> | undefined): Settings {
       current <= limit.max;
     (merged as unknown as Record<string, unknown>)[key] = usable ? Math.round(current) : fallback;
   }
+  applyAlwaysOn(merged);
   return merged;
 }

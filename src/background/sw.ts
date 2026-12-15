@@ -5,8 +5,10 @@
  * It reports what this browser can do when the extension is installed, runs
  * the keyboard commands, and since M9 keeps the recovery copy and the
  * automatic snapshots, which have to happen when no TabsPack page is open.
- * Since T-719 it also uploads this device's sync record when tabs change. It
- * still holds no state, because the browser terminates it when idle: what it
+ * Since T-719 it also uploads this device's sync record when tabs change, and
+ * since T-723 it reads this device's sync inbox every 5 minutes. Since T-728
+ * it sends the anonymous usage counts, batched, while that switch is on
+ * (ADR-063). It still holds no state, because the browser terminates it when idle: what it
  * knows between wakes is in storage. It answers no messages, because nothing
  * sends any. See docs/ARCHITECTURE.md section 7.
  *
@@ -14,8 +16,10 @@
  * listener added later misses the event that woke the worker.
  */
 import { events, realAdapter } from "../core/adapter/index.js";
+import { ANALYTICS_KEY } from "../core/analytics.js";
 import { capabilityNotices, describeCapabilities } from "../core/capabilities.js";
 import { runCommand } from "./commands.js";
+import * as analytics from "./analytics.js";
 import * as durability from "./durability.js";
 import * as opened from "./opened.js";
 import * as sync from "./sync.js";
@@ -32,11 +36,17 @@ events.onInstalled((reason) => {
     .catch(logFailure("start"));
   // ADR-055: tabs already open when TabsPack arrives are noted as "at least".
   opened.onSession(realAdapter, false).catch(logFailure("opened note"));
+  // T-723: the inbox alarm, for a device already signed in before the update.
+  sync.onStart(realAdapter).catch(logFailure("sync inbox alarm"));
+  // T-728: anonymous usage counts, which do nothing at all while switched off.
+  analytics.onInstalled(realAdapter, reason).catch(logFailure("usage counts"));
 });
 
 events.onStartup(() => {
   durability.onStartup(realAdapter).catch(logFailure("startup"));
   opened.onSession(realAdapter, true).catch(logFailure("opened note"));
+  sync.onStart(realAdapter).catch(logFailure("sync inbox alarm"));
+  analytics.onStart(realAdapter).catch(logFailure("usage counts"));
 });
 
 events.onTabCreated((tab) => {
@@ -54,6 +64,20 @@ events.onTabsChanged((change) => {
 });
 
 events.onAlarm((name) => {
+  if (name === analytics.ALARM_FLUSH || name === analytics.ALARM_DAILY) {
+    analytics
+      .onAlarm(realAdapter, name)
+      .then((detail) => console.info(`[TabsPack] ${detail}`))
+      .catch(logFailure(name));
+    return;
+  }
+  if (name === sync.ALARM_INBOX) {
+    sync
+      .onInboxAlarm(realAdapter)
+      .then((detail) => console.info(`[TabsPack] ${detail}`))
+      .catch(logFailure(name));
+    return;
+  }
   if (name === sync.ALARM_SYNC) {
     opened
       .refresh(realAdapter)
@@ -73,6 +97,7 @@ events.onAlarm((name) => {
 
 realAdapter.onStorageChanged((keys) => {
   if (keys.includes("settings")) durability.onSettingsChanged(realAdapter).catch(logFailure("alarms"));
+  if (keys.includes(ANALYTICS_KEY)) analytics.onSwitchChanged(realAdapter).catch(logFailure("usage counts"));
 });
 
 function logFailure(what: string): (error: unknown) => void {

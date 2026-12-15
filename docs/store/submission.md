@@ -14,9 +14,18 @@ permission gets this, not an improvisation.
 | `downloads` | Yes | Write the export file you asked for, with a sensible name, without a save dialog every time |
 | `tabGroups` | Optional, requested from a button in the interface | Restore a tab group's title, colour and collapsed state. Refusing it still restores the tabs, and the extension says so |
 | `favicon` | Yes on Chrome and Edge, not declared on Firefox | Show the small site icon next to each tab in the list of another of your own devices. It reads the icons your browser already stores on this machine, through the extension's own address, and never asks any website for an icon. Letters are shown where there is no stored icon, and always on Firefox |
-| Host permissions | **None required** | The extension never reads or changes the content of a page. At install it holds no host access at all |
+| Host permissions | **None required** | The extension never reads or changes the content of a page. At install it holds no host access at all. Anonymous usage counts reach the relay's `/v1/events` without one, because the relay answers CORS for any origin (ADR-063) |
 | `https://tabspack-support.palworks.ai/*` | Optional, requested from the Send button in the Support pane | The address that receives a support message the user has written and read. It is requested at the moment of use rather than at install, and declining it is handled: the same message goes to the user's own mail client instead |
 | `https://tabspack-sync.palworks.ai/*` | Optional, since 1.3.0, requested from the Sign in button for sync | The sync server. It sends the user a sign-in code by email and stores each device's copy of its open tabs, encrypted in the extension with a key the server never sees (the user approves each new device on one that already syncs), so the user can open them on their other devices. Sync is optional and off until sign-in; declining leaves everything else working. ADR-051 |
+
+**If a reviewer asks about usage counts.** While the switch in Settings is on
+(on by default in Chrome and Edge; off by default in Firefox, which asks for
+the `technicalAndInteraction` consent first), the extension batches events from
+a fixed list, with tab counts only as ranges, a random installation number,
+version, browser family and language, and posts them to
+`https://tabspack-support.palworks.ai/v1/events`. The relay checks every field
+against the same list, drops the IP address and forwards to PostHog and Google
+Analytics. No SDK of either is in the package. ADR-063.
 
 **If a reviewer asks about the support form.** The user writes a message and
 sees it in full. Send posts exactly four fields to `https://tabspack-support.palworks.ai/v1/support`
@@ -28,9 +37,10 @@ request, so no user can be connected to anything without agreeing first.
 
 **If a reviewer asks how the no-network claim is enforced.** `scripts/lint.mjs`
 fails the build on `fetch`, `XMLHttpRequest`, `EventSource`, `WebSocket` or
-`importScripts` anywhere in `src/`, with a single exception: `fetch` in
-`src/core/relay.ts`, which is the eighty lines that make the support request and
-nothing else. Every other transport is banned even there. No remote script,
+`importScripts` anywhere in `src/`, with two exceptions, each pinned to its own
+origin: `fetch` in `src/core/relay.ts`, which sends a support message and the
+anonymous usage counts (ADR-063) to the relay, and `fetch` in
+`src/core/sync/transport.ts`, which talks to the sync server (ADR-051). Every other transport is banned even there. No remote script,
 font, stylesheet or image exists anywhere in the package, and the content
 security policy pins `script-src` to `'self'`.
 
@@ -45,7 +55,7 @@ security policy pins `script-src` to `'self'`.
 | Personal communications? | Only what a user chooses to write in the Support pane and press Send on, which is a message addressed to us. It is used to answer them and nothing else, it is not stored by the relay that carries it, and it is never combined with anything else |
 | Location? | No |
 | Web history? | The extension reads the tabs you have open **only when you ask it to export**, and writes them to a file on your own machine. No tab, address, title or count is ever transmitted anywhere |
-| User activity? | No |
+| User activity? | Yes, since ADR-063: anonymous counts of which TabsPack features are used, with a random installation number and tab counts as ranges, never addresses, titles or anything typed. The current answer is Table S8 in `store_listing.md` |
 | Website content? | No. No content script, no page access |
 | Is data sold or transferred to third parties? | Never sold, never transferred for anyone else's purposes. A support message the user sends is carried by Cloudflare Workers and delivered by Resend, acting only to get it to our inbox |
 | Is data used for anything other than the single purpose? | No |
@@ -67,9 +77,10 @@ security policy pins `script-src` to `'self'`.
 - The same package as Chrome.
 - Assets: the 300 by 300 logo, at least one 1280 by 800 screenshot.
 - Note in the submission that the extension requests no host permission at
-  install and makes no network request unless the user presses Send in the
-  Support pane or signs in to optional sync, each gated by the browser's own
-  permission prompt.
+  install, sends anonymous usage counts to its own relay while the switch in
+  Settings is on (ADR-063), and otherwise makes no network request unless the
+  user presses Send in the Support pane or signs in to optional sync, each
+  gated by the browser's own permission prompt.
 
 ## Firefox, AMO
 
