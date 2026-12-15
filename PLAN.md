@@ -89,7 +89,7 @@ In scope for v1: export current window, selected tabs or all windows. Export to 
 
 In scope since 1.3.0, under ADR-051 and [docs/SYNC.md](docs/SYNC.md): optional encrypted sync. Sign in by an emailed 6 digit code, a random key made by the first device that encrypts tabs and device names end to end and is handed to each further device when it is approved on one that already syncs (ADR-053), with no passphrase, each install uploading only its own encrypted copy of its open tabs (never private windows) at most every 5 minutes when they changed, other devices' tabs listed when the popup or manager opens and opened here through the import preview, and sign out, remove a device and Start fresh. Free during launch. FR-501 to FR-512, NFR-010 to NFR-013.
 
-Agreed for later, each in its own pull request: send a tab to another device, and sync billing (a trial, then paid). Both are rows in [docs/ROADMAP.md](docs/ROADMAP.md) Table R1.
+In scope since 1.3.0, under ADR-056 to ADR-061 (added 2026-12-15T02:57:44+00:00): one Sessions page for open, recent and saved sessions; copying and moving tabs between windows and between the person's own devices through an encrypted inbox; computer and profile names; always-on saving; support attachments. Agreed for later, in its own pull request: sync billing (a trial, then paid). Both are rows in [docs/ROADMAP.md](docs/ROADMAP.md) Table R1.
 
 Out of scope for v1, in roughly the order it might arrive later: automatic scheduled saves, crash and last session recovery, duplicate detection across snapshots, workspace management, sharing links, accounts and encryption for anything other than sync, digital signatures, a native app, a CLI, editor and chat integrations, AI features of any kind.
 
@@ -193,13 +193,19 @@ The contract is [docs/SYNC.md](docs/SYNC.md). Added 2026-12-13T14:51:35+00:00 fo
 | FR-503 | Each install uploads only its own encrypted copy of its open tabs, never another device's, and never a private window |
 | FR-504 | Upload at most once every 5 minutes, and only when the tabs changed since the last upload. Independent of the recovery copy and its setting |
 | FR-505 | When the popup or the manager opens, list the other devices from the last cached list at once, then refresh it |
-| FR-506 | Open another device's tabs here only through the import preview, with the same URL scheme filtering as a file |
+| FR-506 | Open another device's tabs here with the same URL scheme filtering as a file (amended by ADR-057: directly and asleep, no preview step) |
 | FR-507 | Every failure has a state with a next step: offline, signed out, a device that cannot be read, the device cap, a record too large, a request not yet approved or denied, a key mismatch |
 | FR-508 | Sign out, remove another device, and Start fresh, which deletes every record, the key id and every join request on the server and makes a new key |
 | FR-509 | Server limits: 10 devices per account, 5 MB per record, 50 MB per account, devices unseen for 180 days purged |
 | FR-510 | No sync request and no sync host permission before the person presses Sign in |
-| FR-511 | The Devices pane and the popup's device list show, for each tab of another device, an icon, the title, the host and a muted line with when it was opened, how long it has been open and when it was last used, with "at least" when the opened time is inexact. Full times in a tooltip |
+| FR-511 | The Sessions page and the popup's device list show, for each tab of another device, an icon, the title, the host and a muted line with when it was opened, how long it has been open and when it was last used, with "at least" when the opened time is inexact. Full times in a tooltip |
 | FR-512 | The icon comes only from the browser's local favicon cache (Chrome and Edge, `favicon` permission) or is a letter avatar (Firefox, and where the cache has only its generic icon). No icon address is fetched, and none goes into a sync record |
+| FR-513 | One Sessions page lists Open now (every browser profile on every synced computer, then windows, then tabs with opened time, icon, address and how long open), Recent and Saved; any tab on any device can be chosen and saved, exported or copied to any window. ADR-056 |
+| FR-514 | Open opens a session, window or another device's tabs at once, asleep, through the restore engine and its report, with Undo; tabs already open are offered with Open anyway. ADR-057 |
+| FR-515 | Copy and move between windows and devices, by Copy to or by dragging (Shift moves); a move removes the source only after the copy is confirmed, and a close acts only where the address still is. Server caps: 256 KB an instruction, 200 pending a device, 10 MB pending an account, 120 sent an hour, 14 days. ADR-060 |
+| FR-516 | Each browser profile is asked once for its computer and profile names, kept inside the encrypted label; renaming a computer reaches its other profiles. ADR-059 |
+| FR-517 | The recovery copy, suspender recovery and opening asleep are always on; automatic saves are always on at 5, 15, 30 minutes (default), an hour, a day, a week or a custom interval. ADR-058 |
+| FR-518 | Support takes a subject, a required email and up to 3 attachments typed by their bytes in both the extension and the relay, with JPEG and PNG metadata stripped and nothing stored. ADR-061 |
 
 ## 11. Non functional requirements
 
@@ -232,7 +238,7 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | `tabs` | Required | Read the url and title of open tabs. Without it the product cannot function |
 | `storage` | Required | Settings, snapshots, and, when turned on, automatic snapshots and the recovery copy |
 | `alarms` | Required since 1.1.0 | Wakes the worker for the recovery copy and automatic snapshots, only when the user turned them on. No install warning: ADR-048 |
-| `favicon` | Required on Chrome and Edge only, since 1.3.x (Unreleased). Not declared on Firefox | Lets the Devices pane show a tab's icon from the browser's own local cache, at the extension's own address, with no network request. Firefox shows letter avatars instead. [Unverified] No install or update warning is believed to be shown; to be measured as `alarms` was. ADR-055 |
+| `favicon` | Required on Chrome and Edge only, since 1.3.x (Unreleased). Not declared on Firefox | Lets the Sessions page show a tab's icon from the browser's own local cache, at the extension's own address, with no network request. Firefox shows letter avatars instead. [Unverified] No install or update warning is believed to be shown; to be measured as `alarms` was. ADR-055 |
 | `downloads` | Required | Write the export file |
 | `tabGroups` | Optional, requested on first use | Chrome shows an update warning for newly added required permissions. Requesting at first use avoids it |
 | `offscreen` | Never | Not needed. The background writes a file through a data URL on Chromium and a blob URL on Gecko, and the clipboard is only ever written from a page: ADR-021 supersedes ADR-015 |

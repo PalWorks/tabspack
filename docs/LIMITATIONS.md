@@ -14,6 +14,7 @@ Read this before "fixing" anything listed here. Every entry is either a browser 
 | A window on another device is matched by its position, first address and tab count | Window ids exist only inside the browser that made them | When the window has changed since the last sync, the tabs open in a new window there rather than in the wrong one |
 | A tab that redirects when it opens on the other device does not complete a move | The source closes only when the target's own record holds the same address, so nothing is closed without a copy | The original stays open and the move expires after 14 days with a note |
 | Undo covers changes inside this browser only | An instruction already carried out on another device cannot be recalled | The feedback says the other device updates when it next syncs |
+| After Open those too, Undo closes only the tabs that second press opened | The bar holds one Undo at a time | Close the first set from the tab strip, or open the session again later; nothing is lost either way |
 | Sync uploads at most every 5 minutes, and the list refreshes when the popup or manager opens | Bounded cost on the server and the battery: ADR-051 | The list shows its "as of" time |
 | Private windows are never synced | Private browsing should not leave the machine, encrypted or not | Export a private window to a file if you mean to keep it |
 | Snapshots do not follow the user across machines | ADR-007, `storage.sync` cannot hold them | Export a file |

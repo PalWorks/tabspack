@@ -12,9 +12,9 @@ TabsPack is a browser extension with no runtime dependencies beyond one polyfill
 |---|---|---|---|
 | Service worker (background) | `src/background/sw.ts` | Event to event, terminated when idle | Keyboard commands, badge, opening the manager page. It writes a file directly for an export command, which is bounded work. No long lived state, because the worker is killed |
 | Popup | `src/ui/popup/` | While open, closes on focus loss | One click export, tab count, an import button that hands off to the manager page and a gear that opens settings. Never a file dialog, never a long task |
-| Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Import, preview, selection, restore, snapshot list. All file input and output. This is where the product actually lives |
-| Settings and About | `src/ui/manager/settings-panel.ts` | While open | Two panes of the manager page, not a page of their own: a setting that belongs to a task lives with that task, and these hold what belongs to none. Written the moment it changes, no Save button, because a settings page with one invents a state where what you see is not what is in force. ADR-028 |
-| Devices | `src/ui/manager/devices-panel.ts` | While open | A pane of the manager page, added by T-718 to ask whether cross-device tabs were worth building (ADR-050). ADR-051 retires that question and its counted link; from T-719 the cross-device surface is sync, section 11 |
+| Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Four pages on one rail, ADR-056: Sessions (open tabs on every synced device, recent and saved sessions, choosing, copy and move, export, import, open asleep), Settings, Support, About. All file input and output |
+| Settings and About | `src/ui/manager/settings-panel.ts`, `sync-panel.ts`, `about-panel.ts` | While open | Two pages of the manager: Settings holds sync (sign in, approvals, devices by computer and profile), automatic saving and the shortcut; nothing that turns protection off (ADR-058) |
+| Sessions | `src/ui/manager/sessions-page.ts` with `sessions-model.ts`, `sessions-dialogs.ts`, `export-panel.ts`, `feedback-bar.ts` | While open | The page of ADR-056. Reads this browser through the adapter and other devices through `openDevice`; moves tabs through `core/transfer.ts`; reports every action in one feedback bar |
 | Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that can make a request, and only after the browser has granted the relay's host: ADR-035, ADR-039 |
 | Placeholder page | `src/ui/placeholder/` | Until the user closes the tab | Lists the addresses a restore could not open, as inert text. Opened by a restore, never by the user |
 
@@ -96,20 +96,23 @@ src/
       save.ts             Blob plus downloads API, anchor fallback, clipboard
       notify.ts           the toolbar badge and tooltip, from any surface: ADR-033
       groups-callout.ts   the tabGroups permission offer, where it is lost: ADR-030
+      naming-card.ts      asks once for the computer and profile names: ADR-059
     popup/
       popup.ts            launcher: counts, scope, one primary action
       popup.css
     manager/
-      manager.ts          the shell and the export task
-      import-panel.ts     file intake, validation display, restore controls
-      preview-tree.ts     the virtualised windows, groups and tabs tree
-      snapshot-panel.ts   save, list, rename, tag, export and delete snapshots,
-                          and compare, tidy, overlap and combine them: B-103, B-201
-      recovery-panel.ts   the recovery offer, and the Automatic protection
-                          card with recent sessions: B-101, B-102, B-104
-      settings-panel.ts   the Settings and About panes: ADR-028
-      support-panel.ts    compose, send through the relay, fall back: ADR-039
-      devices-panel.ts    the same route for the cross-device question: ADR-050
+      manager.ts          the shell: four pages on one rail, the theme icon, hashes
+      sessions-page.ts    Open now, Recent and Saved, choosing, Copy to, drag,
+                          open asleep, duplicates, combine: T-722, ADR-056, ADR-057
+      sessions-model.ts   the pure rules the page uses, tested on their own
+      sessions-dialogs.ts the Duplicates dialog and the Copy to list
+      export-panel.ts     the export panel and every export setting in it
+      feedback-bar.ts     the one bar for choosing and for every result
+      recovery-panel.ts   the recovery offer, now reopening asleep: B-101, B-102
+      settings-panel.ts   automatic saving, the shortcut, reset: ADR-058
+      sync-panel.ts       sign in, approvals, devices by computer and profile
+      support-panel.ts    subject, email, attachments, send or fall back: ADR-061
+      about-panel.ts      version, what's new, privacy
       rating-panel.ts     the ask, built once per pane, never a modal: ADR-036
       manager.css         the manager's own styles, on top of shared/base.css
     placeholder/
