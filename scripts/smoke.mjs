@@ -634,6 +634,7 @@ try {
   bar = await barState();
   check("choosing a tab while an error shows brings up the selection bar", bar.tone === "selection" && bar.text === "1 tab chosen", JSON.stringify(bar));
   check("with the error folded to a 1 problem chip beside it", ((await manager.textContent("#feedback-bar .fb-chip")) ?? "").trim() === "1 problem");
+  await manager.screenshot({ path: path.join(shots, "sessions-error-chip.png") });
   await manager.click("#feedback-bar .fb-chip");
   check("the chip opens the error again", (await barState()).tone === "error");
   await tabRows.nth(1).locator("input").check();
@@ -1094,6 +1095,22 @@ try {
   await options.dispatchEvent("#autosave-keep", "change");
   await options.waitForTimeout(300);
   check("keeping 20 is stored", (await stored()).autoSnapshotKeep === 20 && (await options.isHidden("#keep-error")));
+  // A stored 75, which an older version could keep, shows as it is and is not flagged.
+  await options.evaluate(() => document.activeElement?.blur());
+  await worker.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get("settings");
+    await chrome.storage.local.set({ settings: { ...settings, autoSnapshotKeep: 75 } });
+  });
+  await options.waitForFunction(() => document.querySelector("#autosave-keep").value === "75", null, { timeout: 5_000 }).catch(() => undefined);
+  await options.dispatchEvent("#autosave-keep", "input");
+  await options.dispatchEvent("#autosave-keep", "change");
+  check(
+    "a stored 75 shows in the keep field without an error, and stays",
+    (await options.inputValue("#autosave-keep")) === "75" && (await options.isHidden("#keep-error")) && (await options.getAttribute("#autosave-keep", "aria-invalid")) !== "true" && (await stored()).autoSnapshotKeep === 75,
+  );
+  await options.fill("#autosave-keep", "20");
+  await options.dispatchEvent("#autosave-keep", "change");
+  await options.waitForTimeout(300);
 
   await options.waitForSelector("#shortcuts li");
   const shortcuts = await options.textContent("#shortcuts");
