@@ -20,6 +20,7 @@ import type { BrowserAdapter } from "../../core/adapter/types.js";
 import {
   AUTO_SNAPSHOT_KEEP_MAX,
   AUTO_SNAPSHOT_KEEP_MIN,
+  AUTO_SNAPSHOT_KEEP_STORED_MAX,
   AUTO_SNAPSHOT_MINUTES_MAX,
   AUTO_SNAPSHOT_MINUTES_MIN,
   AUTO_SNAPSHOT_PRESETS,
@@ -145,11 +146,16 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
     })();
   });
 
+  /**
+   * 1 to 50 for a new entry. A stored value above 50, up to the 100 an older
+   * version could keep, is the setting in force: it shows and stays valid as it
+   * is, without an error, until the person changes it.
+   */
   function keepValue(): number | null {
     const value = Number(ui.keep.value);
-    return ui.keep.value.trim() !== "" && Number.isInteger(value) && value >= AUTO_SNAPSHOT_KEEP_MIN && value <= AUTO_SNAPSHOT_KEEP_MAX
-      ? value
-      : null;
+    if (ui.keep.value.trim() === "" || !Number.isInteger(value) || value < AUTO_SNAPSHOT_KEEP_MIN) return null;
+    if (value <= AUTO_SNAPSHOT_KEEP_MAX) return value;
+    return value === current.autoSnapshotKeep && value <= AUTO_SNAPSHOT_KEEP_STORED_MAX ? value : null;
   }
 
   async function storeInterval(minutes: number): Promise<void> {
@@ -188,6 +194,8 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
       showError(ui.intervalError, ui.number, null);
     }
     if (document.activeElement !== ui.keep) {
+      // The field's own limit stretches to a stored value above 50, so the browser does not flag it either.
+      ui.keep.max = String(Math.max(AUTO_SNAPSHOT_KEEP_MAX, latest.autoSnapshotKeep));
       ui.keep.value = String(latest.autoSnapshotKeep);
       showError(ui.keepError, ui.keep, null);
     }

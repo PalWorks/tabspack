@@ -15,7 +15,7 @@
     "message": "Export this window to a TabsPack file"
   },
   "cmdSaveSnapshot": {
-    "message": "Save a snapshot of every window"
+    "message": "Save your open tabs"
   },
   "trustLine": {
     "message": "Your tabs stay on this device unless you turn on sync."
@@ -931,22 +931,6 @@
   },
   "cancelButton": {
     "message": "Cancel"
-  },
-  "unit_snapshots_one": {
-    "message": "$count$ snapshot",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "unit_snapshots_other": {
-    "message": "$count$ snapshots",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "syncOtherDevices": {
     "message": "Other devices"
@@ -2204,7 +2188,7 @@
     "message": "the sync server could not be reached"
   },
   "reasonNotReady": {
-    "message": "copying between devices is not ready yet"
+    "message": "sync is not set up on this browser"
   },
   "openedAsleep": {
     "message": "Opened $tabs$ asleep in $windows$",
@@ -2229,7 +2213,97 @@
     }
   },
   "openNothing": {
-    "message": "Nothing new to open. Details says why."
+    "message": "Nothing could open. Details says why."
+  },
+  "unit_sessions_one": {
+    "message": "$count$ session",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_sessions_other": {
+    "message": "$count$ sessions",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "chosenGone": {
+    "message": "The chosen tabs are no longer open. Choose them again."
+  },
+  "barProblemChip": {
+    "message": "1 problem",
+    "description": "A small button beside the selection bar that shows an error the person has not dismissed."
+  },
+  "barProblemOpen": {
+    "message": "1 problem: $text$. Show it",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "openAnyway": {
+    "message": "Open anyway"
+  },
+  "openThoseToo": {
+    "message": "Open those too"
+  },
+  "unit_allAlreadyOpen_one": {
+    "message": "That tab is already open"
+  },
+  "unit_allAlreadyOpen_other": {
+    "message": "All $count$ tabs are already open",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_alreadyOpen_one": {
+    "message": "$count$ was already open",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_alreadyOpen_other": {
+    "message": "$count$ were already open",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "openNoneNew": {
+    "message": "Nothing new opened: $already$, $failed$ could not open",
+    "placeholders": {
+      "already": {
+        "content": "$1"
+      },
+      "failed": {
+        "content": "$2"
+      }
+    }
+  },
+  "openedAlsoOpen": {
+    "message": "$opened$; $already$",
+    "description": "What Open did, then how many tabs it left out because they were already open.",
+    "placeholders": {
+      "opened": {
+        "content": "$1"
+      },
+      "already": {
+        "content": "$2"
+      }
+    }
+  },
+  "namingSaveFailed": {
+    "message": "The names were not saved. Check the connection, then press Retry."
   },
   "openFailed": {
     "message": "Could not open: $reason$",

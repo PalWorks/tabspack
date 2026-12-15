@@ -19,7 +19,12 @@ import type { Session, SessionTab, SessionWindow } from "../../types/session.js"
 
 /** One tab as a row shows it, wherever it lives. */
 export interface TabView {
-  /** `deviceId|w:t`, unique on the page and stable until the list is read again. */
+  /**
+   * What a choice holds on to, unique on the page: `deviceId|id:<tabId>` for
+   * this browser's tabs, which keeps naming the same tab wherever it moves, and
+   * `deviceId|w:t|url` for another device's, so a position that comes to hold a
+   * different page is a different key. See `tabKey` and `reconcileChosen`.
+   */
   key: string;
   deviceId: string;
   /** Positions in that device's own capture: what `transferTabs` takes. */
@@ -46,8 +51,45 @@ export interface WindowView {
   tabs: TabView[];
 }
 
-export function tabKey(deviceId: string, w: number, t: number): string {
-  return `${deviceId}|${w}:${t}`;
+/**
+ * A tab's choice key. Never a bare position: when a tab closes elsewhere the
+ * tabs after it shift up, and a key by position alone would quietly hand the
+ * choice to the neighbour, so the next Move, Save, Export or Copy would act on
+ * a tab nobody chose.
+ */
+export function tabKey(deviceId: string, w: number, t: number, url: string, tabId?: number): string {
+  return tabId !== undefined ? `${deviceId}|id:${tabId}` : `${deviceId}|${w}:${t}|${url}`;
+}
+
+/**
+ * Chosen keys after the list is read again. A key still on the page stays. A
+ * key by position whose place now holds another page follows its page when
+ * that page appears exactly once in the same window of the same device;
+ * otherwise it is dropped, never moved to a different tab. A key by tab id
+ * either still names its tab or is dropped.
+ */
+export function reconcileChosen(chosen: ReadonlySet<string>, windows: WindowView[]): { chosen: Set<string>; dropped: number } {
+  const present = new Map<string, TabView>();
+  for (const win of windows) for (const tab of win.tabs) present.set(tab.key, tab);
+  const next = new Set<string>();
+  let dropped = 0;
+  for (const key of chosen) {
+    if (present.has(key)) {
+      next.add(key);
+      continue;
+    }
+    const parsed = /^([^|]*)\|(\d+):(\d+)\|(.*)$/s.exec(key);
+    const found = parsed
+      ? windows
+          .filter((win) => win.deviceId === parsed[1] && win.w === Number(parsed[2]))
+          .flatMap((win) => win.tabs)
+          .filter((tab) => tab.url === parsed[4])
+      : [];
+    const only = found.length === 1 ? found[0] : undefined;
+    if (only && !next.has(only.key)) next.add(only.key);
+    else dropped += 1;
+  }
+  return { chosen: next, dropped };
 }
 
 /** A suspender's page counts as asleep: the page it stands for is not loaded. */
@@ -83,7 +125,7 @@ export function localWindows(
         const url = tabUrl(tab);
         const note = tab.id !== undefined ? opened[String(tab.id)] : undefined;
         return {
-          key: tabKey(options.deviceId, w, t),
+          key: tabKey(options.deviceId, w, t, url, tab.id),
           deviceId: options.deviceId,
           w,
           t,
@@ -112,7 +154,7 @@ export function sessionWindows(session: Session, deviceId: string): WindowView[]
 
 function tabOfSession(tab: SessionTab, deviceId: string, w: number, t: number): TabView {
   return {
-    key: tabKey(deviceId, w, t),
+    key: tabKey(deviceId, w, t, tab.url),
     deviceId,
     w,
     t,
@@ -339,6 +381,29 @@ export function withoutDuplicates(session: Session): Session {
     });
   }
   return { ...session, windows };
+}
+
+/**
+ * The tabs of a session an Open with duplicates skipped would leave out because
+ * they are already open, or repeat an earlier tab of the same session: the
+ * restore engine's own rule, `dedupeKey` against the open tabs, run first. As
+ * `windowKey:index`, the shape `restoreSession`'s `include` takes, so "Open
+ * anyway" opens exactly these. A tab the restore could never open is not one.
+ */
+export function alreadyOpenTabs(session: Session, openUrls: Iterable<string>, openable: (url: string) => boolean): Set<string> {
+  const open = new Set<string>();
+  for (const url of openUrls) open.add(dedupeKey(url));
+  const seen = new Set<string>();
+  const out = new Set<string>();
+  for (const win of session.windows) {
+    for (const tab of win.tabs) {
+      if (!openable(tab.url)) continue;
+      const key = dedupeKey(tab.url);
+      if (open.has(key) || seen.has(key)) out.add(`${win.key}:${tab.index}`);
+      else seen.add(key);
+    }
+  }
+  return out;
 }
 
 /* Choosing --------------------------------------------------------------------- */

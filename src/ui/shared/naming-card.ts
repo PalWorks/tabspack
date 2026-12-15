@@ -13,6 +13,10 @@
  *
  * The same card on the manager page and in the popup. It is built from nodes,
  * never markup, and every target in it is 40 px.
+ *
+ * Save closes the card only when the names were stored. A refusal (`false`)
+ * or a failure keeps the card open with what was typed, says so under the
+ * button, and the button becomes Retry.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import { syncStatus } from "../../core/sync/engine.js";
@@ -158,6 +162,9 @@ export function initNamingCard(host: HTMLElement, adapter: BrowserAdapter, hooks
 
     const save = el("button", { class: "btn btn-primary naming-save", text: t("namingSave"), attrs: { type: "submit" } });
     form.appendChild(save);
+    const problem = el("p", { class: "naming-error", attrs: { id: `${id}-error`, role: "alert" } });
+    problem.hidden = true;
+    form.appendChild(problem);
     host.appendChild(form);
 
     form.addEventListener("submit", (event) => {
@@ -169,12 +176,24 @@ export function initNamingCard(host: HTMLElement, adapter: BrowserAdapter, hooks
       save.setAttribute("aria-busy", "true");
       save.textContent = t("working");
       const given = { computer: choose().trim() || names.computer, profile: profile.value.trim() || names.profile };
+      const failed = (): void => {
+        busy = false;
+        save.removeAttribute("aria-busy");
+        save.disabled = false;
+        save.textContent = t("retryAction");
+        save.style.minWidth = "";
+        problem.textContent = t("namingSaveFailed");
+        problem.hidden = false;
+        save.setAttribute("aria-describedby", problem.id);
+        save.focus();
+      };
       void setDeviceNames(adapter, given)
-        .then(() => finish(given))
-        .catch(() => finish(null))
-        .finally(() => {
+        .then((stored) => {
           busy = false;
-        });
+          if (stored) finish(given);
+          else failed();
+        })
+        .catch(failed);
     });
     close.addEventListener("click", () => void dismiss());
     host.addEventListener("keydown", (event) => {
