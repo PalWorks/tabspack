@@ -124,7 +124,7 @@ the extension and version 1.6 of this policy; changed in version 1.7, which also
 | An encrypted label for this device (the computer name and browser profile name you chose, the browser, the operating system and the TabsPack version) | No. Encrypted on your device |
 | When you copy or move tabs to or from another device: an encrypted instruction for that device (the addresses and titles of those tabs, and which window), kept until that device carries it out, and for at most 14 days | No. Encrypted on your device. Our server sees only which of your devices sent it to which, its size, when, and whether it has been carried out |
 | While a browser is being added: its public key, the public key of the device that approves it, and the data key encrypted for the new browser (an encrypted hand over, read once and deleted) | The public keys, yes. The encrypted hand over, no. Only the new browser can open it |
-| Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved | Yes |
+| Random account, device and key identifiers, the size of each encrypted copy, an upload counter, and when each device last uploaded and was last seen. While a browser is being added, also when it asked and when it was approved. A count of copy and move instructions each account sent in the last hour, kept under a scrambled account identifier for 2 days, to stop abuse | Yes |
 
 **What our server cannot read.** Your tabs, their addresses or titles, your
 device names, your browsers or your operating systems. They are encrypted in

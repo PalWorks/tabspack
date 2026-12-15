@@ -62,7 +62,7 @@ Every authenticated request updates the token's and the device's `last_seen_at`.
 | `DEVICE_CAP` | 10 | Devices per account |
 | `MAX_RECORD_BYTES` | 5000000 | One record envelope |
 | `MAX_ACCOUNT_BYTES` | 50000000 | Sum of an account's records |
-| `STALE_DAYS` | 180 | A device not seen for this long is purged by the daily cron |
+| `STALE_DAYS` | 180 | A device not seen for this long is purged by the hourly cron |
 | `MAIL_DAILY_CAP` | 500 | Sign-in emails per UTC day, across all accounts |
 | `MAX_COMMAND_BYTES` | 262144 | One command envelope, decoded (ADR-060: 256 KB) |
 | `INBOX_MAX_PENDING` | 200 | Pending commands one device may have waiting |
@@ -80,7 +80,7 @@ Sign-in rate limits, fixed in code: 1 code per email per 60 s, 5 per email per U
 - D1 holds the index, accounts, tokens, codes and rate counters. R2 holds records under key `<accountId>/<deviceId>`. Write order on PUT: R2 first, then the index row, so the index never points at a missing object.
 - Codes are stored as `SHA-256(code + ":" + email + ":" + CODE_PEPPER)`, where `CODE_PEPPER` is a secret. Tokens are 32 random bytes, base64url, stored as SHA-256. Emails are lowercased and trimmed.
 - Sign-in mail is sent through Resend from a sender address of its own (`SYNC_MAIL_FROM`), not the support sender. `RESEND_API_KEY` and `CODE_PEPPER` are Cloudflare secrets, never in the repository.
-- A daily cron purges devices unseen for `STALE_DAYS` (record, index row, tokens, join requests and commands sent or received) and deletes expired codes, expired join requests, expired commands (pending ones `COMMAND_TTL_DAYS` after they were sent, done ones 7 days after they were done; both are written into `expires_at`) and old rate events. Every inbox route also deletes its own account's expired commands before it answers, so the cron only sweeps accounts that make no inbox request; there an expired row can wait for the next run, at most a day.
+- An hourly cron (17 minutes past) purges devices unseen for `STALE_DAYS` (record, index row, tokens, join requests and commands sent or received) and deletes expired codes, expired join requests, expired commands (pending ones `COMMAND_TTL_DAYS` after they were sent, done ones 7 days after they were done; both are written into `expires_at`) and old rate events. Every inbox route also deletes its own account's expired commands before it answers, so the cron only sweeps accounts that make no inbox request; there an expired row can wait for the next run, at most an hour.
 - Commands (T-723) are rows in D1, not R2 objects: one is at most 256 KB, and a row is deleted with a statement in the same batch as everything else a removal deletes. `size` is the decoded byte count of the blob, which the worker computes from the base64url length without decoding it. The blob is set to the empty string when the command is marked done.
 - The schema below is the result of `migrations/0001_init.sql`, `migrations/0002_join.sql` and `migrations/0003_inbox.sql`. Migration 0002 (T-720) adds `joins`, drops the passphrase columns from `accounts`, and clears every account's key and every record row, so the accounts that existed before it start over (there were no real users yet).
 
