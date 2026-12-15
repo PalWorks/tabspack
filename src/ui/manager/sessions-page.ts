@@ -1471,7 +1471,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       return;
     }
     if (result.pending > 0) {
-      say({ tone: "neutral", text: t("onTheirWay", tabsPhrase(result.pending), where) });
+      say({ tone: "neutral", text: result.pending === 1 ? t("onItsWayTo", where) : t("onTheirWay", tabsPhrase(result.pending), where) });
       return;
     }
     say({

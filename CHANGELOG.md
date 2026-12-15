@@ -8,6 +8,9 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ### Fixed
 
+- **Escape closes the naming card in the popup** (2026-12-15T12:32:50+00:00, T-724). In the popup focus starts on the page, not in the card, so Escape did nothing and the card came back next time. Escape now closes it whenever focus is on the page or in the card. Found in the live check of MANUAL-CHECKS row 10
+- **One tab on its way reads as one** (2026-12-15T12:32:50+00:00, T-723). Moving a single tab to another device said "1 tab on their way ... They arrive"; it now says "1 tab on its way ... It arrives when that browser next syncs"
+- **The hands-on checks, run live** (2026-12-15T12:32:50+00:00). MANUAL-CHECKS rows 4, 7, 10, 11, 12, 13 and 14 were driven in Chrome against the deployed sync worker, relay and website with real emailed codes; results in its Table M1 and Table M3. Firefox prompts, Edge, a screen reader and the delivered support email remain for a person
 - **The workers no longer keep request addresses in Cloudflare's logs** (2026-12-15T08:43:27+00:00, ADR-063). A live check of Workers Logs on both workers found Cloudflare's automatic per-request log storing the caller's IP, city and coordinates, which the privacy policy says the workers do not keep. `[observability.logs] invocation_logs = false` in both `wrangler.toml` files turns that log off and keeps the workers' own console lines, which never hold an address. Both workers redeployed; entries already written expire under Cloudflare's log retention.
 
 ### Added
