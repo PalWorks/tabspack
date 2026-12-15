@@ -408,7 +408,7 @@ These are easy to forget and each one is a silent failure if it is missed.
 | Store | Note |
 |---|---|
 | **Chrome Web Store** | Upload `dist/artifacts/tabspack-1.0.0-chrome.zip`, written by `npm run pack` and audited: the manifest is at the archive root, which is the mistake that gets a hand-made zip rejected. The first review of a new extension is often a few days, and slower when a permission justification is thin, which is what Table S6 is for. |
-| **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install and makes no network request unless the user presses Send in the Support page or signs in to optional sync. |
+| **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install and makes no network request unless the user presses Send on the Support page or signs in to optional sync. |
 | **Firefox AMO** | `npm run pack` writes every archive to `dist/artifacts/`, including the `.xpi` and the source zip. Upload those rather than zipping a folder by hand. AMO requires the source because the submitted code is produced by a build step: submit the repository archive and state the build command, which is `npm ci && npm run build`. `npm run lint:amo` must be clean of errors first; the `tabGroups` and `permissions.request` warnings about Firefox 115 are expected and are guarded by capability checks at runtime. |
 
 ---
@@ -459,7 +459,7 @@ listed here, that is a question to answer and record, not a sentence to improvis
 | | Support URL | `https://palworks.github.io/tabspack/contact/` | Table S9 |
 | | Mature content | No | Table S9 |
 | **Privacy practices** | Single purpose | The paragraph in Table S8, pasted exactly. It names one purpose and says why each feature belongs to it, which is what a reviewer checks | Table S8 |
-| | Permission justification, one per permission | `tabs`, `storage`, `downloads`, `alarms` from 1.1.0, `favicon` on Chrome and Edge only, the optional `tabGroups` and `sessions`, and the optional support host, word for word | Table S6 |
+| | Permission justification, one per permission | `tabs`, `storage`, `downloads`, `alarms` from 1.1.0, `favicon` on Chrome and Edge only, the optional `tabGroups`, and the optional support and sync hosts, word for word | Table S6 |
 | | Are you using remote code? | No. Everything runs from the package, and the content security policy pins scripts to it | Table S8 |
 | | Data usage | The answers in Table S8. The one that needs care: a support message the user chooses to send is "personal communications", and an optional reply address is "personally identifiable information". Both are sent only when the user presses Send, and only to answer them | Table S8 |
 | | The three certifications | Tick all three: not sold, not used for anything unrelated to the single purpose, not used for creditworthiness or lending | Table S8 |
@@ -514,7 +514,7 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 | | Screenshots | The five, in the Table S10 order | Table S10 |
 | | YouTube video | The same link as the Chrome listing, once uploaded | Table S15 |
 | | Search terms | [Unverified] up to seven: tab manager, export tabs, restore tabs, session manager, tab backup, save tabs, move tabs to Firefox | Table S2 |
-| Submission | Notes for certification | "TabsPack requests no host permission at install and makes no network request unless the user presses Send in the Support page or signs in to optional sync, which the browser's own permission prompt gates. `alarms` wakes the worker about half a minute after the tabs change, to update a local recovery copy of the open tabs, and on the schedule the user picked for automatic snapshots. Nothing it keeps leaves the device. `sessions` is optional and requested from a button." | |
+| Submission | Notes for certification | "TabsPack requests no host permission at install and makes no network request unless the user presses Send on the Support page or signs in to optional sync, which the browser's own permission prompt gates. `alarms` wakes the worker about half a minute after the tabs change, to update a local recovery copy of the open tabs, on the interval the user chose for automatic saves (always on, every 30 minutes by default), and, only while signed in to optional sync, every 5 minutes to check for tabs the user copied or moved to this device from another of their own. Nothing it keeps leaves the device except, when signed in, the encrypted sync copy." | |
 
 ## Table S17: Firefox AMO, field by field
 

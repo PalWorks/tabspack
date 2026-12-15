@@ -1,7 +1,7 @@
 {
   "title": "Privacy policy — TabsPack",
   "ogTitle": "TabsPack privacy policy",
-  "description": "TabsPack collects nothing unless you send a support message or sign in to optional sync, which is end to end encrypted. No analytics, no host permission at install. The full policy, version 1.7, dated 13 December 2026.",
+  "description": "TabsPack collects nothing unless you send a support message or sign in to optional sync, which is end to end encrypted. No analytics, no host permission at install. The full policy, version 1.8, dated 14 December 2026.",
   "crumb": "Privacy policy",
   "pageType": "WebPage",
   "published": "2026-09-24",
@@ -87,12 +87,11 @@
                 <tr><th scope="row">Window position, size and state</th><td>To restore your layout</td><td>The same</td></tr>
                 <tr><th scope="row">Tab group title, colour and collapsed state</th><td>To restore your groups</td><td>The same</td></tr>
                 <tr><th scope="row">When you last looked at a tab, if your browser supplies it</th><td>To restore the same detail, and to show you which tabs you have not opened in months</td><td>The same. It is read on your machine and shown on your screen, and it is never sent anywhere</td></tr>
-                <tr><th scope="row">Favicon address, optional and off by default</th><td>Shown in the preview</td><td>The same. Imported favicon addresses are never fetched. Favicon addresses are no longer put in the sync copy of your tabs</td></tr>
+                <tr><th scope="row">Favicon address, optional and off by default</th><td>Kept in an export when you choose to</td><td>The same. Imported favicon addresses are never fetched. Favicon addresses are no longer put in the sync copy of your tabs</td></tr>
                 <tr><th scope="row">When each open tab was opened, as far as TabsPack knows. Browsers do not say, so the extension keeps a small note in its local storage while it runs: for each open tab, the time it first saw it, whether that is exact, and its address. A tab already open when TabsPack was installed or updated is marked "at least"</th><td>To show how long a tab has been open, on the Sessions page and in the popup's device list</td><td>The note stays on this machine. The time (not the note) is also written into the files you export, your snapshots, the recovery copy and, encrypted, the sync copy of your tabs</td></tr>
                 <tr><th scope="row">The icon of a tab on another device, on Chrome and Edge</th><td>Shown next to the tab on the Sessions page</td><td>Read from the browser's own local icon cache, through the <code>favicon</code> permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead</td></tr>
-                <tr><th scope="row">Your settings and snapshots</th><td>To remember your preferences and saved sessions</td><td>Your browser's local extension storage, on this machine only</td></tr>
-                <tr><th scope="row">The recovery copy and your recent sessions, on from install and you can turn them off; automatic snapshots, only if you turn them on</th><td>So your tabs can be brought back after a crash, from one of your last five browser sessions, or from earlier in the day</td><td>Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced when your tabs change. Recent sessions are that copy as it stood when each of your last five browser sessions ended; the oldest goes when a new one arrives. Automatic snapshots keep the newest ones and remove older automatic ones; a snapshot you saved or renamed is never removed</td></tr>
-                <tr><th scope="row">The browser's recently closed list, only when you open it</th><td>To show you what you closed and reopen what you pick</td><td>Read on demand, never stored</td></tr>
+                <tr><th scope="row">Your settings and saved sessions</th><td>To remember your preferences and saved sessions</td><td>Your browser's local extension storage, on this machine only</td></tr>
+                <tr><th scope="row">The recovery copy, your recent sessions and automatic saves, always on (every 30 minutes by default, or the interval you choose)</th><td>So your tabs can be brought back after a crash, from one of your last five browser sessions, or from earlier in the day</td><td>Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced when your tabs change. Recent sessions are that copy as it stood when each of your last five browser sessions ended; the oldest goes when a new one arrives. Automatic saves keep the newest ones and remove older automatic ones; a session you saved or renamed is never removed</td></tr>
               </tbody>
             </table>
           </div>
@@ -134,8 +133,8 @@
               <thead><tr><th scope="col">Permission</th><th scope="col">Why it is needed</th></tr></thead>
               <tbody>
                 <tr><th scope="row"><code>tabs</code></th><td>To read the address and title of your open tabs. The extension cannot work without it</td></tr>
-                <tr><th scope="row"><code>storage</code></th><td>To save your settings, your snapshots, the recovery copy and your recent sessions, and, if you turn them on, automatic snapshots, on this machine</td></tr>
-                <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, and to take automatic snapshots on schedule when you have turned them on. With both off, nothing is scheduled</td></tr>
+                <tr><th scope="row"><code>storage</code></th><td>To save your settings, your saved sessions, the recovery copy, your recent sessions and automatic saves, on this machine</td></tr>
+                <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, to take automatic saves on the interval you chose, and, only while you are signed in to sync, to check every 5 minutes for tabs you copied or moved to this device from another of yours</td></tr>
                 <tr><th scope="row"><code>favicon</code>, Chrome and Edge only</th><td>To show a tab's icon on the Sessions page from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead</td></tr>
                 <tr><th scope="row"><code>downloads</code></th><td>To write the export file you asked for</td></tr>
                 <tr><th scope="row"><code>tabGroups</code>, optional</th><td>Requested the first time you use a feature involving tab groups, and only then</td></tr>
