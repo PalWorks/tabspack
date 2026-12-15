@@ -36,7 +36,8 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { quietDesktop } from "./lib/no-mail-client.mjs";
-import { DEMO_WINDOWS, demoIndex, demoPack } from "../assets/promo/demo-session.mjs";
+import { demoIndex, demoPack } from "../assets/promo/demo-session.mjs";
+import { fakeSync, makeDataKey } from "./lib/fake-sync.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const captures = path.join(root, "assets", "promo", "captures");
@@ -79,6 +80,9 @@ const desktop = await quietDesktop();
 /* Capture                                                                  */
 /* ----------------------------------------------------------------------- */
 
+/** A device label as the extension seals it (ADR-059). */
+const label = (computer, profile, browser, os) => ({ name: computer, computer, profile, browser, os, extensionVersion: "1.3.0" });
+
 async function capture() {
   if (!existsSync(path.join(root, "dist", "chrome", "manifest.json"))) {
     console.error("store-art: run npm run build first");
@@ -87,9 +91,12 @@ async function capture() {
   await rm(captures, { recursive: true, force: true });
   await mkdir(captures, { recursive: true });
 
-  // The tab groups permission is granted up front in a copy of the build,
-  // because no driver can answer the prompt and a screenshot of unnamed groups
-  // would show the product doing less than it does.
+  /*
+   * A copy of the build with two things granted up front, because no driver
+   * can answer a browser's own permission prompt: tab groups, so the groups
+   * show as the product draws them, and the sync host, so the signed-in
+   * pages can talk to the stand-in server below.
+   */
   const work = await mkdtemp(path.join(tmpdir(), "tabspack-art-"));
   const ext = path.join(work, "ext");
   await cp(path.join(root, "dist", "chrome"), ext, { recursive: true });
@@ -97,37 +104,53 @@ async function capture() {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   manifest.permissions = [...new Set([...(manifest.permissions ?? []), "tabGroups"])];
   manifest.optional_permissions = (manifest.optional_permissions ?? []).filter((p) => p !== "tabGroups");
+  manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), ...(manifest.optional_host_permissions ?? [])])];
+  delete manifest.optional_host_permissions;
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
   const id = unpackedId(ext);
 
-  const packPath = path.join(work, "research.tabspack.json");
-  await writeFile(packPath, `${JSON.stringify(demoPack(), null, 2)}\n`);
+  const now = Date.now();
+  const packs = [
+    { file: "Thesis research.tabspack.json", body: demoPack(now) },
+    { file: "Lisbon trip.tabspack.json", body: demoPack(now - 9 * 86_400_000, ["Lisbon"]) },
+  ];
+  for (const pack of packs) await writeFile(path.join(work, pack.file), `${JSON.stringify(pack.body, null, 2)}\n`);
+
+  /*
+   * The other two devices on the account, answered by the same stand-in the
+   * smoke run uses (scripts/lib/fake-sync.mjs): real envelopes sealed under a
+   * data key that this browser is also given, so the pages decrypt them with
+   * the shipped code. Nothing reaches the sync server.
+   */
+  const { key, raw } = await makeDataKey();
+  const server = await fakeSync({
+    key,
+    accountId: "acct",
+    keyId: "k1",
+    self: "self",
+    devices: [
+      { deviceId: "self", label: label("Laptop", "Personal", "Chrome", "macOS"), pack: null, counter: 3, updatedAt: now - 20_000 },
+      { deviceId: "d2", label: label("Office PC", "Work", "Edge", "Windows"), pack: demoPack(now, ["Work"]), counter: 5, updatedAt: now - 4 * 60_000 },
+      { deviceId: "d3", label: label("Home desktop", "Default", "Firefox", "Windows"), pack: demoPack(now, ["Lisbon"]), counter: 2, updatedAt: now - 2 * 3_600_000 },
+    ],
+  });
 
   const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
     ...(executablePath ? { executablePath } : { channel: "chrome" }),
     headless: true,
     deviceScaleFactor: 2,
-    viewport: { width: 1200, height: 800 },
+    viewport: { width: 1200, height: 860 },
     colorScheme: "light",
     env: desktop.env,
     args: [
       "--disable-features=DisableLoadExtensionCommandLineSwitch",
       `--disable-extensions-except=${ext}`,
       `--load-extension=${ext}`,
-      /*
-       * No hostname resolves. This is the guarantee; the route below is only a
-       * nicety. Measured on 2026-09-26: Playwright's interception does not see
-       * tabs the extension opens in new windows, and the first capture runs
-       * loaded the demo pages from the real sites, which showed up as
-       * zotero.org and github.com redirecting to their login pages. With every
-       * name failing to resolve, a request the route misses dies here.
-       */
+      // No hostname resolves: a request the routes below miss dies here.
       "--host-resolver-rules=MAP * ~NOTFOUND",
     ],
   });
 
-  // Pages the route does see get the demo title. Nothing reaches the network
-  // either way: see --host-resolver-rules above.
   const index = demoIndex();
   const byHref = new Map([...index].map(([url, tab]) => [new URL(url).href, tab]));
   await context.route(/^https?:\/\//, (route) => {
@@ -140,7 +163,11 @@ async function capture() {
     });
   });
 
-  // The staged ages. Applied only on the extension's own pages.
+  // Registered after the catch-all, because Playwright tries the newest route first.
+  await context.route("https://tabspack-sync.palworks.ai/**", (route) => server.handle(route));
+  await context.route("https://tabspack-support.palworks.ai/**", (route) => route.abort());
+
+  // The staged ages, as before: a browser sets lastAccessed itself and no API can.
   const ages = Object.fromEntries([...byHref].map(([href, tab]) => [href, tab.days]));
   await context.addInitScript(({ ages, now }) => {
     if (location.protocol !== "chrome-extension:") return;
@@ -165,160 +192,206 @@ async function capture() {
     try { api.getAll = staged; } catch {}
     if (api.getAll !== staged) Object.defineProperty(api, "getAll", { value: staged, configurable: true, writable: true });
     api.__staged = true;
-  }, { ages, now: Date.now() });
+  }, { ages, now });
+
+  /*
+   * The manager is photographed at 960 CSS pixels wide, not a desktop's 1200:
+   * the store shows a screenshot at 1280 by 800 with the words beside it, and
+   * a narrower page keeps the interface's own text readable at that size.
+   */
+  const MANAGER_WIDTH = 960;
+  const meta = { network: "", managerWidth: MANAGER_WIDTH };
+  const themes = ["light", "dark"];
+  const settle = async (page) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
+  };
+  const boxOf = (page, ...selectors) => page.evaluate((sels) => {
+    const rs = sels.map((s) => document.querySelector(s)?.getBoundingClientRect()).filter(Boolean);
+    const x = Math.min(...rs.map((r) => r.left)), y = Math.min(...rs.map((r) => r.top));
+    const right = Math.max(...rs.map((r) => r.right)), bottom = Math.max(...rs.map((r) => r.bottom));
+    return { x, y: y + window.scrollY, width: right - x, height: bottom - y };
+  }, selectors);
+  const themed = async (page, name, shoot) => {
+    for (const theme of themes) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await settle(page);
+      await shoot(path.join(captures, `${name}-${theme}.png`));
+    }
+    await page.evaluate(() => delete document.documentElement.dataset.theme);
+  };
 
   try {
     if (context.serviceWorkers().length === 0) await context.waitForEvent("serviceworker", { timeout: 15_000 });
-
-    const meta = {};
     const manager = context.pages()[0] ?? (await context.newPage());
-    // Boxes in page pixels, so the templates crop to the real card rather than
-    // to a guess that drifts whenever a page scrolls a little differently.
-    const boxOf = (...selectors) => manager.evaluate((sels) => {
-      const rs = sels.map((s) => document.querySelector(s)?.getBoundingClientRect()).filter(Boolean);
-      const x = Math.min(...rs.map((r) => r.left)), y = Math.min(...rs.map((r) => r.top));
-      const right = Math.max(...rs.map((r) => r.right)), bottom = Math.max(...rs.map((r) => r.bottom));
-      return { x, y, width: right - x, height: bottom - y, scrollY: window.scrollY };
-    }, selectors);
     for (const p of context.pages()) if (p !== manager) await p.close().catch(() => {});
+    // Set before the manager joins the demo window below: after that move Playwright can no longer resize it.
+    await manager.setViewportSize({ width: MANAGER_WIDTH, height: 860 });
+    await manager.goto(`chrome-extension://${id}/manager.html#about`);
 
-    /*
-     * 1. The import preview, into a browser with nothing else open, so the
-     * preview says what it would say to somebody opening this file fresh.
-     */
-    // One viewport for every manager capture: after the fold below the tab
-    // lives in another window, and Playwright can no longer resize it.
-    await manager.setViewportSize({ width: 1200, height: 860 });
-    await manager.goto(`chrome-extension://${id}/manager.html#import`);
-    await manager.reload();
-    await manager.setInputFiles("#file", packPath);
-    await manager.waitForSelector("#preview:not([hidden])", { timeout: 15_000 });
-    await manager.waitForTimeout(700);
-    meta.import = { meta: await manager.textContent("#file-meta"), card: await boxOf("#panel-import > section.card:first-of-type", "#preview") };
-    // The tree focuses its first row for keyboard users, and in a still a focus
-    // ring reads as a selection.
-    await manager.evaluate(() => document.activeElement?.blur());
-    await manager.waitForTimeout(200);
-    await manager.screenshot({ path: path.join(captures, "import.png"), fullPage: true });
+    // Signed in and named, with the data key, as smoke-hub.mjs does it; usage counts off.
+    await manager.evaluate(async ({ raw, now }) => {
+      const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+      const key = await crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+      await new Promise((resolve, reject) => {
+        const opening = indexedDB.open("tabspack-sync", 1);
+        opening.onupgradeneeded = () => opening.result.createObjectStore("keys");
+        opening.onerror = reject;
+        opening.onsuccess = () => {
+          const tx = opening.result.transaction("keys", "readwrite");
+          tx.objectStore("keys").put(key, "data");
+          tx.oncomplete = () => { opening.result.close(); resolve(); };
+        };
+      });
+      await chrome.storage.local.set({
+        analytics: { enabled: false },
+        syncState: {
+          accountId: "acct", deviceId: "self", deviceName: "", email: "alex@example.com", keyId: "k1", lastUploadAt: now - 20_000,
+          lastSignature: null, counter: 3, seenCounters: {}, lastError: null, computer: "Laptop", profile: "Personal", namesConfirmed: true,
+        },
+        syncToken: "token",
+      });
+    }, { raw, now });
 
-    /*
-     * 2. The restore. It is also what builds the session for every capture
-     * after it: the windows, pins and groups in the later shots are the ones
-     * the product itself restored, not ones this script arranged.
-     *
-     * Unloading is off, and the threshold above the pack's size, because
-     * tabs.discard crashes any browser Playwright launches (docs/LIMITATIONS.md
-     * Table L3). npm run matrix proves unloading on the real browsers.
-     */
-    await manager.uncheck("#opt-unload");
-    await manager.fill("#opt-threshold", "100");
-    await manager.press("#opt-threshold", "Tab");
-    await manager.click("#restore");
-    await manager.waitForFunction(() => /Restored/.test(document.querySelector("#restore-report")?.textContent ?? ""), null, { timeout: 60_000 });
-    await manager.waitForTimeout(1200);
-    meta.restore = { report: await manager.textContent("#restore-report") };
-    await manager.locator("#restore-report").screenshot({ path: path.join(captures, "restored.png") });
-    // The report's lines are block elements, so its range spans the full
-    // width. The text's real extent is the rightmost line box.
-    meta.restore.text = await manager.evaluate(() => {
-      const node = document.querySelector("#restore-report");
-      const box = node.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const right = Math.max(...[...range.getClientRects()].filter((r) => r.width > 0 && r.width < box.width - 1).map((r) => r.right));
-      return { width: right - box.left, height: box.height, full: box.width };
-    });
-
-    // Fold the manager's own window into the first restored one, as a person
-    // with the manager open would have it, and let every tab settle its title.
-    const folded = await manager.evaluate(async (firstUrl) => {
+    // This browser's own window: the Thesis session, with its pins and groups, as a person would have it open.
+    const thesis = (await import("../assets/promo/demo-session.mjs")).DEMO_WINDOWS[0];
+    const groups = (await import("../assets/promo/demo-session.mjs")).DEMO_GROUPS;
+    await manager.evaluate(async ({ tabs, groups }) => {
       const self = await chrome.tabs.getCurrent();
-      const all = await chrome.windows.getAll({ populate: true });
-      const url = (t) => t.pendingUrl || t.url;
-      const target = all.find((w) => w.id !== self.windowId && w.tabs.some((t) => url(t) === firstUrl || url(t) === new URL(firstUrl).href));
-      if (!target) return { moved: false, windows: all.map((w) => w.tabs.map(url).slice(0, 2)) };
-      const others = all.find((w) => w.id === self.windowId).tabs.filter((t) => t.id !== self.id);
-      await chrome.tabs.move(self.id, { windowId: target.id, index: -1 });
-      // Anything else left in the manager's first window is an empty start tab.
-      for (const t of others) if (url(t) === "about:blank" || url(t) === "chrome://newtab/") await chrome.tabs.remove(t.id).catch(() => {});
+      const win = await chrome.windows.create({ url: tabs.map((t) => t.url), focused: true });
+      const created = (await chrome.tabs.query({ windowId: win.id })).sort((a, b) => a.index - b.index);
+      for (const [i, t] of tabs.entries()) if (t.pinned) await chrome.tabs.update(created[i].id, { pinned: true });
+      const byGroup = new Map();
+      for (const [i, t] of tabs.entries()) if (t.group) byGroup.set(t.group, [...(byGroup.get(t.group) ?? []), created[i].id]);
+      for (const [title, ids] of byGroup) {
+        const gid = await chrome.tabs.group({ tabIds: ids, createProperties: { windowId: win.id } });
+        await chrome.tabGroups.update(gid, { title, color: groups[title].color, collapsed: groups[title].collapsed });
+      }
+      const active = tabs.findIndex((t) => t.active);
+      if (active >= 0) await chrome.tabs.update(created[active].id, { active: true });
+      // The manager joins that window, as it would for a person, and the empty start window goes.
+      const others = (await chrome.tabs.query({ windowId: self.windowId })).filter((t) => t.id !== self.id);
+      await chrome.tabs.move(self.id, { windowId: win.id, index: -1 });
+      for (const t of others) await chrome.tabs.remove(t.id).catch(() => {});
       await chrome.tabs.update(self.id, { active: true });
-      return { moved: true, left: others.map(url) };
-    }, DEMO_WINDOWS[0].tabs[0].url);
-    console.log("store-art: fold", JSON.stringify(folded));
+    }, { tabs: thesis.tabs, groups });
+    /*
+     * Playwright attaches to a new window's tabs only after their first
+     * navigation, which the route therefore misses (and the resolver rule
+     * kills). A reload, once attached, goes through the route.
+     */
+    await manager.waitForTimeout(1500);
+    await manager.evaluate(async () => {
+      for (const t of await chrome.tabs.query({})) if (/^https?:/.test(t.url || t.pendingUrl || "")) await chrome.tabs.reload(t.id);
+    });
+    // Every tab settles its demo title before anything is photographed.
+    await manager.waitForFunction(async (count) => {
+      const tabs = (await chrome.tabs.query({})).filter((t) => /^https?:/.test(t.url || t.pendingUrl || ""));
+      return tabs.length >= count && tabs.every((t) => t.status === "complete" && t.title && !/^[\w.-]+\.[a-z]{2,}$/.test(t.title));
+    }, thesis.tabs.length, { timeout: 30_000, polling: 500 }).catch(() => console.log("store-art: some titles did not settle"));
 
-    // Proof, not assertion: a redirect is the one visible trace of a request
-    // that reached a real server, so every tab must still be where it was sent.
+    /*
+     * The other staged value: when each tab was opened. The worker keeps that
+     * note itself (ADR-055) and here it would say "just now" for every tab, so
+     * the note is rewritten with the demo session's ages, by address.
+     */
+    await manager.evaluate(async ({ ages, now }) => {
+      const map = {};
+      for (const t of await chrome.tabs.query({})) {
+        const url = t.url || t.pendingUrl || "";
+        let href = url;
+        try { href = new URL(url).href; } catch {}
+        const days = ages[href];
+        map[String(t.id)] = { at: days === undefined ? now - 3_600_000 : now - days * 86_400_000 - 3 * 3_600_000, exact: true, url };
+      }
+      await chrome.storage.local.set({ tabOpened: map });
+    }, { ages, now });
+
+    // Proof, not assertion: every tab is still at its demo address, so nothing reached a server.
     const sent = new Set([...byHref.keys()]);
-    const stray = await manager.evaluate(async () => {
-      const tabs = await chrome.tabs.query({});
-      return tabs.map((t) => t.pendingUrl || t.url);
-    }).then((urls) => urls.filter((u) => !u.startsWith("chrome-extension://") && !u.startsWith("chrome-error://") && !sent.has((() => { try { return new URL(u).href; } catch { return u; } })())));
-    if (stray.length > 0) throw new Error(`store-art: tabs moved off their demo address, so a request reached a server: ${stray.join(", ")}`);
+    const stray = (await manager.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.pendingUrl || t.url)))
+      .filter((u) => !u.startsWith("chrome-extension://") && !u.startsWith("chrome-error://") && !sent.has((() => { try { return new URL(u).href; } catch { return u; } })()));
+    if (stray.length > 0) throw new Error(`store-art: tabs moved off their demo address: ${stray.join(", ")}`);
     meta.network = "no tab left its demo address";
-    await manager.waitForTimeout(2500);
-    for (const p of context.pages()) if (p !== manager && p.url() === "about:blank") await p.close().catch(() => {});
 
-    // 3. The popup, a sync hub since T-727 (ADR-062): signed out in a capture
-    // run, so it shows one reason to turn sync on, Turn on sync, and Save open
-    // tabs beside Open TabsPack. It no longer exports.
+    // Two saved sessions, added the way a person adds a file: the import button on Sessions.
+    await manager.goto(`chrome-extension://${id}/manager.html#sessions`);
+    await manager.reload();
+    await manager.waitForSelector("#open-now .row", { timeout: 20_000 });
+    for (const pack of packs) {
+      await manager.setInputFiles("#import-input", path.join(work, pack.file));
+      await manager.waitForTimeout(1500);
+    }
+    const sessionsPage = async () => {
+      await manager.goto(`chrome-extension://${id}/manager.html#sessions`);
+      await manager.reload();
+      await manager.waitForFunction(() => document.querySelectorAll("#open-now .profile-row").length >= 3 && document.querySelectorAll("#saved .row").length >= 2, null, { timeout: 20_000 });
+      await settle(manager);
+    };
+
+    /* 1. The popup, signed in: the hub with the other two devices. */
     const popup = await context.newPage();
-    await popup.setViewportSize({ width: 360, height: 320 });
+    await popup.setViewportSize({ width: 360, height: 300 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
-    await popup.waitForSelector("#hero:not([hidden])", { timeout: 15_000 });
-    await popup.waitForTimeout(400);
-    const popupHeight = await popup.evaluate(() => Math.ceil(document.body.scrollHeight));
-    await popup.screenshot({ path: path.join(captures, "popup.png"), clip: { x: 0, y: 0, width: 360, height: popupHeight } });
-    meta.popup = { primary: await popup.textContent("#turn-on"), save: await popup.textContent("#save") };
+    await popup.waitForSelector(".hub-tab", { timeout: 20_000 });
+    await settle(popup);
+    meta.popup = { status: await popup.textContent("#who-status") };
+    await themed(popup, "popup", async (file) => {
+      const height = await popup.evaluate(() => Math.ceil(document.body.scrollHeight));
+      await popup.screenshot({ path: file, clip: { x: 0, y: 0, width: 360, height } });
+    });
+    meta.popup.height = await popup.evaluate(() => Math.ceil(document.body.scrollHeight));
     await popup.close();
 
-    // 4. The export pane, with the age line and the age filter on.
-    await manager.goto(`chrome-extension://${id}/manager.html#export`);
-    await manager.reload();
-    await manager.waitForFunction(() => /\d+ tabs/.test(document.querySelector("#summary")?.textContent ?? ""), null, { timeout: 15_000 });
-    await manager.waitForSelector("#age:not([hidden])", { timeout: 15_000 });
-    await manager.check("#opt-stale");
-    await manager.waitForFunction(() => document.querySelector("#opt-stale-days")?.disabled === false);
-    await manager.waitForTimeout(800);
-    // Since the export pane was redesigned (ADR-046) the age line sits under
-    // the tab list, so the capture is of that card, scrolled into view.
-    await manager.evaluate(() => document.querySelector("#export-preview")?.scrollIntoView({ block: "start" }));
-    await manager.waitForTimeout(300);
-    const box = (sel) => manager.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, sel);
-    const ageText = await manager.evaluate(() => {
-      const range = document.createRange();
-      range.selectNodeContents(document.querySelector("#age"));
-      const r = range.getBoundingClientRect();
-      return { x: r.x, y: r.y, width: r.width, height: r.height };
-    });
-    meta.export = {
-      age: await manager.textContent("#age"),
-      summary: await manager.textContent("#summary"),
-      ageBox: await box("#age"),
-      ageText,
-      card: await boxOf("#export-preview-legend", "#export-tree", "#age", "#summary", "#export"),
-    };
-    await manager.screenshot({ path: path.join(captures, "export.png") });
-    await manager.uncheck("#opt-stale");
-
-    // 5. Snapshots.
-    await manager.goto(`chrome-extension://${id}/manager.html#snapshots`);
-    await manager.reload();
-    await manager.waitForSelector("#snapshot-name");
-    const names = ["Lisbon trip, before booking", "Q4 planning", "Thesis, the week before the committee"];
-    for (const [k, name] of names.entries()) {
-      await manager.fill("#snapshot-name", name);
-      await manager.click("#save-snapshot");
-      // A snapshot's name is an editable field, so its value is not in the
-      // list's text. Count the entries instead.
-      await manager.waitForFunction((n) => document.querySelectorAll("#snapshot-list > li").length >= n, k + 1, { timeout: 10_000 });
-    }
+    /* 2. Sessions, Open now: this browser's window open to its tabs, the other two devices below. */
+    await sessionsPage();
+    await manager.click('button.tog[aria-label="Show windows in Edge, Work profile"]').catch(() => undefined);
     await manager.waitForTimeout(500);
-    meta.snapshots = { card: await boxOf("#panel-snapshots > section.card:first-of-type") };
-    await manager.screenshot({ path: path.join(captures, "snapshots.png") });
+    await settle(manager);
+    meta.open = { card: await boxOf(manager, "#open-now"), page: await manager.evaluate(() => document.documentElement.scrollHeight) };
+    await themed(manager, "sessions", (file) => manager.screenshot({ path: file, fullPage: true }));
+    await sessionsPage();
+    await manager.click('button.tog[aria-label="Show tabs in window 1"]');
+    await manager.waitForSelector("#open-now .trow", { timeout: 10_000 });
+    await settle(manager);
+
+    /* 3. Copy to another device: two tabs chosen, the Copy to menu open. */
+    const ticks = manager.locator("#open-now .trow input.ck");
+    await ticks.nth(3).check();
+    await ticks.nth(4).check();
+    await manager.click('#feedback-bar button.fb-btn:has-text("Copy to")');
+    await manager.waitForTimeout(600);
+    meta.copy = {
+      menu: await manager.evaluate(() => {
+        const m = document.querySelector("#feedback-bar .copy-wrap [role=menu], #feedback-bar .copy-wrap .menu, #feedback-bar .pop, .copy-pop");
+        if (!m) return null;
+        const r = m.getBoundingClientRect();
+        return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height, text: m.innerText.slice(0, 400) };
+      }),
+      bar: await boxOf(manager, "#feedback-bar"),
+      rows: await boxOf(manager, "#open-now .nest"),
+      viewport: await manager.evaluate(() => ({ scrollY: window.scrollY, h: window.innerHeight })),
+    };
+    await themed(manager, "copy", (file) => manager.screenshot({ path: file }));
+
+    /* 4. A saved session, open to its windows and groups. */
+    await sessionsPage();
+    await manager.click('#saved button.tog >> nth=1');
+    await manager.waitForTimeout(800);
+    await settle(manager);
+    meta.saved = { card: await boxOf(manager, "#saved") };
+    await themed(manager, "saved", (file) => manager.screenshot({ path: file, fullPage: true }));
+
+    /* 5. Settings: sync on, the devices on the account, and the privacy switches. */
+    await manager.goto(`chrome-extension://${id}/manager.html#settings`);
+    await manager.reload();
+    await manager.waitForFunction(() => /Office PC/.test(document.querySelector("#panel-settings")?.innerText ?? ""), null, { timeout: 20_000 }).catch(() => console.log("store-art: the device list did not show"));
+    await settle(manager);
+    meta.settings = { card: await boxOf(manager, "#panel-settings section.sec[aria-labelledby=sync-title]"), page: await manager.evaluate(() => document.documentElement.scrollHeight) };
+    await themed(manager, "settings", (file) => manager.screenshot({ path: file, fullPage: true }));
 
     await writeFile(path.join(captures, "meta.json"), `${JSON.stringify(meta, null, 2)}\n`);
     console.log("store-art: captured", Object.keys(meta).join(", "));
-    for (const [k, v] of Object.entries(meta)) console.log(`  ${k}:`, JSON.stringify(v).slice(0, 220));
   } finally {
     await context.close();
     await rm(work, { recursive: true, force: true });
@@ -330,18 +403,18 @@ async function capture() {
 /* ----------------------------------------------------------------------- */
 
 const OUTPUTS = [
-  { q: "slide=1", file: "screenshot-1-export-in-one-click-1280x800.png", w: 1280, h: 800 },
-  { q: "slide=2", file: "screenshot-2-everything-comes-back-1280x800.png", w: 1280, h: 800 },
-  { q: "slide=3", file: "screenshot-3-any-browser-1280x800.png", w: 1280, h: 800 },
-  { q: "slide=4", file: "screenshot-4-tabs-you-forgot-1280x800.png", w: 1280, h: 800 },
-  { q: "slide=5", file: "screenshot-5-never-leaves-your-device-1280x800.png", w: 1280, h: 800 },
+  { q: "slide=1", file: "screenshot-1-tabs-on-every-device-1280x800.png", w: 1280, h: 800 },
+  { q: "slide=2", file: "screenshot-2-one-page-for-every-tab-1280x800.png", w: 1280, h: 800 },
+  { q: "slide=3", file: "screenshot-3-copy-or-move-between-browsers-1280x800.png", w: 1280, h: 800 },
+  { q: "slide=4", file: "screenshot-4-everything-comes-back-1280x800.png", w: 1280, h: 800 },
+  { q: "slide=5", file: "screenshot-5-private-by-design-1280x800.png", w: 1280, h: 800 },
   { q: "tile=marquee", file: "promo-marquee-1400x560.png", w: 1400, h: 560 },
   { q: "tile=small", file: "promo-small-440x280.png", w: 440, h: 280 },
   { q: "tile=icon", file: "store-icon-128.png", w: 128, h: 128, transparent: true },
 ];
 
 async function compose() {
-  for (const need of ["popup.png", "export.png", "import.png", "restored.png", "snapshots.png", "meta.json"]) {
+  for (const need of ["popup-light.png", "sessions-light.png", "copy-light.png", "saved-light.png", "settings-light.png", "meta.json"]) {
     if (!existsSync(path.join(captures, need))) {
       console.error(`store-art: ${need} is missing, run without --compose first`);
       process.exit(1);
@@ -374,5 +447,43 @@ async function compose() {
   }
 }
 
+/*
+ * The website's product shots, cut from the same captures so the site and the
+ * store never show two different versions of the product. Each is a 960 by
+ * 600 CSS pixel window of the 2x capture, written at 1280 by 800, in both
+ * themes; the popup is written as captured.
+ */
+async function website() {
+  const meta = JSON.parse(await readFile(path.join(captures, "meta.json"), "utf8"));
+  const img = path.join(root, "website", "assets", "img");
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), env: desktop.env });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const cut = async (src, y, out) => {
+    const scale = 1280 / meta.managerWidth;
+    // A page beside the captures, because a blank page may not load a file.
+    const frame = path.join(captures, ".cut.html");
+    await writeFile(frame, `<!doctype html><style>html,body{margin:0;overflow:hidden;width:1280px;height:800px}img{position:absolute;left:0;top:${-Math.max(0, y) * scale}px;width:1280px}</style><img src="${src}">`);
+    await page.goto(pathToFileURL(frame).href);
+    await page.waitForFunction(() => document.images[0].complete && document.images[0].naturalWidth > 0);
+    await rm(frame, { force: true });
+    await page.screenshot({ path: path.join(img, out) });
+    console.log(`store-art: website/assets/img/${out}`);
+  };
+  try {
+    for (const theme of ["light", "dark"]) {
+      await cut(`sessions-${theme}.png`, 0, `manager-${theme}.png`);
+      await cut(`saved-${theme}.png`, meta.saved.card.y - 72, `import-${theme}.png`);
+      await cut(`copy-${theme}.png`, (meta.copy.menu?.y ?? 200) - 90, `copy-${theme}.png`);
+      await cp(path.join(captures, `popup-${theme}.png`), path.join(img, `popup-${theme}.png`));
+      console.log(`store-art: website/assets/img/popup-${theme}.png`);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
 if (!composeOnly) await capture();
-if (!captureOnly) await compose();
+if (!captureOnly) {
+  await compose();
+  await website();
+}

@@ -5,7 +5,7 @@ for it.** Copy from here rather than writing it again in the form: the wording
 below is the wording that has been checked against what the extension actually
 does, and against [PRIVACY.md](PRIVACY.md), which the stores also read.
 
-Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Updated 2026-12-15T07:48:23+00:00 for anonymous usage counts (T-728, ADR-063) and the popup as a sync hub (T-727, ADR-062). Covers the Chrome Web Store, Microsoft Edge
+Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-15T16:54:04+00:00 for the T mark and recaptured artwork (T-730, ADR-065). Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Updated 2026-12-15T07:48:23+00:00 for anonymous usage counts (T-728, ADR-063) and the popup as a sync hub (T-727, ADR-062). Covers the Chrome Web Store, Microsoft Edge
 Add-ons and addons.mozilla.org.
 
 > **The support relay is live** at `tabspack-support.palworks.ai`, so every
@@ -362,17 +362,17 @@ one rather than trusting the file name. Regenerate them all with
 
 | Asset | Size | File | Store |
 |---|---|---|---|
-| Store icon | 128×128, transparent, the mark at 96 px inside 16 px of padding | `assets/store/store-icon-128.png` | Chrome |
-| Screenshot 1 | 1280×800, 24-bit, no alpha | `assets/store/screenshot-1-export-in-one-click-1280x800.png` | Chrome, Edge |
-| Screenshot 2 | 1280×800 | `assets/store/screenshot-2-everything-comes-back-1280x800.png` | Chrome, Edge |
-| Screenshot 3 | 1280×800 | `assets/store/screenshot-3-any-browser-1280x800.png` | Chrome, Edge |
-| Screenshot 4 | 1280×800 | `assets/store/screenshot-4-tabs-you-forgot-1280x800.png` | Chrome, Edge |
-| Screenshot 5 | 1280×800 | `assets/store/screenshot-5-never-leaves-your-device-1280x800.png` | Chrome, Edge |
+| Store icon | 128×128, transparent, the T mark (ADR-065) at 96 px inside 16 px of padding | `assets/store/store-icon-128.png` | Chrome |
+| Screenshot 1 | 1280×800, 24-bit, no alpha | `assets/store/screenshot-1-tabs-on-every-device-1280x800.png` | Chrome, Edge |
+| Screenshot 2 | 1280×800 | `assets/store/screenshot-2-one-page-for-every-tab-1280x800.png` | Chrome, Edge |
+| Screenshot 3 | 1280×800 | `assets/store/screenshot-3-copy-or-move-between-browsers-1280x800.png` | Chrome, Edge |
+| Screenshot 4 | 1280×800 | `assets/store/screenshot-4-everything-comes-back-1280x800.png` | Chrome, Edge |
+| Screenshot 5 | 1280×800 | `assets/store/screenshot-5-private-by-design-1280x800.png` | Chrome, Edge |
 | Small promo tile | 440×280 | `assets/store/promo-small-440x280.png` | Chrome, Edge |
 | Marquee promo tile | 1400×560 | `assets/store/promo-marquee-1400x560.png` | Chrome. Optional, and it is what a featured placement uses |
 | Logo | 300×300 | `assets/store/logo-300x300.png` | Edge |
-| Explainer animation | 16 seconds, HTML | `assets/promo/explainer.html` | None directly. It is on the site's home page, and it is the first half of the promo video |
-| Promo video | 1920×1080, 60 fps, H.264, 30 seconds, no audio | `assets/promo/tabspack-promo-1080p.mp4`, from `npm run video`. Not committed: 9 MB, and it rebuilds exactly | Chrome, as a YouTube link. Upload it to YouTube first, then paste the link |
+| Explainer animation | 19.6 seconds, HTML | `assets/promo/explainer.html` | None directly. It is on the site's home page, and it is the first half of the promo video |
+| Promo video | 1920×1080, 60 fps, H.264, 33 seconds, no audio | `assets/promo/tabspack-promo-1080p.mp4`, from `npm run video`. Not committed: 15 MB, and it rebuilds exactly | Chrome, as a YouTube link. Upload it to YouTube first, then paste the link |
 | YouTube thumbnail | 1280×720 | `assets/promo/youtube-thumbnail.png`, the end card | YouTube, not the store |
 
 **Upload the screenshots in this order.** The first one is the thumbnail in
@@ -381,19 +381,25 @@ argument, from the widest benefit to the narrowest.
 
 | # | Headline on the image | What it shows, all real captures of the extension |
 |---|---|---|
-| 1 | Your tabs, on every device. | The popup over a crowded browser: the sync hub, signed out, with Turn on sync, Save open tabs and Open TabsPack (T-727). The popup no longer exports. The composed PNG in `assets/store/` predates this and must be recaptured |
-| 2 | Every tab, every computer. | The Sessions page: Open now with two computers, browser profiles and windows, tab rows with opened time and site icons |
-| 3 | Take it to any browser. | The file, three browsers, and the restore's own report |
-| 4 | Find the tabs you forgot. | A window opened on the Sessions page with the opened time and how long open ringed, and the export panel's unused-for-a-month filter on |
-| 5 | Your tabs never leave this device. | Recent and Saved on the Sessions page, with Free, Open source and No account |
+| 1 | Your tabs, on every device. | The popup over a crowded browser, signed in to sync: Save open tabs, Open TabsPack, and the tabs open on an office PC in Edge (T-727) |
+| 2 | Every tab on every device, on one page. | The Sessions page, Open now: this laptop's Chrome window, an office PC's Edge window, and a home desktop's Firefox, grouped by computer and browser profile |
+| 3 | Copy or move tabs between browsers. | Two tabs chosen and the Copy to menu open, listing every window on the three devices, with Move instead of copy (T-723) |
+| 4 | Everything comes back. | A saved session, imported from a file, open to its three windows and every tab in order |
+| 5 | Private by design. | Settings: sync on, encrypted before it leaves this browser, the devices on the account, with Free, Open source and Encrypted sync |
+
+Recaptured 2026-12-15T16:51:54+00:00 for the T mark (T-730, ADR-065).
 
 **There is no caption field.** The Chrome Web Store shows screenshots without
 text of their own, which is why each headline is part of the image.
 
 **What in them is staged, said plainly.** The session is a demo one, from
-`assets/promo/demo-session.mjs`, and the time each tab was last opened is staged
-because no API can set it. Everything else is the shipped extension photographed
-in a real browser. No capture run reaches the internet.
+`assets/promo/demo-session.mjs`. The other two devices are answered by the
+same stand-in for the sync server that the smoke run uses
+(`scripts/lib/fake-sync.mjs`), with records encrypted under a key this browser
+is given, so the pages decrypt them with the shipped code. When each tab was
+opened is staged, because the extension keeps that note itself and no API can
+set it. Everything else is the shipped extension photographed in a real
+browser. No capture run reaches the internet.
 
 ---
 
@@ -481,15 +487,16 @@ listed here, that is a question to answer and record, not a sentence to improvis
 | Field | Value |
 |---|---|
 | File | `assets/promo/tabspack-promo-1080p.mp4` |
-| Title | TabsPack: export your browser tabs and restore them in Chrome, Edge or Firefox |
-| Description | TabsPack packs every open tab into one small file and puts them back exactly as they were: the same windows, the same order, pinned tabs and tab groups, in the same browser or a different one. Free, open source, no account, and your tabs never leave your device. Website: https://palworks.github.io/tabspack/ |
+| Title | TabsPack: save, sync and restore your browser tabs in Chrome, Edge and Firefox |
+| Description | TabsPack packs every open tab into one small file and puts them back exactly as they were: the same windows, the same order, pinned tabs and tab groups, in the same browser or a different one. Optional sync, encrypted on your device, shows every device's tabs on one page and copies or moves tabs between them. Free and open source. Website: https://palworks.github.io/tabspack/ |
 | Thumbnail | `assets/promo/youtube-thumbnail.png` |
 | Visibility | Public or Unlisted. Not Private, which the listing cannot play |
 | Audience | Not made for kids |
-| Chapters | None. Thirty seconds does not need them |
+| Chapters | None. Thirty three seconds does not need them |
 
-What the video shows, in order: the explainer story up to the restored window
-(13 seconds), the five store screenshots (12 seconds), and the end card, held.
+What the video shows, in order: the explainer story, now ending on its sync
+beat (about 17 seconds), the five store screenshots (12.5 seconds), and the end
+card, held.
 It has no sound, which suits a listing that autoplays muted anyway.
 
 **Before pressing Submit for review:** preview the listing from the dashboard and

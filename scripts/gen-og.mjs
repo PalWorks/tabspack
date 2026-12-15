@@ -59,12 +59,12 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 <div class="glow-a"></div><div class="glow-b"></div>
 <div class="row"><img src="${mark}" alt="" /><span class="name">TabsPack</span></div>
 <div>
-  <h1>Take your tabs <em>with you.</em></h1>
-  <p>Export every open tab to one file and put them back exactly as they were, in Chrome, Edge or Firefox.</p>
+  <h1>Your tabs, <em>in every browser.</em></h1>
+  <p>Save, sync and restore every tab across Chrome, Edge and Firefox, exactly as it was.</p>
 </div>
 <div class="foot">
   <span><i class="dot"></i>Free and open source</span>
-  <span><i class="dot"></i>Your tabs never leave your device</span>
+  <span><i class="dot"></i>Sync encrypted on your device</span>
 </div>`;
 
 const browser = await chromium.launch({ executablePath: bundled() ?? undefined });

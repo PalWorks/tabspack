@@ -2,7 +2,7 @@
 /**
  * Renders the TabsPack promo video from the explainer and the store screens.
  *
- *   node scripts/gen-video.mjs            1920x1080, 60 fps, about 30 seconds
+ *   node scripts/gen-video.mjs            1920x1080, 60 fps, about 33 seconds
  *   node scripts/gen-video.mjs --fps 30   a lighter render, same timeline
  *
  * Writes assets/promo/tabspack-promo-1080p.mp4 (H.264, no audio, ready for
@@ -15,8 +15,8 @@
  * background, and each part starts and ends on the bare background so no seam
  * shows:
  *
- *   1. explainer.html, the story, up to where the restored window leaves,
- *      with its end card held back
+ *   1. explainer.html, the story, up to where the sync scene leaves, with
+ *      its end card held back
  *   2. reel.html, the five real store screens
  *   3. explainer.html again, only the end card, then a hold on it
  */
@@ -67,12 +67,12 @@ function bundledChromium() {
 
 /* The timeline, in each page's own milliseconds. ------------------------- */
 
-/** Part 1 ends when the restored window and its tabs have gone (13300). */
-const STORY_END = 13300;
-/** Part 3 starts where the end card is still fully transparent (13100). */
-const CARD_FROM = 13100;
+/** Part 1 ends when the sync scene, the last of the story, has gone (16700). */
+const STORY_END = 16700;
+/** Part 3 starts where the end card is still fully transparent (16700). */
+const CARD_FROM = 16700;
 /** and ends before the explainer fades its end card out for the loop. */
-const CARD_TO = 15600;
+const CARD_TO = 19200;
 const HOLD_MS = 1500;
 
 const executablePath = bundledChromium() ?? undefined;
@@ -123,7 +123,7 @@ try {
   await story.addStyleTag({ content: ".toggle { display: none !important; }" });
 
   /* 1. The story, with the end card held back for part 3. */
-  /* The explainer's exit eases in, so its last frames still show the window;
+  /* The explainer's exit eases in, so its last frames still show the scene;
      a linear fade over the final 400 ms takes it to the bare background. */
   await story.addStyleTag({ content: "#end { visibility: hidden; } .stage > * { filter: opacity(var(--out, 1)); }" });
   for (const ms of [...steps(0, STORY_END), STORY_END]) {
@@ -164,7 +164,9 @@ try {
   await rm(work, { recursive: true, force: true });
   console.log(`video: part 2, ${frames} frames`);
 
-  /* 3. The end card alone, then held. */
+  /* 3. The end card alone, then held. Part 1 left the stage faded to 0, so
+     the fade is lifted first or the end card would render invisible. */
+  await story.evaluate(() => document.getElementById("stage").style.setProperty("--out", "1"));
   await story.addStyleTag({ content: "#end { visibility: visible; } .stage > :not(#end) { visibility: hidden !important; }" });
   let last;
   for (const ms of [...steps(CARD_FROM, CARD_TO), CARD_TO]) {

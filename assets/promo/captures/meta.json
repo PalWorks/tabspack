@@ -1,57 +1,59 @@
 {
-  "import": {
-    "meta": "research.tabspack.json · 3 windows · 28 tabs · 4 groups · 7.5 KB",
-    "card": {
-      "x": 280,
-      "y": 69.890625,
-      "width": 864,
-      "height": 1005.765625,
-      "scrollY": 0
-    }
-  },
-  "restore": {
-    "report": "Restored 28 tabs3 windows · 4 groups",
-    "text": {
-      "width": 134.65625,
-      "height": 38.234375,
-      "full": 830
-    }
-  },
   "network": "no tab left its demo address",
+  "managerWidth": 960,
   "popup": {
-    "summary": "3 windows · 30 tabs · 4 groups",
-    "button": "Export 30 tabs"
+    "status": "Synced just now · 3 devices",
+    "height": 499
   },
-  "export": {
-    "age": "Last opened: 5 today · 7 this week · 7 this month · 4 within 3 months · 6 over 3 months ago",
-    "summary": "3 windows · 23 tabs · 4 groups",
-    "ageBox": {
-      "x": 297,
-      "y": 656.984375,
-      "width": 830,
-      "height": 17.390625
-    },
-    "ageText": {
-      "x": 297,
-      "y": 658.984375,
-      "width": 480.09375,
-      "height": 13
-    },
+  "open": {
     "card": {
-      "x": 297,
-      "y": 48.75,
-      "width": 830,
-      "height": 690.625,
-      "scrollY": 438
+      "x": 240,
+      "y": 96,
+      "width": 696,
+      "height": 448.171875
+    },
+    "page": 1085
+  },
+  "copy": {
+    "menu": {
+      "x": 200,
+      "y": 322.828125,
+      "width": 560,
+      "height": 449.171875,
+      "text": "Copy to\n\nLaptop\n\nChrome · Personal\n\nWindow 1\nThis window\n15 tabs\n\nOffice PC\n\nEdge · Work\n\nWindow 1\n7 tabs\n\nHome desktop\n\nFirefox · Default\n\nWindow 1\n7 tabs\nIn a new window\nMove instead of copy"
+    },
+    "bar": {
+      "x": 352.40625,
+      "y": 790,
+      "width": 471.1875,
+      "height": 54
+    },
+    "rows": {
+      "x": 240,
+      "y": 237.390625,
+      "width": 696,
+      "height": 435.9375
+    },
+    "viewport": {
+      "scrollY": 0,
+      "h": 860
     }
   },
-  "snapshots": {
+  "saved": {
     "card": {
-      "x": 280,
-      "y": 69.890625,
-      "width": 864,
-      "height": 588.8125,
-      "scrollY": 0
+      "x": 240,
+      "y": 767.5625,
+      "width": 696,
+      "height": 1124.109375
     }
+  },
+  "settings": {
+    "card": {
+      "x": 240,
+      "y": 88,
+      "width": 696,
+      "height": 579.375
+    },
+    "page": 1437
   }
 }
