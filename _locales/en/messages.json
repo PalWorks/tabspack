@@ -2112,8 +2112,16 @@
   "retryAction": {
     "message": "Retry"
   },
+  "onItsWayTo": {
+    "message": "1 tab on its way to $place$. It arrives when that browser next syncs",
+    "placeholders": {
+      "place": {
+        "content": "$1"
+      }
+    }
+  },
   "onTheirWay": {
-    "message": "$tabs$ on their way to $place$. They arrive when it next syncs",
+    "message": "$tabs$ on their way to $place$. They arrive when that browser next syncs",
     "placeholders": {
       "tabs": {
         "content": "$1"

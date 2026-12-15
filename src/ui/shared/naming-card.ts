@@ -204,6 +204,16 @@ export function initNamingCard(host: HTMLElement, adapter: BrowserAdapter, hooks
     });
   }
 
+  // Escape with nothing focused closes the card too: in the popup focus starts
+  // on the page itself, not in the card (found in the live check, row 10).
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || host.hidden) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !host.contains(active)) return;
+    event.preventDefault();
+    void dismiss();
+  });
+
   async function dismiss(): Promise<void> {
     if (busy) return;
     busy = true;
