@@ -1030,3 +1030,117 @@ td b {
     font-size: 11pt;
   }
 }
+
+/* Uninstall page, T-729 ---------------------------------------------------- */
+
+.uf {
+  display: grid;
+  gap: 22px;
+}
+/* `display: grid` would otherwise beat the hidden attribute. */
+.uf[hidden],
+.uf-done[hidden],
+.uf-error[hidden] {
+  display: none;
+}
+.uf-reasons {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.uf-reasons legend {
+  font-weight: 650;
+  font-size: 1.08rem;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+.uf-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.uf-opt:hover {
+  background: var(--bg-2);
+}
+.uf-opt:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.uf-opt input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--brand);
+}
+.uf-field {
+  display: grid;
+  gap: 8px;
+}
+.uf-field label {
+  font-weight: 620;
+  color: var(--ink);
+}
+.uf-opt-label {
+  font-weight: 400;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}
+.uf-field textarea,
+.uf-field input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  min-height: 48px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.uf-field textarea:focus-visible,
+.uf-field input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.uf-field input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+.uf-error {
+  color: var(--warn);
+  font-size: 0.95rem;
+  margin: 4px 0 0;
+}
+.uf-send {
+  width: 100%;
+}
+.uf-small {
+  font-size: 0.9rem;
+  color: var(--ink-3);
+  margin: 0;
+}
+.uf-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.uf-done:focus {
+  outline: none;
+}
+@media (min-width: 720px) {
+  .uf-send {
+    width: auto;
+    justify-self: start;
+  }
+}

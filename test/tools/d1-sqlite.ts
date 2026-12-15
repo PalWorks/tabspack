@@ -33,11 +33,11 @@ type Value = string | number | bigint | null | Uint8Array;
 export class D1Sqlite implements D1DatabaseLike {
   readonly db: DatabaseSync;
 
-  constructor(Database: DatabaseSyncClass) {
+  constructor(Database: DatabaseSyncClass, migrations = MIGRATIONS) {
     this.db = new Database(":memory:");
     // Every migration in order, as `wrangler d1 migrations apply` runs them.
-    for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
-      this.db.exec(readFileSync(path.join(MIGRATIONS, file), "utf8"));
+    for (const file of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
+      this.db.exec(readFileSync(path.join(migrations, file), "utf8"));
     }
   }
 

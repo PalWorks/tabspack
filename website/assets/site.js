@@ -172,7 +172,8 @@
 
   const choice = read();
   if (choice === "granted") load();
-  else if (choice !== "denied") open();
+  // T-729: a page someone reaches on the way out asks one thing only, so no banner there.
+  else if (choice !== "denied" && !document.querySelector("[data-no-consent-banner]")) open();
 
   // The footer's Cookie choice reopens the banner, so a choice can always be changed.
   const reopen = document.querySelector("[data-consent-open]");

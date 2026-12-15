@@ -9,6 +9,7 @@
  */
 import { realAdapter } from "../../core/adapter/index.js";
 import { bucket, track } from "../../core/analytics.js";
+import { noteUse } from "../../core/uninstall.js";
 import { collectSession } from "../../core/collect.js";
 import { readOffer } from "../../core/durability.js";
 import { loadSettings, saveSettings, type Settings } from "../../core/settings.js";
@@ -55,6 +56,7 @@ async function start(): Promise<void> {
     void track(adapter, "settings_changed", { key: "theme" });
   });
   void track(adapter, "popup_opened");
+  void noteUse(adapter);
 
   ui.save.addEventListener("click", () => void saveOpenTabs());
   ui.open.addEventListener("click", () => void adapter.openExtensionPage("manager.html"));

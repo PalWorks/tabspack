@@ -1,0 +1,72 @@
+{
+  "title": "TabsPack was removed: tell us why",
+  "ogTitle": "TabsPack was removed",
+  "description": "TabsPack has been removed from your browser. One tap tells us what to fix, and nothing about your tabs is sent.",
+  "crumb": "Removed",
+  "noindex": true
+}
+---
+      <section class="page-head" data-no-consent-banner>
+        <div class="wrap wrap-narrow">
+          <span class="eyebrow">TabsPack removed</span>
+          <h1>Sorry to see you go</h1>
+          <p class="lede">One tap tells us what to fix.</p>
+        </div>
+      </section>
+
+      <section class="prose" style="padding-top: 0">
+        <div class="wrap wrap-narrow">
+          <form class="uf" id="uf" novalidate>
+            <fieldset class="uf-reasons" aria-describedby="uf-reason-error">
+              <legend>Why did you remove it?</legend>
+              <label class="uf-opt"><input type="radio" name="reason" value="restore_wrong" /> Tabs did not come back the way I expected</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="sync_broken" /> Sync did not work between my browsers</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="hard_to_use" /> Too hard to understand</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="other_manager" /> I use another tab manager</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="privacy" /> Privacy worries</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="slow" /> It slowed my browser</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="one_off" /> I only needed it once</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="testing" /> Just reinstalling or testing</label>
+              <label class="uf-opt"><input type="radio" name="reason" value="other" /> Something else</label>
+              <p class="uf-error" id="uf-reason-error" hidden>Pick a reason, or tell us in a few words below.</p>
+            </fieldset>
+
+            <div class="uf-field">
+              <label for="uf-comment">What should we fix? <span class="uf-opt-label">Optional</span></label>
+              <textarea id="uf-comment" name="comment" rows="4" maxlength="2000"></textarea>
+            </div>
+
+            <div class="uf-field">
+              <label for="uf-email">Your email, if you would like a reply <span class="uf-opt-label">Optional</span></label>
+              <input id="uf-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" aria-describedby="uf-email-error" />
+              <p class="uf-error" id="uf-email-error" hidden>Enter an email like you@example.com, or leave it empty.</p>
+            </div>
+
+            <div class="uf-trap" aria-hidden="true">
+              <label for="uf-website">Leave this empty</label>
+              <input id="uf-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <button class="btn btn-primary btn-lg uf-send" type="submit">Send feedback</button>
+            <p class="uf-error" id="uf-send-error" role="alert" hidden>Could not send. Check your connection and press Send feedback again.</p>
+
+            <p class="uf-small">
+              We receive your answer and rough details: the TabsPack version, your browser, and roughly how long it
+              was installed and used. Nothing about your tabs.
+              <a href="../privacy/#uninstall">Privacy policy</a>
+            </p>
+          </form>
+
+          <div class="uf-done" id="uf-done" tabindex="-1" hidden>
+            <h2>Thank you</h2>
+            <p>We read every answer, and it goes straight into what we fix next.</p>
+            <p id="uf-help" hidden>
+              Want help getting it working? <a href="../contact/">Write to us</a> and a person will reply.
+            </p>
+            <div class="btn-row">
+              <a class="btn btn-ghost" href="../">Changed your mind? Get TabsPack again</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <script src="../assets/uninstall.js" defer></script>

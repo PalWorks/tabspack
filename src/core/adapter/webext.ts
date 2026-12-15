@@ -22,6 +22,7 @@ export interface WebExtApi {
     onInstalled: Listener<[{ reason?: string }]>;
     onStartup?: Listener<[]>;
     openOptionsPage?(): Promise<void>;
+    setUninstallURL?(url: string): Promise<void>;
     lastError?: { message?: string };
   };
   runtime2?: never;

@@ -12,6 +12,7 @@
  */
 import { realAdapter } from "../../core/adapter/index.js";
 import { track } from "../../core/analytics.js";
+import { noteUse } from "../../core/uninstall.js";
 import { loadSettings, saveSettings, type Settings } from "../../core/settings.js";
 import type { Scope } from "../../types/session.js";
 import { must } from "../shared/dom.js";
@@ -80,6 +81,7 @@ async function start(): Promise<void> {
       revealTab(id);
       // Once per page shown, not per click on the page already showing.
       if (id !== shownPane) void track(adapter, "manager_opened", { page: id as (typeof PANES)[number] });
+      void noteUse(adapter);
       shownPane = id;
       // The device list and any browser waiting to join are fetched when Settings shows.
       if (id === "settings") void syncPanel?.render();

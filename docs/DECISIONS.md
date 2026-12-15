@@ -1258,3 +1258,34 @@ Date 2026-12-15 (written 2026-12-15T07:48:23+00:00). Status accepted, owner's de
 - Integrity of the counts. Anyone can post well formed fake events to a public endpoint; the rate limit bounds the volume, and the counts are read as trends, never as an audit.
 
 **Consequence.** New `src/core/analytics.ts`, `src/background/analytics.ts`, five adapter methods (`dataConsentDeclared`, `hasDataCollection`, `requestDataCollection`, `removeDataCollection`, `uiLocale`), the route and its tests in the support worker, a smoke check with the switch on and off, MANUAL-CHECKS row 14, PRIVACY.md 1.9 with the site's privacy and cookie pages, the store listing's privacy answers, SECURITY.md rows for the route, and the lint i18n rule now skipping the browser's own `@@` messages. AGENTS.md hard rule 3, PLAN.md NFR-006 and NFR-009, and Table P8 change with it. Deploying needs the two secrets and `npm run relay:deploy`, documented in `server/support-worker/README.md`.
+
+## ADR-064: An uninstall page that asks why, with short answers in Google Chat
+
+Date 2026-12-15 (written 2026-12-15T15:57:36+00:00). Status accepted, owner's decisions of 2026-12-15 (Tables U1 to U3: go ahead; rough details plus the usage id; a row per answer, Google Chat for short answers and email only for long ones). Task T-729. Amends ADR-063 (two more relay routes, and the usage id leaves in one more place) and ADR-040 (one more script on the site, reaching only the relay).
+
+**Context.** Nothing told us why people remove TabsPack. Every browser we ship to lets an extension name one address to open after it is removed, and the owner's Reply Wizard has run such a page since 2026-11 with useful results. The owner asked for the same here, kept every answer, and asked not to be "spammed with emails": short notices in Google Chat, email only for long ones or ones with attachments.
+
+**Options considered.**
+
+| | Cost |
+|---|---|
+| Rough details only in the address | Shares the least, but the answer cannot be read beside that install's usage counts |
+| **Rough details plus the usage id while counts are on** | **Chosen.** The reason sits on the install's own PostHog timeline. With counts off there is no id and nothing joins |
+| Email every answer | Simplest, and the flood the owner ruled out |
+| A new D1 database for TabsPack | Works, but the PalWorks relays already share `palworks-feedback` (owner's design of 2026-12-04), which one query reads across products |
+| **The shared `palworks-feedback` table, Chat for short answers, email for long ones** | **Chosen.** No new database or schema, one place to read, a quiet channel for the common case |
+
+**Decisions.**
+
+1. **The address.** `runtime.setUninstallURL` through a new adapter method, `setUninstallUrl`, set on install, on every browser start and whenever the usage switch, the sync sign in or the local day counts change. It opens `https://palworks.github.io/tabspack/uninstall/` with `v` version, `b` browser family, `l` language, `d` days since install and `a` days a TabsPack page was opened (each a bucket), `s` sync on or off, and `c` the usage id only while `analyticsOn` is true. The install day and the days of use live in local storage under `usageDays` and nowhere else until then. Installs from before T-729 have no install day and send `d=unknown`.
+2. **The page.** One screen, noindex and outside the sitemap, no cookie banner: nine one-tap reasons, an optional comment (2000 characters) and an optional email, one primary button, inline errors, and nothing typed lost on a failed send. `website/assets/uninstall.js` posts JSON to the relay and nowhere else; `scripts/check-site.mjs` fails on any other address in it. With a `c` it also posts once to `/opened`.
+3. **The relay.** `POST /v1/feedback/uninstall`: JSON only, 8 KB cap, the reason from a fixed list, the context fields each checked and blanked when malformed, the shared `BURST` limit keyed `fb:<ip>`, at most 1000 rows a day. The operator is told first and the row then records how in `delivered`: a comment of at most 500 characters goes to Google Chat (secret `GCHAT_WEBHOOK_URL`, only a `chat.googleapis.com` webhook is called, thread `tabspack-uninstall`, at most 50 a day plus one closing line); a longer one is an email to support@ with the person's address as Reply-To, at most 30 a day. Nothing falls back from Chat to email. The row goes to `feedback` in `palworks-feedback` with product `tabspack`, kind `uninstall`, the reason as `category`, the words as `message`, the email as `reply_to` and the context as JSON in `extra`; our rows older than 365 days are deleted on the next answer. PostHog gets `uninstall_reason` with the reason, the buckets, `has_comment` and `has_email`, never the words or the email. `POST /v1/feedback/uninstall/opened` sends `uninstall_page_opened` only when the context has a usage id.
+4. **The support form stays email.** It always carries a reply address and often attachments, and replying to it is an email thread, so routing it to Chat would make answering harder.
+
+**What was given up.**
+
+- The extension's "TabsPack talks to two addresses" stays true, but the browser now opens a third page after removal. PRIVACY.md 1.10 says so in its own section.
+- Answers are not anonymous when someone types their name or email, which is why words and addresses stay in our table and our inbox and never reach PostHog, and are deleted after a year.
+- A short answer Chat refuses is only in the table; someone has to read it there.
+
+**Consequence.** New `src/core/uninstall.ts`, `src/background/uninstall.ts`, the adapter method, two relay routes with their tests (the shared schema copied into `test/tools/palworks-feedback/`), the site page and script, a `noindex` front matter field in `scripts/gen-site.mjs`, PRIVACY.md 1.10 and the site's privacy page, MANUAL-CHECKS row 15, and the relay's `.env` gaining `FEEDBACK_D1_ID`. Going live needs `npm run relay:deploy`, the `GCHAT_WEBHOOK_URL` secret and the site deploy; the extension half ships with the next store release.

@@ -59,6 +59,8 @@ function indent(value) {
 
 const files = (await readdir(path.join(src, "pages"))).filter((n) => n.endsWith(".html")).sort();
 const rendered = new Map();
+/** Pages with `"noindex": true` in their front matter: served, never in the sitemap. T-729. */
+const unlisted = new Set();
 
 for (const file of files) {
   const raw = await readFile(path.join(src, "pages", file), "utf8");
@@ -144,7 +146,7 @@ for (const file of files) {
 
   const values = {
     ...nav,
-    robots: is404
+    robots: is404 || meta.noindex
       ? "noindex, follow"
       : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
     keywords: (meta.keywords ?? []).join(", "),
@@ -173,6 +175,7 @@ for (const file of files) {
   const left = html.match(/\{\{(\w+)\}\}/);
   if (left) throw new Error(`${file}: the layout still wants ${left[1]}`);
   rendered.set(dest, `${html.trimEnd()}\n`);
+  if (meta.noindex) unlisted.add(dest);
 }
 
 /* The files that are copied through rather than rendered. ------------------ */
@@ -203,6 +206,8 @@ const urls = [...rendered.keys()]
   .filter((dest) => dest.endsWith("index.html"))
   // A 404 is a real page and must never be in a sitemap.
   .filter((dest) => !dest.startsWith("404"))
+  // A page for people arriving from one place, like the uninstall page, is not for search.
+  .filter((dest) => !unlisted.has(dest))
   .map((dest) => (dest === "index.html" ? SITE : `${SITE}${path.dirname(dest)}/`));
 rendered.set(
   "sitemap.xml",

@@ -145,8 +145,14 @@ for (const rel of pages) {
 /* 6. The sitemap. --------------------------------------------------------- */
 const sitemap = await readFile(path.join(site, "sitemap.xml"), "utf8").catch(() => "");
 const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const noindex = new Set();
+for (const rel of pages) {
+  if (/<meta name="robots" content="noindex/.test(await readFile(path.join(root, rel), "utf8"))) noindex.add(rel);
+}
 const shouldList = pages
   .filter((p) => !p.endsWith("404.html"))
+  // T-729: a noindex page, such as the uninstall page, is served but not listed.
+  .filter((p) => !noindex.has(p))
   .map((p) => {
     const rel = p.replaceAll("\\", "/").replace(/^website\//, "").replace(/index\.html$/, "");
     return `${SITE_ORIGIN}${rel}`;
@@ -193,6 +199,23 @@ for (const [event, { page }] of Object.entries(GO_EVENTS)) {
   const tagLoads = [...script.matchAll(/script\.src = TAG/g)].length;
   if (tagLoads !== 1) fail("website/assets/site.js", `the tag must be loaded from exactly one place, the Accept path; found ${tagLoads}`);
   if (!/if \(choice === "granted"\) load\(\);/.test(script)) fail("website/assets/site.js", "the tag may load on arrival only for a stored Accept: ADR-063");
+}
+
+/*
+ * 8. The uninstall page's script, T-729 and ADR-064: it may reach the TabsPack
+ * relay and nothing else, and the page it belongs to must exist.
+ */
+{
+  const script = await readFile(path.join(site, "assets", "uninstall.js"), "utf8").catch(() => null);
+  if (script === null) fail("website/assets/uninstall.js", "is missing, and src/core/uninstall.ts sends people to the page that loads it");
+  else {
+    for (const match of script.matchAll(/https?:\/\/[^\s"'`)]+/g)) {
+      if (match[0] !== "https://tabspack-support.palworks.ai/v1/feedback/uninstall") {
+        fail("website/assets/uninstall.js", `remote address ${match[0]} is not allowed: ADR-064`);
+      }
+    }
+  }
+  if (!(await exists(path.join(site, "uninstall", "index.html")))) fail("website/uninstall/index.html", "is missing: ADR-064");
 }
 
 if (problems.length > 0) {
