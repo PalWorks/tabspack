@@ -6,6 +6,17 @@
  * many devices the account has.
  */
 
+import { judgeUrl } from "../../core/urls.js";
+
+/**
+ * Whether another device's tab belongs in the popup's list. Only pages this
+ * browser can open: a blank tab, a browser page or an extension page could only
+ * answer "could not open" when clicked (live check, 2026-12-15).
+ */
+export function worthListing(url: string): boolean {
+  return url.trim().toLowerCase() !== "about:blank" && judgeUrl(url, { fileAccess: true }).openable;
+}
+
 /** What the popup knows when it paints: from storage first, then after the refresh. */
 export interface HubInput {
   status: "signed_out" | "needs_key" | "no_permission" | "ready";

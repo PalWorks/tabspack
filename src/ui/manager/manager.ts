@@ -22,6 +22,7 @@ import { initTabs, type TabSet } from "../shared/tabs.js";
 import { initGroupsCallout } from "../shared/groups-callout.js";
 import { initSettingsPanel } from "./settings-panel.js";
 import { initSyncPanel, type SyncPanel } from "./sync-panel.js";
+import { syncStatus } from "../../core/sync/engine.js";
 import { initSupportPanel } from "./support-panel.js";
 import { initAboutPanel } from "./about-panel.js";
 import { initFeedbackBar, type Feedback } from "./feedback-bar.js";
@@ -117,8 +118,19 @@ async function start(): Promise<void> {
     },
     focusAfter: () => document.querySelector<HTMLElement>(`#tab-${tabs.current()}`),
   });
+  // The footer says what is true now: local only, or encrypted before it syncs.
+  const trust = document.querySelector<HTMLElement>(".page-trust");
+  const paintTrust = async (): Promise<void> => {
+    if (!trust) return;
+    const status = await syncStatus(adapter).catch(() => null);
+    trust.textContent = t(status && status.kind !== "signed_out" ? "trustLineSynced" : "trustLine");
+  };
+  void paintTrust();
   syncPanel = initSyncPanel(adapter, settingsBar, {
-    changed: () => void sessions?.refresh(),
+    changed: () => {
+      void sessions?.refresh();
+      void paintTrust();
+    },
     askNames: () => void naming?.check(),
   });
   initSupportPanel(adapter, supportBar);
