@@ -1998,7 +1998,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   /** What other devices sent here since a page last looked, one bar message for all. */
   async function readInbox(): Promise<void> {
     const polled = await pollInboxOnOpen(adapter, transport).catch(() => null);
-    if (!polled) return;
+    // Another page or the worker holds the inbox right now: it reports what it
+    // applies, so this poll says nothing, and certainly not an error.
+    if (!polled || polled.result.busy) return;
     const text = noticeText(polled.notices);
     if (text) say({ tone: polled.notices.some((notice) => notice.refused.length > 0 || notice.notFound > 0) ? "error" : "success", text });
     if (polled.result.applied > 0 || polled.notices.length > 0) await refresh();
