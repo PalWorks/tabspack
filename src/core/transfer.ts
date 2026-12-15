@@ -16,23 +16,26 @@
  *   | other device | other device | an `open` to the target   | an `open`; a `close` to the source once the copy is there |
  *
  * "Once the copy is there" is `checkMoves` in sync/inbox.ts: the target has
- * marked the `open` done and its own record holds the address. Undo is offered
- * only when everything happened inside this browser.
+ * marked the `open` done and the tabs with the address in its own record have
+ * risen by the number sent, counted from the record read here when the move
+ * was sent. Undo is offered only when everything happened inside this browser.
  */
 import type { BrowserAdapter } from "./adapter/types.js";
 import {
   createAsleep,
   localWindows,
+  moveBaseline,
   recordMove,
   refusalsOf,
   sendCommand,
-  windowSpecFor,
   type CloseEntry,
   type CommandTab,
   type LocalWindow,
   type WindowSpec,
 } from "./sync/inbox.js";
+import { openDevice } from "./sync/engine.js";
 import { loadState } from "./sync/state.js";
+import type { Session } from "../types/session.js";
 import { createTransport, type SyncError, type SyncTransport } from "./sync/transport.js";
 import { judgeUrl } from "./urls.js";
 
@@ -140,12 +143,29 @@ export async function transferTabs(
   }
   if (sendable.length === 0) return result;
 
+  // The target's record: its window for the address, and for a move what it
+  // already holds, which the copy is counted from. A move to a device whose
+  // record cannot be read is not sent, because nothing could confirm it.
+  let record: Session | null = null;
+  if (move || destination.w !== "new") {
+    const opened = await openDevice(adapter, transport, destination.deviceId, { recoverSuspended: false, now });
+    if (!opened.ok) {
+      const reason: TransferFailure =
+        opened.reason === "transport" ? reasonOf(opened.error) : opened.reason === "not_ready" ? "not_ready" : "not_found";
+      for (const pick of sendable) result.failed.push({ url: pick.url, reason });
+      return result;
+    }
+    record = opened.session;
+  }
   let spec: WindowSpec | null = "new";
-  if (destination.w !== "new") spec = await windowSpecFor(adapter, transport, destination.deviceId, destination.w);
+  if (destination.w !== "new") spec = record ? specOf(record, destination.w) : null;
   if (spec === null) {
     for (const pick of sendable) result.failed.push({ url: pick.url, reason: "not_found" });
     return result;
   }
+  const urls = [...new Set(sendable.map((pick) => pick.url))];
+  // Taken before sending, so the copy this command makes is not in it.
+  const baseline = move && record ? await moveBaseline(adapter, destination.deviceId, record, urls) : {};
   const tabs: CommandTab[] = sendable.map((pick) => ({ url: pick.url, title: pick.title ?? "", pinned: pick.pinned === true }));
   const sent = await sendCommand(adapter, transport, destination.deviceId, { v: 1, op: "open", window: spec, tabs }, now);
   if (!sent.ok) {
@@ -168,12 +188,28 @@ export async function transferTabs(
       remoteSources.set(pick.deviceId, [...(remoteSources.get(pick.deviceId) ?? []), closeEntry(pick)]);
     }
   }
-  const base = { commandId: sent.commandId, targetDeviceId: destination.deviceId, createdAt: now, openDone: false };
+  const counts: Record<string, number> = {};
+  for (const pick of sendable) counts[pick.url] = (counts[pick.url] ?? 0) + 1;
+  const base = {
+    commandId: sent.commandId,
+    targetDeviceId: destination.deviceId,
+    createdAt: now,
+    openDone: false,
+    baseline,
+    sent: counts,
+  };
   if (localSources.length > 0) await recordMove(adapter, { ...base, source: { kind: "local", tabs: localSources } });
   for (const [deviceId, entries] of remoteSources) {
     await recordMove(adapter, { ...base, source: { kind: "remote", deviceId, tabs: entries } });
   }
   return result;
+}
+
+/** A window on another device as the sender addresses it: position, first address and tab count in its record. */
+function specOf(record: Session, w: number): WindowSpec | null {
+  const win = record.windows[w];
+  if (!win || win.tabs.length === 0) return null;
+  return { w, firstUrl: win.tabs[0]?.url ?? "", count: win.tabs.length };
 }
 
 function windowIdAt(layout: LocalWindow[], w: number): number | null {

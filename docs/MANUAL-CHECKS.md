@@ -89,8 +89,8 @@ doubt. It is the display.
 1. In Firefox, with the add-on loaded, open several tabs.
 2. Press **`Alt+Shift+E`**. A `.tabspack.json` file must be written to your
    downloads, and the toolbar badge must report the count.
-3. Press **`Alt+Shift+S`**. A snapshot must appear on the Snapshots pane.
-4. Check the shortcuts the browser reports: the About pane lists them, and they
+3. Press **`Alt+Shift+S`**. A saved session must appear under Saved on the Sessions page.
+4. Check the shortcuts the browser reports: the Keyboard shortcut row in Settings lists them, and they
    must match the keys that just worked.
 
 **What failure looks like.** Nothing happens. If so, check
@@ -103,31 +103,13 @@ before recording it as a failure: a clash is a conflict, not a defect.
 The contrast is computed, the layout is measured at five widths and the strings
 all come from `_locales`. None of that says whether it is any good.
 
-Go through all seven panes in both themes, in a window that is not maximised.
-Switch the theme from the header and from the popup's theme button: every open
-page should follow, and its switch should show the new choice:
+Go through all four pages (Sessions, Settings, Support, About) in both themes, in a window that is not maximised, and again at 360 px wide (rewritten 2026-12-14T21:30:00+00:00 for T-722). Cycle the theme with the icon at the end of each page's title row and with the popup's theme button: every open page should follow.
 
-- **Export.** Does the primary button say what it will do? Is the report a
-  success when it succeeded? Untick a tab in **What will be exported** and
-  export: the file must leave it out, and the report must say so. After the
-  export the settings should fold to one line, and **Options** should
-  open them again. Unticked checkboxes must read as empty boxes in both themes,
-  never as filled squares.
-- **Import.** Drop a file in. Is the preview readable at a glance with fifty
-  rows in it?
-- **Snapshots.** With none saved, does the empty state tell you what to do?
-  Save a few, then try **Compare with previous** (behind **More** on a row), **Tidy unchanged**, **Find
-  repeated addresses** and **Combine selected**. Is each result clear about what
-  it found, and does anything delete without asking first?
-- **Automatic protection**, on the Snapshots pane. The recovery copy should
-  already be ticked on a fresh install. Open a dozen tabs, wait a minute, then quit the browser from a terminal with
-  `pkill -9` on its process, and start it again. If the browser does not bring
-  the tabs back, TabsPack should offer them: a badge on the toolbar, a line in
-  the popup, and a card on the manager that previews them before anything
-  opens. **Recent sessions** should now list the session you had, with
-  Preview, Keep as snapshot, Export and Delete. Press **Show recently closed** and answer the browser's prompt: the
-  list should appear, and **Reopen** should bring a window back with its
-  history.
+- **Sessions.** Open now lists this browser's windows under Chrome (or Edge, or Firefox) and the profile name; expand a window: each tab shows its opened time as `06-Dec, 14:30`, a site icon or initials, its address cut with an ellipsis, and how long it has been open; a tab asleep shows a moon. Tick two tabs: the dark bar shows Copy to, Export and Save. Export the two and open the file: only those two are in it. Save them, then rename the new row under Saved, delete it and press Undo. Press **Duplicates** with a tab open twice, and **Combine** with two saved sessions. Open a saved session: its tabs open asleep in a new window, and Undo closes them. Every action reports once in the bottom bar, green, red or grey, and the new rows flash briefly where they land.
+- **Moving between windows.** Drag a tab onto another window row: it is copied. Drag again holding **Shift**: it is moved, with the original gone and Undo bringing it back. Then do the same with the keyboard only, through Copy to and its Move instead box.
+- **Settings.** Saving: change the interval, pick Custom with a number and unit on one line, and a value outside 1 minute to 7 days is refused inline. Nothing on the page offers to turn off the recovery copy, suspender recovery or opening asleep.
+- **Support.** See row 11.
+- **Automatic protection.** Open a dozen tabs, wait a minute, then quit the browser from a terminal with `pkill -9` on its process, and start it again. If the browser does not bring the tabs back, TabsPack should offer them: a badge on the toolbar, a line in the popup, and a card at the top of the Sessions page whose button reopens them asleep, with Undo. **Recent** should now list the session you had, with Open and, under More, Save, Export and Delete.
 - **Settings** and **About.** Is anything stated twice? Do the restore speed
   presets read as plain choices, and does **Undo** after **Reset** put things
   back?
@@ -153,12 +135,13 @@ state of a check nobody has done.
 | 1 | The same, and refusing it still exports with a stated loss | Edge | not yet |
 | 2 | A real suspender's parked tab is recovered to its true address | Chrome or Edge | not yet |
 | 3 | `Alt+Shift+E` and `Alt+Shift+S` fire | Firefox | not yet |
-| 4 | Five panes, two themes, one narrow window, the export preview and the snapshot tools | Any | not yet |
-| 4 | A killed browser that did not restore its tabs is offered them, and the `sessions` prompt is answered | Chrome or Edge | not yet |
+| 4 | Four pages, two themes, one narrow window, the Sessions actions, dragging with and without Shift, and Copy to by keyboard | Any | not yet |
+| 4 | A killed browser that did not restore its tabs is offered them on the Sessions page, and they reopen asleep | Chrome or Edge | not yet |
 | 5 | Retired by ADR-051 with the T-718 test; kept as history. Devices pane, T-718: the popup line opens it; the first Send shows the relay host prompt; declining opens the mail app and shows the founding link; granting sends and shows it | Chrome and Firefox | not yet |
 | 6 | Retired by ADR-051: the founding page has no Pay now button. After `npm run relay:deploy`: Pay now on the founding page lands on the thanks page, and `npm run relay:tally` shows one more `tabspack-demand/pay-click-site`. Click once from Firefox and once from Safari and note whether each lands in `pay-click-site` or `pay-click-site-u` | Chrome, Firefox, Safari | not yet |
 | 7 | Sync, T-719, rewritten for the approve flow under T-720 on 2026-12-13T18:52:46+00:00. Against the deployed sync worker, with migration 0002 applied. Device A: Sign in shows the host prompt (Firefox: with `browsingActivity`); the emailed code arrives from the sync sender and signs in; with no passphrase asked, A makes the key and syncs. Device B, a second profile or browser, signs in to the same email with a new code: it shows a 2 digit number and "Waiting for approval", and A's popup or manager shows a banner with the same number, and a dot appears on A's toolbar button. Approve on A: within a few seconds B shows A's tabs, and A lists B once B has uploaded (change a tab, wait the 5 minute window, open the popup). Open here lands in the import preview; a private window's tabs never appear. Not me path: a third sign in (or B signing in again) shows the banner; Not me on A makes B say it was denied, with a button to ask again. Start fresh path: on B, under "No other device to hand?", press Start fresh; B syncs with a new key, and A, on its next open, says "Approve this browser again" and is approved from B. Sign out and remove device each do what they say | Firefox, and Chrome or Edge as the second device | not yet |
 | 8 | The browser matrix rerun against the 1.3.0 build, headed with `--grant-groups --keys`, compared with the 1.1.0 totals in TESTING.md Table X2 | Chrome, Edge, Firefox | not yet |
-| 9 | Tab details on another device, T-720, ADR-055, added 2026-12-13T19:16:19+00:00. With two signed in profiles syncing: on Chrome and Edge, the Devices pane and the popup's device list show a site icon beside each tab of the other device, and with the network panel or a blocker open, no request is made for any icon (the icons load from `chrome-extension://<id>/_favicon/`); a tab with no stored icon shows a letter. On Firefox every tab shows a letter, and the `favicon` permission is absent from `about:debugging`. Each tab shows host, and a line such as "Opened 10:42 · open 3 days · last used 2 hours ago", with the full times on hover. Open a tab, wait, and see its time read sensibly. Quit and restart the browser: tabs that were open before the restart keep their opened time (or say "at least"), and a tab opened after the restart is stamped exactly. [Unverified] Whether Chrome or Edge show any permission warning for `favicon` on update; look at the update prompt and record it | Chrome, Edge and Firefox | not yet |
+| 9 | Tab details on another device, T-720, ADR-055, added 2026-12-13T19:16:19+00:00. With two signed in profiles syncing: on Chrome and Edge, the Sessions page and the popup's device list show a site icon beside each tab of the other device, and with the network panel or a blocker open, no request is made for any icon (the icons load from `chrome-extension://<id>/_favicon/`); a tab with no stored icon shows a letter. On Firefox every tab shows a letter, and the `favicon` permission is absent from `about:debugging`. Each tab shows host, and a line such as "Opened 10:42 · open 3 days · last used 2 hours ago", with the full times on hover. Open a tab, wait, and see its time read sensibly. Quit and restart the browser: tabs that were open before the restart keep their opened time (or say "at least"), and a tab opened after the restart is stamped exactly. [Unverified] Whether Chrome or Edge show any permission warning for `favicon` on update; look at the update prompt and record it | Chrome, Edge and Firefox | not yet |
 | 10 | The naming card, T-724, ADR-059, added 2026-12-14T21:24:13+00:00. With the deployed sync worker: on a fresh profile, turn on sync from the Settings switch; right after the key is made, "Name this browser" shows at the top of the page with the computer as a name field prefilled "<OS> computer" and the profile "Default". Save a computer name. On a second profile of the same computer, once its approval opens the key, the card offers that computer as a choice; pick it and name the profile. Both browser profiles now sit under one computer on Settings and on Sessions, on both devices, after their next sync. Repeat on a third profile with the popup open instead of the manager: the card shows in the popup, Escape closes it, and it is not asked again. With a screen reader: the card's heading, the radio group and both fields are announced, and every control is reachable by Tab | Chrome or Edge, and Firefox | not yet |
 | 11 | Support attachments, T-725, ADR-061, added 2026-12-14T21:24:13+00:00. After `npm run relay:deploy`: on Support, Send on an empty form shows an error next to each field and asks for no permission. Attach a real screenshot by the button, a phone photo (a JPEG with a location) and a short recording by dragging them onto the drop zone: each shows with a thumbnail or a play mark and its size. An SVG renamed `.png` and a 30 MB video are refused next to the drop zone, and a fourth file is refused as one too many. Send: the browser asks for the relay host the first time; the email arrives with `attachment-1.png`, `attachment-2.jpg` and `attachment-3.mp4`, and the photo's location metadata is gone. Decline the host prompt on a second try: the mail app opens and the bar says the attachments were not included | Chrome and Firefox | not yet |
+| 12 | Copy and move between devices, T-723, ADR-060, added 2026-12-14T21:30:00+00:00. After `npm run sync:deploy` (migration 0003), with two signed in browsers A and B that both hold the key: on A, tick two of B's tabs and Copy to a window of A: they open asleep there, flash, and the bar is green. Move one of B's tabs to A with Move instead: within 5 minutes (or on opening a TabsPack page on B) it closes on B, and never before it exists on A. Move one of A's tabs to a window of B: A shows it as On its way on B and Moving on A; once B opens it, A's original closes. Close B's browser first and repeat: the original on A stays open and keeps its Moving label until B is back. Rename the computer on one browser profile of a computer with two: the other profile shows the new name after it next syncs | Chrome and Firefox | not yet |

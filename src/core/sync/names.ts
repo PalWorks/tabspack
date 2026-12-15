@@ -10,6 +10,7 @@
  */
 import type { BrowserAdapter } from "../adapter/types.js";
 import { applyDeviceNames, effectiveNames } from "./engine.js";
+import { sendRenames } from "./inbox.js";
 import { loadState, saveState, type DeviceLabel, type SyncCache } from "./state.js";
 import { createTransport, type SyncTransport } from "./transport.js";
 
@@ -44,14 +45,27 @@ export function knownComputers(cache: SyncCache | null): string[] {
  * True when the names were stored. The upload is best effort: a device without
  * the key yet, or offline, sends the new label with its next upload, which the
  * failed attempt has already scheduled. False only when signed out.
+ *
+ * A computer name is stored per browser profile, so renaming the computer here
+ * also sends a `rename` to every other device whose label names the old
+ * computer (ADR-059, amended), and their names follow. Only when the old name
+ * was one the person gave: two computers both still called "Linux computer"
+ * by default are not one computer. Best effort, like the upload.
  */
 export async function setDeviceNames(
   adapter: BrowserAdapter,
   names: { computer: string; profile: string },
   transport: SyncTransport = createTransport(),
+  now = Date.now(),
 ): Promise<boolean> {
-  const outcome = await applyDeviceNames(adapter, transport, names);
-  return outcome.decision !== "signed_out";
+  const before = await loadState(adapter);
+  const from = before?.computer.trim() ?? "";
+  const outcome = await applyDeviceNames(adapter, transport, names, now);
+  if (outcome.decision === "signed_out") return false;
+  const after = await loadState(adapter);
+  const to = after?.computer.trim() ?? "";
+  if (from !== "" && to !== "" && from !== to) await sendRenames(adapter, transport, from, to, now).catch(() => 0);
+  return true;
 }
 
 /**

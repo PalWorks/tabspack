@@ -1285,3 +1285,69 @@ test("migration 0003 created the commands table as docs/SYNC.md section 4 writes
     "done_at",
   ]);
 });
+
+/* Inbox limits per account, from the audit of T-723 -------------------------- */
+
+test("inbox: at most 120 commands sent per account per hour, then 429 rate_limited with retryAfter", { skip }, async () => {
+  const { a, b } = await pair();
+  const c = await signIn("a@example.com", "dev-c");
+  for (let i = 0; i < 120; i += 1) {
+    // Spread over two targets and two senders: the limit is the account's.
+    const from = i % 2 === 0 ? a : b;
+    const to = i % 2 === 0 ? "dev-b" : "dev-c";
+    assert.equal((await sendTo(from, to, command(i, 8))).status, 201, `send ${i}`);
+  }
+  const refused = await sendTo(c, "dev-a", command(500, 8));
+  assert.equal(refused.status, 429);
+  const body = (await refused.json()) as { error: string; retryAfter: number };
+  assert.equal(body.error, "rate_limited");
+  assert.ok(body.retryAfter > 0 && body.retryAfter <= 3600, String(body.retryAfter));
+  assert.equal(db.rows("SELECT * FROM commands WHERE id = ?", commandId(500)).length, 0, "nothing stored");
+  // Another account is not held back.
+  const x = await signIn("x@example.com", "dev-x");
+  await signIn("x@example.com", "dev-y");
+  await call("PUT", "/v1/keys", { token: x.token, json: { ...KEY, replaces: null } });
+  assert.equal((await sendTo(x, "dev-y", command(501, 8))).status, 201);
+  // An hour on, the account may send again.
+  clock += 61 * MINUTE;
+  assert.equal((await sendTo(c, "dev-a", command(502, 8))).status, 201);
+});
+
+test("inbox: waiting command bytes per account are capped by MAX_ACCOUNT_COMMAND_BYTES (413 account_quota)", { skip }, async () => {
+  const { a, b } = await pair();
+  await signIn("a@example.com", "dev-c");
+  env.MAX_ACCOUNT_COMMAND_BYTES = "1000";
+  assert.equal((await sendTo(a, "dev-b", command(1, 600))).status, 201);
+  // Another target, the same account: still counted.
+  await expectError(await sendTo(a, "dev-c", command(2, 500)), 413, "account_quota");
+  assert.equal((await sendTo(a, "dev-c", command(3, 400))).status, 201, "exactly at the cap is allowed");
+  // A done command keeps no blob, so it frees its bytes.
+  await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: b.token });
+  assert.equal((await sendTo(a, "dev-c", command(2, 500))).status, 201);
+  // The default is 10 000 000 bytes.
+  delete env.MAX_ACCOUNT_COMMAND_BYTES;
+  db.rows("DELETE FROM commands");
+  for (let i = 0; i < 38; i += 1) assert.equal((await sendTo(a, i % 2 ? "dev-b" : "dev-c", command(10 + i, 262_144))).status, 201);
+  await expectError(await sendTo(a, "dev-b", command(99, 262_144)), 413, "account_quota");
+});
+
+test("inbox: an expired command is gone at once on any inbox read, not left for the cron", { skip }, async () => {
+  const { a, b } = await pair();
+  await sendTo(a, "dev-b", command(1));
+  await sendTo(a, "dev-b", command(2));
+  await call("POST", `/v1/inbox/${commandId(2)}/done`, { token: b.token });
+  assert.equal(db.rows<{ blob: string }>("SELECT blob FROM commands WHERE id = ?", commandId(2))[0]?.blob, "", "done keeps no blob");
+  clock += 7 * DAY + MINUTE;
+  // The done one is past its 7 days: the next read deletes its row.
+  assert.deepEqual((await inboxOf(b)).map((entry) => entry.commandId), [commandId(1)]);
+  assert.deepEqual(db.rows<{ id: string }>("SELECT id FROM commands").map((row) => row.id), [commandId(1)]);
+  clock += 7 * DAY;
+  // The pending one is past 14 days: an expired command cannot be marked done, and its blob is deleted.
+  await expectError(await call("POST", `/v1/inbox/${commandId(1)}/done`, { token: b.token }), 404, "not_found");
+  assert.equal(db.rows("SELECT * FROM commands").length, 0, "deleted without waiting for the cron");
+  // The sender's outbox read does the same for its account.
+  await sendTo(a, "dev-b", command(3));
+  clock += 14 * DAY;
+  assert.deepEqual(await outboxOf(a, [commandId(3)]), []);
+  assert.equal(db.rows("SELECT * FROM commands").length, 0);
+});

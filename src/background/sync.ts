@@ -43,6 +43,8 @@ export async function onAlarm(adapter: BrowserAdapter): Promise<string> {
 export async function onInboxAlarm(adapter: BrowserAdapter): Promise<string> {
   const result = await pollInbox(adapter, createTransport());
   if (!result.ready) return "sync inbox: not ready";
+  // A page was polling at the same moment; the next alarm looks again.
+  if (result.busy) return "sync inbox: busy";
   if (result.error) return `sync inbox: ${result.error.code}`;
   const { moves } = result;
   return (

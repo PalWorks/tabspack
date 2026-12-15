@@ -53,6 +53,7 @@ export interface SyncEnv {
   MAX_COMMAND_BYTES?: string | number;
   INBOX_MAX_PENDING?: string | number;
   COMMAND_TTL_DAYS?: string | number;
+  MAX_ACCOUNT_COMMAND_BYTES?: string | number;
   /** Unit suite only: the clock, so expiry is tested without sleeping. */
   NOW?: () => number;
 }

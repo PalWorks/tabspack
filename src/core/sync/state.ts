@@ -154,6 +154,22 @@ export interface PendingMove {
   createdAt: number;
   /** Set once the target has marked the `open` done; then only the close is left. */
   openDone: boolean;
+  /**
+   * For each address the `open` carried: how many tabs with it the target's
+   * record held when the move was sent, plus copies earlier moves to the same
+   * target were still waiting on. The same for every move of one command.
+   * Absent in a move recorded before the audit of T-723: such a move is never
+   * confirmed, and expires with its source left open.
+   */
+  baseline?: Record<string, number>;
+  /** For each address, how many tabs with it the `open` carried. */
+  sent?: Record<string, number>;
+  /**
+   * A `close` to a remote source, sealed and saved before it is sent, so a
+   * second run, or a run after a crash, sends the same command id again and
+   * the server refuses the copy as `duplicate`: the close goes out once.
+   */
+  closing?: { commandId: string; at: number; tabs: { w: number; t: number; url: string; keep?: number }[] };
   source:
     | { kind: "local"; tabs: { tabId: number; url: string }[] }
     | { kind: "remote"; deviceId: string; tabs: { w: number; t: number; url: string }[] };
@@ -176,8 +192,12 @@ export async function loadMoves(adapter: BrowserAdapter): Promise<PendingMove[]>
   );
 }
 
+/**
+ * Written only while signed in. A 401 in the middle of a run deletes the
+ * pending moves (`absorb`), and the same run must not write them back.
+ */
 export async function saveMoves(adapter: BrowserAdapter, moves: PendingMove[]): Promise<void> {
-  if (moves.length === 0) await adapter.storageRemove([MOVES_KEY]);
+  if (moves.length === 0 || !(await loadToken(adapter))) await adapter.storageRemove([MOVES_KEY]);
   else await adapter.storageSet({ [MOVES_KEY]: moves });
 }
 

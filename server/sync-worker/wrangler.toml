@@ -40,6 +40,8 @@ MAIL_DAILY_CAP = "500"
 MAX_COMMAND_BYTES = "262144"
 INBOX_MAX_PENDING = "200"
 COMMAND_TTL_DAYS = "14"
+# All of one account's waiting command envelopes together.
+MAX_ACCOUNT_COMMAND_BYTES = "10000000"
 SYNC_MAIL_FROM = "TabsPack <TabsPack.sync@palworks.ai>"
 
 # The index: accounts, tokens, codes, rate counters, one row per device, and
@@ -56,10 +58,11 @@ migrations_dir = "migrations"
 binding = "RECORDS"
 bucket_name = "__SYNC_R2_BUCKET__"
 
-# Daily purge of stale devices, expired codes, expired commands and old rate events. 03:17 UTC,
-# off the hour so it does not queue behind everybody else's midnight crons.
+# Hourly purge of stale devices, expired codes, expired commands and old rate events, at 17
+# minutes past, off the hour so it does not queue behind everybody else's crons. Hourly rather
+# than daily so an expired copy or move instruction is gone within the hour (PRIVACY.md 1.8).
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 * * * *"]
 
 [observability]
 enabled = true
