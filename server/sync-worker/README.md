@@ -3,6 +3,11 @@
 Written 2026-12-13T14:55:02+00:00 for task T-719. Updated 2026-12-14T20:12:52+00:00 for task
 T-723: the inbox (migration `0003_inbox.sql`, four routes, three vars), not yet
 deployed. `npm run sync:deploy` applies the migration before it deploys.
+Updated 2026-12-15T02:42:39+00:00 after the audit of T-723: the inbox counts against the account
+(`MAX_ACCOUNT_COMMAND_BYTES`, 413 `account_quota`), sending is limited to 120
+commands per account per hour (429 `rate_limited`), and an expired command is
+deleted on the account's next inbox request instead of waiting for the cron.
+No migration: the limit reuses `rate_events`.
 
 **Deployed 2026-12-13** (updated 2026-12-13T17:22:38+00:00). The worker runs at
 `tabspack-sync.palworks.ai` with its D1 database, R2 bucket, both secrets and
@@ -39,8 +44,8 @@ If this worker has to differ, change `docs/SYNC.md` first, in the same commit.
 | D1 | `tabspack-sync`, binding `DB`: accounts, tokens, codes, rate counters, join requests, one row per device, and the inbox of sealed commands (`commands`) |
 | R2 | binding `RECORDS`: one object per device, key `<accountId>/<deviceId>` |
 | Secrets | `RESEND_API_KEY` (a Resend sending_access key for `palworks.ai`) and `CODE_PEPPER` (random, 32 bytes or more) |
-| Vars | the Table S2 limits (including the inbox's `MAX_COMMAND_BYTES`, `INBOX_MAX_PENDING` and `COMMAND_TTL_DAYS`) and `SYNC_MAIL_FROM`, the sign-in sender, apart from the support sender |
-| Cron | daily at 03:17 UTC: purges devices unseen for `STALE_DAYS` (with the commands they sent or received), expired codes, expired join requests, expired commands (pending after `COMMAND_TTL_DAYS`, done after 7 days) and rate events older than two days |
+| Vars | the Table S2 limits (including the inbox's `MAX_COMMAND_BYTES`, `INBOX_MAX_PENDING`, `COMMAND_TTL_DAYS` and `MAX_ACCOUNT_COMMAND_BYTES`) and `SYNC_MAIL_FROM`, the sign-in sender, apart from the support sender |
+| Cron | daily at 03:17 UTC: purges devices unseen for `STALE_DAYS` (with the commands they sent or received), expired codes, expired join requests, expired commands (pending after `COMMAND_TTL_DAYS`, done after 7 days) and rate events older than two days. Every inbox route also deletes its own account's expired commands first, so the cron only sweeps accounts nobody reads |
 
 Codes are stored as a peppered SHA-256, tokens as SHA-256, and IP addresses
 only as peppered hashes inside rate counters that the cron deletes after two

@@ -102,7 +102,14 @@ export const AUTO_SNAPSHOT_PRESETS = [5, 15, 30, 60, 1440, 10080] as const;
 export const AUTO_SNAPSHOT_MINUTES_MIN = 1;
 export const AUTO_SNAPSHOT_MINUTES_MAX = 10080;
 export const AUTO_SNAPSHOT_KEEP_MIN = 1;
+/** The most the Settings page offers. */
 export const AUTO_SNAPSHOT_KEEP_MAX = 50;
+/**
+ * The most a stored value may be. Before ADR-058 up to 100 could be kept, and
+ * a stored count is honoured as it is: lowering it to the page's ceiling would
+ * delete automatic snapshots the person chose to keep on the next run.
+ */
+export const AUTO_SNAPSHOT_KEEP_STORED_MAX = 100;
 
 export const DEFAULT_SETTINGS: Settings = {
   scope: "all_windows",
@@ -175,16 +182,16 @@ const NUMERIC_LIMITS: Record<string, { min: number; max: number }> = {
   restoreBatchSize: { min: 1, max: 100 },
   restoreDelayMs: { min: 0, max: 5_000 },
   autoSnapshotMinutes: { min: AUTO_SNAPSHOT_MINUTES_MIN, max: AUTO_SNAPSHOT_MINUTES_MAX },
-  autoSnapshotKeep: { min: AUTO_SNAPSHOT_KEEP_MIN, max: AUTO_SNAPSHOT_KEEP_MAX },
+  autoSnapshotKeep: { min: AUTO_SNAPSHOT_KEEP_MIN, max: AUTO_SNAPSHOT_KEEP_STORED_MAX },
 };
 
 /**
  * Before ADR-058 the interval was stored in hours, with 0 meaning off, and up
  * to 100 automatic snapshots could be kept. Off becomes the default 30
- * minutes, any other number of hours is kept as that many minutes, and a keep
- * count above the new ceiling becomes the ceiling rather than the default, so
- * someone who chose to keep many still keeps the most allowed. A stored
- * `autoSnapshotMinutes` wins over a stored `autoSnapshotHours`.
+ * minutes and any other number of hours is kept as that many minutes. A
+ * stored keep count from 51 to 100 is left as it is, not lowered to the page's
+ * ceiling of 50, because a lower count deletes snapshots on the next run. A
+ * stored `autoSnapshotMinutes` wins over a stored `autoSnapshotHours`.
  */
 function migrateLegacy(raw: Partial<Settings> & { autoSnapshotHours?: unknown }): Partial<Settings> {
   const next: Partial<Settings> & { autoSnapshotHours?: unknown } = { ...raw };
@@ -193,9 +200,6 @@ function migrateLegacy(raw: Partial<Settings> & { autoSnapshotHours?: unknown })
     next.autoSnapshotMinutes = hours === 0 ? DEFAULT_SETTINGS.autoSnapshotMinutes : hours * 60;
   }
   delete next.autoSnapshotHours;
-  if (typeof next.autoSnapshotKeep === "number" && next.autoSnapshotKeep > AUTO_SNAPSHOT_KEEP_MAX && next.autoSnapshotKeep <= 100) {
-    next.autoSnapshotKeep = AUTO_SNAPSHOT_KEEP_MAX;
-  }
   return next;
 }
 

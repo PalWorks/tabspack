@@ -66,6 +66,12 @@ const COMMAND_ID = /^[A-Za-z0-9_-]{22}$/;
 const COMMAND_DONE_DAYS = 7;
 const INBOX_PAGE = 50;
 const OUTBOX_MAX_IDS = 50;
+/**
+ * Commands one account may send in an hour, counted in `rate_events` like the
+ * join limit. A person moving tabs by hand sends a few; this only stops a
+ * runaway or hostile client from filling the table.
+ */
+const COMMANDS_PER_HOUR = 120;
 
 /** Rate events older than this are no use to any limit above. */
 const RATE_EVENT_KEEP_MS = 2 * DAY_MS;
@@ -80,6 +86,7 @@ const DEFAULTS = {
   MAX_COMMAND_BYTES: 262_144,
   INBOX_MAX_PENDING: 200,
   COMMAND_TTL_DAYS: 14,
+  MAX_ACCOUNT_COMMAND_BYTES: 10_000_000,
 };
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
@@ -781,12 +788,26 @@ async function sendCommand(request, env, auth, target) {
   if (existing !== null) return error(409, "duplicate");
 
   const t = now(env);
+  await dropExpired(env, auth.accountId, t);
+  const bucket = `send:${await sha256(`${auth.accountId}:${env.CODE_PEPPER ?? ""}`)}`;
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(at) AS oldest FROM rate_events WHERE bucket = ? AND at > ?")
+    .bind(bucket, t - HOUR_MS)
+    .first();
+  if (Number(recent?.n ?? 0) >= COMMANDS_PER_HOUR) return limited(Number(recent.oldest) + HOUR_MS - t);
   const pending = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM commands WHERE account_id = ? AND target_device_id = ? AND status = 'pending' AND expires_at > ?",
   )
     .bind(auth.accountId, target, t)
     .first("n");
   if (Number(pending ?? 0) >= limit(env, "INBOX_MAX_PENDING")) return error(429, "inbox_full");
+  // Waiting blobs count against the account as a whole, apart from records:
+  // a done command keeps no blob, so only pending ones hold bytes.
+  const held = await env.DB.prepare(
+    "SELECT COALESCE(SUM(size), 0) AS total FROM commands WHERE account_id = ? AND status = 'pending' AND expires_at > ?",
+  )
+    .bind(auth.accountId, t)
+    .first("total");
+  if (Number(held ?? 0) + size > limit(env, "MAX_ACCOUNT_COMMAND_BYTES")) return error(413, "account_quota");
 
   // `OR IGNORE` with a check of what changed, so two sends racing with one
   // id store it once and the loser hears `duplicate`.
@@ -797,11 +818,23 @@ async function sendCommand(request, env, auth, target) {
     .bind(commandId, auth.accountId, target, auth.deviceId, keyId, blob, size, t, t + limit(env, "COMMAND_TTL_DAYS") * DAY_MS)
     .run();
   if (Number(done.meta?.changes ?? 0) === 0) return error(409, "duplicate");
+  await env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(bucket, t).run();
   return json({ ok: true }, 201);
+}
+
+/**
+ * An expired command is gone, not merely hidden: a pending one past
+ * COMMAND_TTL_DAYS, blob and all, and a done one COMMAND_DONE_DAYS after it
+ * was done. Run for the account on every inbox route, so nothing outlives its
+ * time waiting for the cron, which still sweeps accounts nobody reads.
+ */
+async function dropExpired(env, accountId, t) {
+  await env.DB.prepare("DELETE FROM commands WHERE account_id = ? AND expires_at <= ?").bind(accountId, t).run();
 }
 
 /** The caller's own pending commands, oldest first, a page at a time. */
 async function listInbox(env, auth) {
+  await dropExpired(env, auth.accountId, now(env));
   const { results } = await env.DB.prepare(
     "SELECT id, sender_device_id, key_id, blob, created_at FROM commands " +
       "WHERE account_id = ? AND target_device_id = ? AND status = 'pending' AND expires_at > ? " +
@@ -831,6 +864,7 @@ async function listInbox(env, auth) {
  */
 async function markDone(env, auth, commandId) {
   const t = now(env);
+  await dropExpired(env, auth.accountId, t);
   const row = await env.DB.prepare("SELECT status FROM commands WHERE id = ? AND account_id = ? AND target_device_id = ?")
     .bind(commandId, auth.accountId, auth.deviceId)
     .first();
@@ -857,6 +891,7 @@ async function readOutbox(env, auth, url) {
     return error(400, "bad_request");
   }
   const unique = [...new Set(ids)];
+  await dropExpired(env, auth.accountId, now(env));
   const { results } = await env.DB.prepare(
     `SELECT id, status FROM commands WHERE account_id = ? AND sender_device_id = ? AND expires_at > ? AND id IN (${unique
       .map(() => "?")
@@ -894,7 +929,7 @@ export async function purge(env) {
     env.DB.prepare("DELETE FROM joins WHERE expires_at < ?").bind(t),
     // Pending ones after COMMAND_TTL_DAYS, done ones COMMAND_DONE_DAYS after
     // they were done: both are written into expires_at.
-    env.DB.prepare("DELETE FROM commands WHERE expires_at < ?").bind(t),
+    env.DB.prepare("DELETE FROM commands WHERE expires_at <= ?").bind(t),
     env.DB.prepare("DELETE FROM rate_events WHERE at < ?").bind(t - RATE_EVENT_KEEP_MS),
     env.DB.prepare("DELETE FROM mail_daily WHERE day < ?").bind(utcDay(t - RATE_EVENT_KEEP_MS)),
   ]);
