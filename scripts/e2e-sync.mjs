@@ -436,6 +436,8 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
   await popup.waitForFunction(() => /Profile A/.test(document.querySelector("#sync-list")?.textContent ?? ""), null, { timeout: 15_000 });
   check("B: the popup lists Profile A under Tabs from other devices", true);
   // T-727: the first device with tabs opens by itself, like the browser's own history menu.
+  // Wait for the row's tabs to load first: the first loaded row opens by itself, and a click racing that would close it.
+  await popup.waitForFunction(() => /\d+ tabs?/.test(document.querySelector("#sync-list .hub-dev-meta")?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => undefined);
   if ((await popup.getAttribute("#sync-list .hub-dev", "aria-expanded")) !== "true") await popup.click("#sync-list .hub-dev");
   // Each tab's tooltip carries its address, the first four tabs show.
   const hubAddresses = () => popup.$$eval("#sync-list .hub-tab", (nodes) => nodes.map((node) => node.getAttribute("title") ?? "").join(" | "));

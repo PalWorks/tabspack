@@ -361,6 +361,8 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
     head.appendChild(chevron);
     if (device.read === "unreadable" || device.read === "rolled_back") head.dataset.read = device.read;
     head.addEventListener("click", () => {
+      // The person chose; a late load no longer opens a row on its own.
+      opened = true;
       if (expanded.has(device.deviceId)) expanded.delete(device.deviceId);
       else expanded.add(device.deviceId);
       paintList();
