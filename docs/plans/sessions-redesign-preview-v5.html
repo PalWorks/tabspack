@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabsPack preview, version 5: popup and sign in</title>
+<meta name="claude:search" content="Version 5 of a clickable design preview for a browser extension that syncs tabs between computers. It shows the toolbar popup redesigned as a sync hub, like a browser's own menu of tabs from other devices, in signed in, approval and signed out states, and a compact two line sign in card for the settings page. Light and dark themes.">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--soft:#f6f7f9;--hover:#f1f3f5;--line:#e6e8eb;--line-strong:#878d97;--text:#16181c;--muted:#5b616e;--faint:#80868f;--accent:#2563eb;--accent-hover:#1d4ed8;--on-accent:#fff;--accent-soft:#eef3ff;--ok:#15803d;--warn:#b45309;--warn-soft:#fff8eb;--danger:#b91c1c;--focus:#2563eb;--pop:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.14);--stage:#e9ecf1}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16181c;--soft:#1d2025;--hover:#23272e;--line:#2c3038;--line-strong:#767d8a;--text:#e6e8eb;--muted:#a0a6b1;--faint:#858c97;--accent:#7cb2fb;--accent-hover:#a5c9fd;--on-accent:#0b1220;--accent-soft:#1c2738;--ok:#4ade80;--warn:#fbbf24;--warn-soft:#2a2314;--danger:#f87171;--focus:#a5c9fd;--pop:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.55);--stage:#0d0f12}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#16181c;--soft:#1d2025;--hover:#23272e;--line:#2c3038;--line-strong:#767d8a;--text:#e6e8eb;--muted:#a0a6b1;--faint:#858c97;--accent:#7cb2fb;--accent-hover:#a5c9fd;--on-accent:#0b1220;--accent-soft:#1c2738;--ok:#4ade80;--warn:#fbbf24;--warn-soft:#2a2314;--danger:#f87171;--focus:#a5c9fd;--pop:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.55);--stage:#0d0f12}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--stage);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+svg{flex:none;display:block}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:28px}
+.intro{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.intro h1{font-size:22px;margin:0;flex:1}
+.ib{width:40px;height:40px;border:0;background:none;border-radius:50%;display:inline-grid;place-items:center;cursor:pointer;color:var(--muted)}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.sm{width:34px;height:34px}
+.stage-h{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 10px}
+.stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:24px;align-items:start}
+.note{font-size:12px;color:var(--muted);margin-top:10px;max-width:360px}
+/* popup */
+.popup{width:360px;max-width:100%;background:var(--bg);border-radius:12px;box-shadow:var(--pop);overflow:hidden;display:flex;flex-direction:column}
+.p-head{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 14px;border-bottom:1px solid var(--line)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.who{flex:1;display:flex;flex-direction:column;line-height:1.3}
+.who b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.dot.off{background:var(--line-strong)}
+.dot.busy{background:var(--warn)}
+.approve{margin:10px 12px 0;border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.approve .t{display:flex;align-items:center;gap:10px}
+.num{font-size:18px;font-weight:700;letter-spacing:.06em;border:1px solid var(--line-strong);border-radius:8px;padding:2px 8px;background:var(--bg);font-variant-numeric:tabular-nums}
+.approve .t div{flex:1;display:flex;flex-direction:column;font-size:13px;line-height:1.35}
+.approve .t div span{font-size:12px;color:var(--muted)}
+.row2{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.text{border-color:transparent;background:none;color:var(--accent);padding:0 10px}
+.row2 .btn{flex:1}
+.actions{display:flex;gap:8px;padding:12px}
+.actions .btn{flex:1}
+.sec-h{display:flex;align-items:center;padding:6px 14px 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.sec-h span{flex:1}
+.menu{display:flex;flex-direction:column;padding:2px 6px 8px;max-height:330px;overflow:auto}
+.dev{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer;border:0;background:none;text-align:left;width:100%}
+.dev:hover{background:var(--hover)}
+.dev .n{flex:1;display:flex;flex-direction:column;line-height:1.3}
+.dev .n b{font-size:13px}
+.dev .n span{font-size:12px;color:var(--muted)}
+.dev .chev{color:var(--faint);transition:transform .15s}
+.dev[aria-expanded=true] .chev{transform:rotate(90deg)}
+.tabs{display:flex;flex-direction:column;padding:0 0 4px 30px}
+.tab{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 8px;border-radius:8px;cursor:pointer;font-size:13px;border:0;background:none;text-align:left;width:100%}
+.tab:hover{background:var(--hover)}
+.tab .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab .d{font-size:12px;color:var(--faint);flex:none}
+.more{font-size:12px;color:var(--accent);border:0;background:none;padding:4px 8px;cursor:pointer;text-align:left;border-radius:6px;align-self:flex-start}
+.fav{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff;flex:none}
+.foot{display:flex;align-items:center;gap:4px;padding:6px 8px;border-top:1px solid var(--line)}
+.foot .btn{min-height:36px;font-size:13px;padding:0 12px;border:0;background:none;color:var(--muted)}
+.foot .btn:hover{background:var(--hover);color:var(--text)}
+.foot .sp{flex:1}
+.hero{padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.hero h2{font-size:16px;margin:0}
+.hero p{margin:0;font-size:13px;color:var(--muted);max-width:280px}
+.devs{display:flex;gap:6px;color:var(--muted)}
+/* settings card */
+.card{width:100%;max-width:760px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.set{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--line)}
+.set:first-child{border-top:0}
+.stx{flex:1 1 220px;display:flex;flex-direction:column}
+.stx b{font-weight:600}
+.stx span{font-size:12px;color:var(--muted)}
+.switch{width:44px;height:26px;border-radius:999px;border:0;background:var(--line-strong);position:relative;cursor:pointer;flex:none;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-checked=true]{background:var(--accent)}
+.switch[aria-checked=true]::after{left:21px}
+.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-basis:100%}
+.input{height:40px;border:1px solid var(--line-strong);border-radius:8px;padding:0 12px;background:var(--bg);font-size:14px}
+.inline .input{flex:1 1 220px}
+.code{width:140px;flex:none!important;letter-spacing:.3em;font-variant-numeric:tabular-nums;text-align:center}
+.sub{font-size:12px;color:var(--muted);flex-basis:100%;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.sub .btn.text{min-height:28px;font-size:12px;padding:0 6px}
+.err{font-size:12px;color:var(--danger);flex-basis:100%}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2b2f36;color:#fff;border-radius:10px;padding:10px 16px;box-shadow:var(--pop);z-index:9;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="intro"><h1>Popup as a sync hub, and a two-line sign in</h1><button class="ib" id="theme" aria-label="Theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button></div>
+
+ <section>
+  <p class="stage-h">1. The popup, signed in. Tabs from your other devices, like the browser's own history menu</p>
+  <div class="stages">
+   <div>
+    <div class="popup" id="pop1"></div>
+    <p class="note">Click a device to see its tabs; click a tab to open it here. "Show all" opens the Sessions page at that device.</p>
+   </div>
+   <div>
+    <div class="popup" id="pop2"></div>
+    <p class="note">A new browser asks to join: one compact banner on top, everything else unchanged.</p>
+   </div>
+   <div>
+    <div class="popup" id="pop3"></div>
+    <p class="note">Signed out: one reason to sign in, one button. Saving and files stay one click away at the bottom.</p>
+   </div>
+  </div>
+ </section>
+
+ <section>
+  <p class="stage-h">2. Settings, Sync, the sign in in two lines. Try it: type any email, then any 6 digits</p>
+  <div class="card" id="card"></div>
+  <p class="note" style="max-width:760px">Step 1 is the email and one button. Step 2 replaces it in place: where the code went, a 6 digit box that signs in on the sixth digit (no Sign in button to press), and two small links.</p>
+ </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const ICON={
+ cog:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M16 5v4 M10 15v4"/></svg>',
+ chev:'<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+ save:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+ open:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z M3 9h18"/></svg>',
+ file:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11 M7 10l5 5 5-5 M5 20h14"/></svg>',
+ laptop:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v10H5z M2 19h20"/></svg>',
+ desk:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v12H3z M8 20h8 M12 16v4"/></svg>',
+ chrome:'<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#db4437"/><path d="M12 2a10 10 0 0 1 8.7 5H12z" fill="#db4437"/><path d="M20.7 7A10 10 0 0 1 12 22l4.3-7.5z" fill="#f4b400"/><path d="M12 22A10 10 0 0 1 3.3 7l4.4 7.5z" fill="#0f9d58"/><circle cx="12" cy="12" r="4.2" fill="#fff"/><circle cx="12" cy="12" r="3.2" fill="#4285f4"/></svg>',
+ edge:'<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#0c8a7a"/><path d="M6 13a6 6 0 0 1 11-3c-2-1-6-1-6 3 0 2 2 4 6 3-1 2-4 4-7 3-3-1-4-3-4-6z" fill="#7fd36b"/></svg>',
+ firefox:'<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#7542e5"/><path d="M12 3a9 9 0 1 0 9 9c0-2-1-4-2-5 0 2-1 3-2 3 1-3-1-6-4-7 1 2 0 4-2 4-2 0-3 2-3 4 0 3 2 5 5 5" fill="#ff9500"/></svg>'
+};
+const COLORS=['#2563eb','#db2777','#059669','#d97706','#7c3aed','#0891b2','#dc2626','#4b5563'];
+const fav=(d)=>`<span class="fav" style="background:${COLORS[[...d].reduce((a,c)=>a+c.charCodeAt(0),0)%8]}">${d[0].toUpperCase()}</span>`;
+const DEVICES=[
+ {name:'Office laptop',kind:'laptop',br:'edge',bn:'Edge',prof:'Work',when:'2 min ago',tabs:[['Quarterly plan','docs.example.com'],['Team board','board.example.com'],['Inbox','mail.example.com'],['Expense report','finance.example.com'],['Calendar','calendar.example.com'],['Team wiki','wiki.example.com']]},
+ {name:'Home PC',kind:'desk',br:'firefox',bn:'Firefox',prof:'Default',when:'yesterday, 22:10',tabs:[['Recipe: lentil soup','cooking.example.org'],['Flight search','travel.example.com'],['Video: home workout','video.example.com']]},
+ {name:'Home PC',kind:'desk',br:'chrome',bn:'Chrome',prof:'Family',when:'1 h ago',tabs:[['News front page','news.example.com'],['Shopping cart','shop.example.com']]}
+];
+let openDev=new Set([0]);
+function head(state){
+ if(state==='out')return `<div class="p-head"><span class="avatar" style="background:var(--soft);color:var(--muted)">TP</span><div class="who"><b>TabsPack</b><span><span class="dot off"></span>Sync is off</span></div><button class="ib sm" aria-label="Theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button><button class="ib sm" aria-label="Settings">${ICON.cog}</button></div>`;
+ return `<div class="p-head"><span class="avatar">P</span><div class="who"><b>palaniappan@example.com</b><span><span class="dot"></span>Synced just now · 4 devices</span></div><button class="ib sm" aria-label="Theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button><button class="ib sm" aria-label="Settings">${ICON.cog}</button></div>`;
+}
+function devices(){
+ return `<div class="sec-h"><span>Tabs from other devices</span></div><div class="menu">${DEVICES.map((d,i)=>`
+  <button class="dev" data-dev="${i}" aria-expanded="${openDev.has(i)}">${ICON[d.kind]}<span class="n"><b>${d.name}</b><span>${d.bn} · ${d.prof} · ${d.tabs.length} tabs · ${d.when}</span></span>${ICON[d.br]}${ICON.chev}</button>
+  ${openDev.has(i)?`<div class="tabs">${d.tabs.slice(0,4).map(t=>`<button class="tab" data-open="${t[0]}">${fav(t[1])}<span class="t">${t[0]}</span><span class="d">${t[1].split('.')[0]}</span></button>`).join('')}${d.tabs.length>4?`<button class="more" data-all>Show all ${d.tabs.length} tabs</button>`:''}</div>`:''}`).join('')}</div>`;
+}
+const actions=()=>`<div class="actions"><button class="btn primary" data-t="Saved 31 tabs. Find them in Sessions, under Saved">${ICON.save}Save open tabs</button><button class="btn" data-t="Would open the Sessions page">${ICON.open}Open TabsPack</button></div>`;
+const foot=()=>`<div class="foot"><button class="btn" data-t="Would open the export panel on the Sessions page">${ICON.file}Export or import a file</button><span class="sp"></span><button class="btn" data-t="Would open Support">Help</button></div>`;
+function render(){
+ $('#pop1').innerHTML=head()+actions()+devices()+foot();
+ $('#pop2').innerHTML=head()+`<div class="approve" id="appr"><div class="t"><span class="num">05</span><div><b>Add Chrome on Windows?</b><span>Approve if it shows 05</span></div></div><div class="row2"><button class="btn primary" data-appr="y">Approve</button><button class="btn" data-appr="n">Not me</button></div></div>`+actions()+devices()+foot();
+ $('#pop3').innerHTML=head('out')+`<div class="hero"><div class="devs">${ICON.laptop}${ICON.desk}${ICON.chrome}${ICON.edge}${ICON.firefox}</div><h2>Your tabs on all your computers</h2><p>See and open the tabs from your other browsers here. Encrypted so only your devices can read them.</p><button class="btn primary" style="width:100%" data-t="Would open Settings with sign in ready">Turn on sync</button></div>`+actions()+foot();
+}
+render();
+document.addEventListener('click',e=>{
+ const d=e.target.closest('[data-dev]');if(d){const i=+d.dataset.dev;openDev.has(i)?openDev.delete(i):openDev.add(i);render();return}
+ const o=e.target.closest('[data-open]');if(o){toast(`Opened "${o.dataset.open}" here`);return}
+ if(e.target.closest('[data-all]')){toast('Would open Sessions at that device');return}
+ const a=e.target.closest('[data-appr]');if(a){$('#appr').outerHTML='';toast(a.dataset.appr==='y'?'Chrome on Windows can now sync':'Request refused');return}
+ const t=e.target.closest('[data-t]');if(t)toast(t.dataset.t);
+});
+let tT;function toast(m){clearTimeout(tT);const el=$('#toast');el.textContent=m;el.hidden=false;tT=setTimeout(()=>el.hidden=true,2500)}
+
+// Settings card
+let step='off',email='';
+function card(){
+ const sw=`<div class="set"><div class="stx"><b>Sync tabs across devices</b><span>${step==='on'?'On as '+email+'. Updates by itself, encrypted on this device.':'See your tabs from every computer, end to end encrypted.'}</span></div><button class="switch" id="sw" role="switch" aria-checked="${step!=='off'}" aria-label="Sync tabs across devices"></button></div>`;
+ let body='';
+ if(step==='email')body=`<div class="set"><form class="inline" id="f1"><input class="input" id="em" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" value="${email}"><button class="btn primary" type="submit" id="send">Email me a code</button><span class="err" id="e1" hidden>Enter an email like you@example.com.</span></form></div>`;
+ if(step==='code')body=`<div class="set"><div class="inline"><input class="input code" id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" aria-label="6 digit code"><span class="stx" style="flex:1 1 200px"><span id="cdmsg">Code sent to <b>${email}</b>. It signs you in on the sixth digit.</span></span></div><div class="sub"><button class="btn text" id="resend">Send again</button>·<button class="btn text" id="chg">Change email</button></div></div>`;
+ if(step==='on')body=`<div class="set"><div class="stx"><b>${ICON.laptop.replace('<svg','<svg style="display:inline;vertical-align:-3px;margin-right:6px"')}Linux laptop</b><span>Chrome · Default · this browser</span></div></div>`;
+ $('#card').innerHTML=sw+body;
+ $('#sw').onclick=()=>{step=step==='off'?'email':'off';card();if(step==='email')$('#em').focus()};
+ const f=$('#f1');if(f)f.onsubmit=ev=>{ev.preventDefault();const v=$('#em').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){$('#e1').hidden=false;return}email=v;const b=$('#send');b.innerHTML='<span class="spin"></span>Sending';b.disabled=true;setTimeout(()=>{step='code';card();$('#cd').focus()},700)};
+ const c=$('#cd');if(c)c.oninput=()=>{c.value=c.value.replace(/\D/g,'').slice(0,6);if(c.value.length===6){$('#cdmsg').innerHTML='<span class="spin" style="display:inline-block;vertical-align:-2px"></span> Signing in';setTimeout(()=>{step='on';card();toast('Signed in. This browser now syncs')},700)}};
+ const r=$('#resend');if(r)r.onclick=()=>toast('A new code is on its way');
+ const ch=$('#chg');if(ch)ch.onclick=()=>{step='email';card();$('#em').focus()};
+}
+card();
+const TH=['system','light','dark'];
+$('#theme').onclick=()=>{const c=document.documentElement.dataset.theme||'system';const n=TH[(TH.indexOf(c)+1)%3];if(n==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=n;toast('Theme: '+n)};
+}
+</script>
+</body>
+</html>
