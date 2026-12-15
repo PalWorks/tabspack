@@ -51,6 +51,7 @@ import { pollInboxOnOpen, type InboxNotice } from "../../core/sync/inbox.js";
 import { createTransport } from "../../core/sync/transport.js";
 import { THIS_BROWSER, transferTabs, type Destination, type TabPick, type TransferResult } from "../../core/transfer.js";
 import { countSession, type Session } from "../../types/session.js";
+import { actionGuard } from "../shared/action-guard.js";
 import { el, must } from "../shared/dom.js";
 import { plural, t } from "../shared/i18n.js";
 import { initNotifier } from "../shared/notify.js";
@@ -63,6 +64,7 @@ import { decorateDialogClose, linesInto, showDetails, showDuplicates, type Dupli
 import { browserMark, computerIcon, dots, stroke, type StrokeName } from "./sessions-icons.js";
 import {
   chosenState,
+  duplicatesOutcome,
   durationParts,
   extraCopies,
   faces,
@@ -219,6 +221,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   let moveInstead = false;
   let newWindow = false;
   let firstPaint = true;
+  /** One action at a time; its `current` is the focus key of the control that started it. */
+  const guard = actionGuard();
 
   /** Tabs and windows that just arrived, by live id, and session rows by key. */
   const arrivedTabs = new Map<number, number>();
@@ -605,12 +609,12 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       if (!profile.self) {
         acts.appendChild(
           iconButton("open", t("openAllHere", profileName(profile)), t("openAllHereTip"), `oa:${profile.deviceId}`, () =>
-            void openViews(profile.windows, profileName(profile)),
+            void act(`oa:${profile.deviceId}`, () => openViews(profile.windows, profileName(profile))),
           ),
         );
       }
       acts.appendChild(
-        iconButton("save", t("saveAllOf", profileName(profile)), t("saveAllTip"), `sa:${profile.deviceId}`, () => void saveViews(profile, profile.windows)),
+        iconButton("save", t("saveAllOf", profileName(profile)), t("saveAllTip"), `sa:${profile.deviceId}`, () => void act(`sa:${profile.deviceId}`, () => saveViews(profile, profile.windows))),
       );
     }
     row.appendChild(acts);
@@ -682,7 +686,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
 
     const acts = el("div", { class: "acts" });
     if (profile.self) {
-      acts.appendChild(iconButton("save", t("saveWindow", ordinal), t("saveTip"), `ws:${key}`, () => void saveViews(profile, [win])));
+      acts.appendChild(iconButton("save", t("saveWindow", ordinal), t("saveTip"), `ws:${key}`, () => void act(`ws:${key}`, () => saveViews(profile, [win]))));
       acts.appendChild(
         iconButton("exportDown", t("exportWindow", ordinal), t("exportTip"), `we:${key}`, () =>
           exportPanel.open(
@@ -696,8 +700,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         ),
       );
     } else {
-      acts.appendChild(iconButton("open", t("openWindowHere", ordinal), t("openHereTip"), `wo:${key}`, () => void openViews([win], profileName(profile))));
-      acts.appendChild(iconButton("save", t("saveWindow", ordinal), t("saveTip"), `ws:${key}`, () => void saveViews(profile, [win])));
+      acts.appendChild(iconButton("open", t("openWindowHere", ordinal), t("openHereTip"), `wo:${key}`, () => void act(`wo:${key}`, () => openViews([win], profileName(profile)))));
+      acts.appendChild(iconButton("save", t("saveWindow", ordinal), t("saveTip"), `ws:${key}`, () => void act(`ws:${key}`, () => saveViews(profile, [win]))));
     }
     row.appendChild(acts);
 
@@ -967,7 +971,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     if (session) row.appendChild(facesOf(sessionWindows(session, key).flatMap((win) => win.tabs)));
 
     const acts = el("div", { class: "acts" });
-    acts.appendChild(iconButton("open", t("openSession", name), t("openTip"), `so:${key}`, () => void openRef(ref)));
+    acts.appendChild(iconButton("open", t("openSession", name), t("openTip"), `so:${key}`, () => void act(`so:${key}`, () => openRef(ref))));
     const wrap = el("span", { class: "menu-wrap" });
     const more = el("button", {
       class: "ib sm",
@@ -1032,7 +1036,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         render();
       });
     } else {
-      item(t("saveAction"), () => void keep(ref.record));
+      item(t("saveAction"), () => void act(`more:${refKey(ref)}`, () => keep(ref.record)));
     }
     item(t("exportSnapshotButton"), () => {
       render();
@@ -1077,7 +1081,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         ui.combine.setAttribute("aria-pressed", "false");
         render();
       });
-      const go = barButton(t("combineAction"), null, "bar-combine", () => void combinePicked());
+      const go = barButton(t("combineAction"), null, "bar-combine", () => void act("bar-combine", combinePicked));
       go.classList.add("primary");
       go.disabled = picked.size < 2;
       content.append(cancel, go);
@@ -1121,7 +1125,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     content.appendChild(
       barButton(t("exportButton"), "exportDown", "bar-export", () => exportPanel.open(chosenExportScope(), byKey("bar-export"))),
     );
-    const save = barButton(t("saveAction"), "save", "bar-save", () => void saveChosen());
+    const save = barButton(t("saveAction"), "save", "bar-save", () => void act("bar-save", saveChosen));
     save.classList.add("primary");
     content.appendChild(save);
     const signature = [...chosen].sort().join(" ");
@@ -1135,6 +1139,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     button.appendChild(el("span", { class: icon && icon !== "save" ? "bl" : "", text: label }));
     if (icon && icon !== "save") button.setAttribute("aria-label", label);
     button.addEventListener("click", () => run(button));
+    if (guard.current === key) markBusy(button);
     return button;
   }
 
@@ -1162,7 +1167,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const go = (destination: Destination): void => {
       const move = moveInstead;
       closeCopy();
-      void transfer([...chosen], destination, move);
+      const keys = [...chosen];
+      void act("bar-copy", () => transfer(keys, destination, move));
     };
     for (const group of groupByComputer(profiles().filter((profile) => profile.state === "ok"), (profile) => profile.computer)) {
       const section = el("div", { class: "copy-group", attrs: { role: "group", "aria-label": group.computer } });
@@ -1250,6 +1256,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const button = el("button", { class: "ib sm", attrs: { type: "button", "aria-label": label, title: tip, "data-f": key } });
     button.appendChild(stroke(icon, 18));
     button.addEventListener("click", () => run(button));
+    if (guard.current === key) markBusy(button);
     return button;
   }
 
@@ -1349,6 +1356,39 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   }
 
   /**
+   * Runs one action of the page, and ignores any other press until it ends.
+   * The control that started it shows busy, at the size it had, and so does
+   * any rebuild of it while the action runs; focus comes back to it after.
+   */
+  async function act(key: string, run: () => Promise<void>): Promise<void> {
+    let hadFocus = false;
+    await guard.run(key, run, {
+      start: () => {
+        const node = ui.root.querySelector<HTMLButtonElement>(`[data-f="${CSS.escape(key)}"]`);
+        hadFocus = node !== null && document.activeElement === node;
+        if (node) markBusy(node);
+      },
+      end: () => {
+        for (const busy of ui.root.querySelectorAll<HTMLButtonElement>("button[data-acting]")) {
+          busy.disabled = false;
+          busy.removeAttribute("aria-busy");
+          delete busy.dataset.acting;
+        }
+        // The bar's choice may be held off screen behind a message: built again, it is no longer busy.
+        paintBar();
+        // A disabled button drops focus to the page; it goes back where it was.
+        if (hadFocus && (document.activeElement === null || document.activeElement === document.body)) focusKey(key);
+      },
+    });
+  }
+
+  function markBusy(button: HTMLButtonElement): void {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.dataset.acting = "true";
+  }
+
+  /**
    * The chosen tabs as they are now: this browser read again, and every key
    * resolved against it, so a pick carries the tab's current window and place
    * and a tab that closed since is left out rather than replaced.
@@ -1445,7 +1485,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     render();
     const landed = picks.length - result.failed.length;
     if (landed > 0) void track(adapter, move ? "tabs_moved" : "tabs_copied", { tabs: bucket(landed), target: here ? "same" : "other" });
-    reportTransfer(result, picks.length, move, destinationName, () => void transfer(keys, destination, move), here);
+    reportTransfer(result, picks.length, move, destinationName, () => void act("bar-copy", () => transfer(keys, destination, move)), here);
   }
 
   function reportTransfer(result: TransferResult, asked: number, move: boolean, where: string, retry: () => void, intoHere = false): void {
@@ -1569,7 +1609,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const skipped = report.unopenable.length;
     // Already open: said in the neutral tone, never as a failure, with a way to open them anyway.
     const dup = report.duplicates;
-    const anyway = dup > 0 && already.size > 0 ? { label: t(report.restored > 0 ? "openThoseToo" : "openAnyway"), run: () => void openSession(original, label, already) } : undefined;
+    const anyway = dup > 0 && already.size > 0 ? { label: t(report.restored > 0 ? "openThoseToo" : "openAnyway"), run: () => void act("open-anyway", () => openSession(original, label, already)) } : undefined;
     if (summary.headline === "failed") {
       notify.failed("import", t("badgeImportFailed"));
       say({ tone: "error", text: t("restoreFailedHeadline"), details });
@@ -1658,8 +1698,11 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       source: withDevice(from ? (sessionOfDevice(from.deviceId)?.source ?? {}) : (localSession?.source ?? {}), from),
       capturedAt: Date.now(),
     };
-    chosen.clear();
-    await saveNew(recovered(session), stamp());
+    // The choice stays until the save is made, so a failed save keeps every tick for a retry.
+    if (await saveNew(recovered(session), stamp())) {
+      chosen.clear();
+      paintBar();
+    }
   }
 
   /**
@@ -1674,11 +1717,12 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     return { ...source, deviceName: named, profile: profile.profile };
   }
 
-  async function saveNew(session: Session, name: string): Promise<void> {
+  /** True once the session is saved. */
+  async function saveNew(session: Session, name: string): Promise<boolean> {
     const tabs = countSession(session).tabs;
     if (tabs === 0) {
       say({ tone: "error", text: t("nothingOpenToSave") });
-      return;
+      return false;
     }
     try {
       const { meta } = await saveSnapshot(adapter, session, { name });
@@ -1696,8 +1740,10 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
           render();
         },
       });
+      return true;
     } catch (error) {
       say({ tone: "error", text: t("saveFailed", describe(error)) });
+      return false;
     }
   }
 
@@ -1886,6 +1932,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   async function removeDuplicates(choice: DuplicatesChoice): Promise<void> {
     const undos: (() => Promise<void>)[] = [];
     let removed = 0;
+    let failure: unknown = null;
     try {
       // Open tabs: the first copy stays, the others close. Undo opens them
       // again, asleep, in the window each was in.
@@ -1924,20 +1971,27 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         undos.push(() => restoreSnapshot(meta, session));
       }
     } catch (error) {
-      say({ tone: "error", text: t("dupFailed", describe(error)) });
+      failure = error;
     }
     await Promise.all([readLocal(), readStored()]);
     render();
-    if (removed > 0) {
-      say({
-        tone: "success",
-        text: plural(removed, "dupRemoved"),
-        undo: async () => {
-          for (const undo of undos.reverse()) await undo();
-          await Promise.all([readLocal(), readStored()]);
-          render();
-        },
-      });
+    const undo = async (): Promise<void> => {
+      for (const each of undos.reverse()) await each();
+      await Promise.all([readLocal(), readStored()]);
+      render();
+    };
+    switch (duplicatesOutcome(removed, failure !== null)) {
+      case "partial":
+        say({ tone: "error", text: t("dupPartial", plural(removed, "dupRemoved"), describe(failure)), undo });
+        return;
+      case "failed":
+        say({ tone: "error", text: t("dupFailed", describe(failure)) });
+        return;
+      case "removed":
+        say({ tone: "success", text: plural(removed, "dupRemoved"), undo });
+        return;
+      case "nothing":
+        return;
     }
   }
 
@@ -2071,7 +2125,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       dragKeys = null;
       hint.hidden = true;
       const [deviceId, w] = (zone.dataset.drop as string).split("|");
-      void transfer(keys, { deviceId: deviceId as string, w: Number(w) }, event.shiftKey);
+      const move = event.shiftKey;
+      void act("bar-copy", () => transfer(keys, { deviceId: deviceId as string, w: Number(w) }, move));
     });
     ui.root.addEventListener("dragend", () => {
       dragKeys = null;

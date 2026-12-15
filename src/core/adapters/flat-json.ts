@@ -10,7 +10,7 @@
 import type { TabsPackTab } from "../../types/tabspack.js";
 import { isObject } from "../schema.js";
 import type { AdapterInput, AdapterResult, ForeignAdapter } from "./types.js";
-import { cleanUrl, pack, textOf } from "./types.js";
+import { cleanUrl, droppedWarning, pack, textOf } from "./types.js";
 
 const URL_KEYS = ["url", "href", "link", "address", "uri", "location"];
 const TITLE_KEYS = ["title", "name", "text", "label"];
@@ -49,13 +49,17 @@ export const flatJson: ForeignAdapter = {
   parse(input: AdapterInput): AdapterResult {
     const entries = Array.isArray(input.json) ? input.json : [];
     const tabs: TabsPackTab[] = [];
+    let dropped = 0;
     for (const entry of entries) {
       const url = urlOf(entry);
-      if (url === "") continue;
+      if (url === "") {
+        dropped += 1;
+        continue;
+      }
       const title = titleOf(entry);
       tabs.push({ index: tabs.length, url, ...(title ? { title } : {}) });
     }
     const windows = tabs.length > 0 ? [{ id: "w1", type: "normal" as const, tabs }] : [];
-    return { file: pack(windows), issues: [] };
+    return { file: pack(windows), issues: dropped > 0 ? [droppedWarning("flat_json.entries_without_url", dropped, "entry", "entries")] : [] };
   },
 };

@@ -6,7 +6,35 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-16
+
+Optional end to end encrypted sync, copy and move between devices, the Sessions redesign, anonymous usage counts with a switch, the uninstall page and the T mark, plus the fixes of the 1.3.0 audit. Everything since 1.1.0 is listed below.
+
+### Security
+
+- **Sign-in codes cannot be guessed in parallel** (2026-12-15T19:35:42+00:00, T-732, ADR-067). An attempt is counted in the same statement that checks the code, so wrong guesses sent at once each count and the code ends at the fifth; verify is limited to 30 per IP an hour (429 `rate_limited`)
+- **Start fresh cannot be used to collect another device's tabs** (2026-12-15T19:35:42+00:00, T-732, ADR-067). After Start fresh on another browser, a device shows Ask to join and asks only when pressed, instead of asking on its own; the account address gets a short notice email whenever Start fresh runs
+- **The daily sign-in mail cap keeps room for existing users** (2026-12-15T19:35:42+00:00, T-732). Addresses without an account may use at most 80% of it, so a flood of random addresses cannot stop everyone signing in
+- **The uninstall page never loads Google Analytics** (2026-12-15T19:35:42+00:00, T-732, ADR-067). Its address carries the installation number while counts are on; the page now loads no tag whatever was chosen elsewhere on the site, and clears the address once read. Privacy policy version 1.11
+- **Uninstall answers cannot pass their daily rooms** (2026-12-15T19:35:42+00:00, T-732). Each answer is kept before anyone is told, and its place in the day decides whether Chat or email is still allowed; with the database down nothing is told and the answer is refused. Bodies are read in chunks and dropped past their cap, with or without a length header
+- **No key can ship in a package** (2026-12-15T19:35:42+00:00, T-732). `npm run pack` scans every built file and every tracked text file for key shapes, tokens, private key headers and Chat webhook keys, refuses source maps, and writes nothing when it finds one
+- **Deploys go to the pinned Cloudflare account** (2026-12-15T19:35:42+00:00, T-732). The deploy scripts take `.env` over a shell variable, print the account, and pin wrangler to 4.173.1 instead of the latest
+
 ### Fixed
+
+- **Titles with a colon survive a titled text export** (2026-12-15T19:35:42+00:00, T-732). A line is read as an address only with `//` or a known scheme, so "Amazon.com: Sony headphones" stays a title and `localhost:3000` is a host
+- **Every importer says what it left out** (2026-12-15T19:35:42+00:00, T-732). Session files from other tab managers report how many entries had no address, as the CSV reader already did
+- **Firefox containers that do not exist here no longer fail a restore** (2026-12-15T19:35:42+00:00, T-732). The tab opens without its container and the restore says how many lost theirs; a private window restored as an ordinary one drops the private store; neither turns off opening tabs asleep
+- **Private tabs are not noted** (2026-12-15T19:35:42+00:00, T-732). The local note of when tabs were opened skips private tabs unless private windows are included, and drops them when their window closes
+- **The uninstall address follows Firefox's data consent** (2026-12-15T19:35:42+00:00, T-732). Taking the consent back removes the installation number at once, not at the next start
+- **One action at a time on the Sessions page** (2026-12-15T19:35:42+00:00, T-732). A double press on Open, Save, Combine or Copy to runs once, with the button busy at the same size; Save keeps the chosen tabs if it fails; Remove duplicates shows a partial failure as an error with what was removed and Undo
+- **Approve and Not me in the popup** (2026-12-15T19:35:42+00:00, T-732). They share one busy state, and an error is shown instead of a stuck button
+- **A pasted code signs in after a wrong one** (2026-12-15T19:35:42+00:00, T-732). Clearing the code field resets it, so six pasted or filled digits submit again
+- **The usage counts switch tells the truth** (2026-12-15T19:35:42+00:00, T-732). If the choice cannot be stored, the switch shows what is stored and says so; Export's Save and Copy no longer run at once
+- **Snapshots are not lost by two writers at once** (2026-12-15T19:35:42+00:00, T-732). A snapshot whose list entry was overwritten is put back at start; snapshots are ordered by time, not by the spelling of the offset; the recovery copy is skipped when storage is full instead of failing, and a recovery alarm at start cannot overwrite the copy from before
+- **Copy and move run one at a time across the background and the pages** (2026-12-15T19:35:42+00:00, T-732). The inbox run takes a Web Lock, so a long open cannot be applied twice; the storage lease remains only where Web Locks are missing
+- **The sync server** (2026-12-15T19:35:42+00:00, T-732). A dropped upload is 400, not a storage error; two devices signing in at once cannot pass the device cap; a device missing from one list keeps its rollback check
+- **Development tools** (2026-12-15T19:35:42+00:00). `npm audit fix` updated the development packages it could without breaking changes; the remaining warnings are in `web-ext` and `addons-linter`, which never ship. CI also checks the website
 
 - **The popup lists only tabs it can open** (2026-12-15T13:02:28+00:00, T-727). Another device's blank tabs, browser pages and TabsPack's own pages no longer take places among its first four tabs, where a click could only say it could not open them; the tab count counts what is listed
 - **A browser that was never approved says so** (2026-12-15T13:02:28+00:00, T-720). A device on the account with no record, such as one left from before Start fresh or one still waiting, said "has not sent its tabs yet"; Sessions and the popup now say "Not approved yet. Open TabsPack on it, then press Approve here when its number shows", and Settings says "Waiting for approval"
@@ -17,6 +45,10 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 - **The workers no longer keep request addresses in Cloudflare's logs** (2026-12-15T08:43:27+00:00, ADR-063). A live check of Workers Logs on both workers found Cloudflare's automatic per-request log storing the caller's IP, city and coordinates, which the privacy policy says the workers do not keep. `[observability.logs] invocation_logs = false` in both `wrangler.toml` files turns that log off and keeps the workers' own console lines, which never hold an address. Both workers redeployed; entries already written expire under Cloudflare's log retention.
 
 ### Added
+
+- **Health alerts to Google Chat** (2026-12-15T19:35:42+00:00, T-731, ADR-066). The sync worker and the relay post to the "TP: System Health" space when sign-in mail, storage, the hourly purge, support mail, usage counts or uninstall answers fail, at most once an hour per kind, with no address, email, id or error message
+- **Ask to join after Start fresh elsewhere** (2026-12-15T19:35:42+00:00, T-732). The popup and Settings show why sync paused and one button to rejoin
+- **Sync accounts with no device left are deleted** (2026-12-15T19:35:42+00:00, T-732). The hourly purge deletes an account and its email once it has no device and no sign-in, as the privacy policy says
 
 - **A new mark, the T** (2026-12-15T16:53:27+00:00, T-730, ADR-065). A T on an indigo tile whose crossbar is a browser tab, with an amber line for the active tab, drawn from a vector master at every size and with its own 16 px cut. It replaces the illustrated mark in the toolbar, the extension's pages, the store icon and logo, the website and the social card
 - **Store screenshots, tiles and website shots of the product as it is now** (2026-12-15T16:53:27+00:00, T-730, ADR-065). Five new screenshots: the popup signed in with another device's tabs, every device on the Sessions page, Copy to across three devices, a saved session, and Settings with encrypted sync. They are photographed from the built extension signed in to a stand-in sync server, so nothing reaches the internet; the website's product shots are cut from the same captures in light and dark, and the social card says what TabsPack does now

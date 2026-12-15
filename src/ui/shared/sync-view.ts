@@ -72,8 +72,16 @@ export function errorText(error: SyncError | SyncProblem, fetchedAt: number | nu
  * with spaces or dashes, or filled in by the browser from the email. It keeps
  * only the digits, and calls `complete` once when the sixth one lands, so
  * nobody has to press Sign in.
+ *
+ * Setting `value` from script fires no input event, so a page that empties the
+ * field (after a wrong code) calls the returned `clear`, or the next six
+ * digits pasted in would never count as complete.
  */
-export function wireCodeInput(input: HTMLInputElement, changed: (ready: boolean) => void, complete: () => void): void {
+export function wireCodeInput(
+  input: HTMLInputElement,
+  changed: (ready: boolean) => void,
+  complete: () => void,
+): { clear(): void } {
   let was = 0;
   input.addEventListener("input", () => {
     const digits = input.value.replace(/\D/g, "").slice(0, 6);
@@ -82,6 +90,41 @@ export function wireCodeInput(input: HTMLInputElement, changed: (ready: boolean)
     if (digits.length === 6 && was < 6) complete();
     was = digits.length;
   });
+  return {
+    clear() {
+      input.value = "";
+      was = 0;
+    },
+  };
+}
+
+/**
+ * Approve and Not me answer one join request: while either is under way, both
+ * buttons are disabled and a second press of either does nothing. The buttons
+ * come back however the answer ends, and a throw is `failed`, never silence.
+ * True when `work` ran.
+ */
+export function joinAnswerGuard(): (
+  joinId: string,
+  buttons: { disabled: boolean }[],
+  work: () => Promise<void>,
+  failed: () => void,
+) => Promise<boolean> {
+  const answering = new Set<string>();
+  return async (joinId, buttons, work, failed) => {
+    if (answering.has(joinId)) return false;
+    answering.add(joinId);
+    for (const button of buttons) button.disabled = true;
+    try {
+      await work();
+    } catch {
+      failed();
+    } finally {
+      answering.delete(joinId);
+      for (const button of buttons) button.disabled = false;
+    }
+    return true;
+  };
 }
 
 export interface JoinRequestView {

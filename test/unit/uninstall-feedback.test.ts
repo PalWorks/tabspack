@@ -218,3 +218,30 @@ test("the page offers exactly the reasons the relay knows", async () => {
   const offered = [...html.matchAll(/name="reason" value="([a-z_]+)"/g)].map((match) => match[1]).sort();
   assert.deepEqual(offered, Object.keys(UNINSTALL_REASONS).sort());
 });
+
+test("with D1 down nothing is told and the answer is refused, so no cap can be passed", { skip }, async () => {
+  env.FEEDBACK_DB = {
+    prepare() {
+      throw new TypeError("D1 down");
+    },
+  } as unknown as WorkerEnv["FEEDBACK_DB"];
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal((await call({ reason: "slow", comment: "short", ctx: CTX }, "/v1/feedback/uninstall", `203.0.113.${20 + i}`)).status, 429);
+  }
+  assert.equal(to("https://chat.googleapis.com/").length, 0);
+  assert.equal(to("https://api.resend.com/").length, 0);
+});
+
+test("answers arriving together share the Chat room exactly: the 51st is the closing line, the 52nd is quiet", { skip }, async () => {
+  const insert = db.db.prepare("INSERT INTO feedback (id, product, kind, created_at, category, delivered) VALUES (?, 'tabspack', 'uninstall', ?, 'slow', 'chat')");
+  for (let i = 0; i < FEEDBACK_LIMITS.chatPerDay - 1; i += 1) insert.run(`seed-${i}`, new Date().toISOString());
+  const answers = await Promise.all(
+    [0, 1, 2].map((i) => call({ reason: "slow", comment: `n${i}`, ctx: CTX }, "/v1/feedback/uninstall", `203.0.113.${40 + i}`)),
+  );
+  assert.ok(answers.every((r) => r.status === 200));
+  const chat = to("https://chat.googleapis.com/").map((entry) => String(entry.body.text));
+  assert.equal(chat.length, 2, "the 50th and the closing line, never a third");
+  assert.equal(chat.filter((t) => /room of 50 a day is used/.test(t)).length, 1);
+  const ours = rows().filter((row) => !String(row.id).startsWith("seed-"));
+  assert.deepEqual(ours.map((row) => row.delivered).sort(), ["chat", "chat", "none"]);
+});

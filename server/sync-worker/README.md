@@ -78,6 +78,7 @@ the value, so it never lands in shell history:
 ```
 npx wrangler secret put RESEND_API_KEY --name tabspack-sync
 npx wrangler secret put CODE_PEPPER --name tabspack-sync
+npx wrangler secret put HEALTH_WEBHOOK_URL --name tabspack-sync   # optional: failures go to the "TP: System Health" Chat space, ADR-066
 ```
 
 `SYNC_MAIL_FROM` in `wrangler.toml` must be a sender Resend accepts for the

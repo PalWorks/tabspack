@@ -9,7 +9,7 @@
  */
 import type { TabsPackTab, TabsPackWindow } from "../../types/tabspack.js";
 import type { AdapterInput, AdapterResult, ForeignAdapter } from "./types.js";
-import { cleanUrl, pack } from "./types.js";
+import { cleanUrl, droppedWarning, pack } from "./types.js";
 
 const LINE = /^\s*(\S+)\s*\|\s*(.*)$/;
 
@@ -42,6 +42,7 @@ export const oneTab: ForeignAdapter = {
   parse(input: AdapterInput): AdapterResult {
     const windows: TabsPackWindow[] = [];
     let tabs: TabsPackTab[] = [];
+    let dropped = 0;
 
     const close = (): void => {
       if (tabs.length === 0) return;
@@ -56,12 +57,15 @@ export const oneTab: ForeignAdapter = {
       }
       const match = LINE.exec(line);
       const url = cleanUrl(match ? match[1] : line);
-      if (url === "") continue;
+      if (url === "") {
+        dropped += 1;
+        continue;
+      }
       const title = (match?.[2] ?? "").trim();
       tabs.push({ index: tabs.length, url, ...(title ? { title } : {}) });
     }
     close();
 
-    return { file: pack(windows), issues: [] };
+    return { file: pack(windows), issues: dropped > 0 ? [droppedWarning("onetab.lines_without_url", dropped, "line", "lines")] : [] };
   },
 };

@@ -91,6 +91,8 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
   let returnTo: Opener | null = null;
   /** Which count is current, so a slow one never overwrites a newer title. */
   let counting = 0;
+  /** True while Save or Copy runs. */
+  let running = false;
 
   paint(settings);
   void gateIncognito();
@@ -219,11 +221,15 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
   }
 
   async function run(mode: "save" | "copy"): Promise<void> {
-    if (!scope) return;
+    if (!scope || running) return;
+    running = true;
     const button = mode === "save" ? ui.run : ui.copy;
+    const other = mode === "save" ? ui.copy : ui.run;
     const label = button.textContent ?? "";
     button.style.minWidth = `${button.offsetWidth}px`;
     button.disabled = true;
+    // One export at a time: Save and Copy would each render the whole file.
+    other.disabled = true;
     button.setAttribute("aria-busy", "true");
     button.textContent = t("working");
     try {
@@ -268,6 +274,8 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
       button.textContent = label;
       button.style.minWidth = "";
       button.disabled = false;
+      other.disabled = false;
+      running = false;
     }
   }
 

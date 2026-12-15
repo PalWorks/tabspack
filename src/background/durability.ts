@@ -21,6 +21,7 @@ import {
   writeRecovery,
 } from "../core/durability.js";
 import { loadSettings } from "../core/settings.js";
+import { recoverOrphans } from "../core/snapshots.js";
 
 /** A recovery offer stays on the toolbar until the user acts on it. */
 const OFFER_BADGE = "↺";
@@ -35,15 +36,22 @@ const BOOT_MARK = "tabspackBoot";
  * the first wake of a new session, whatever woke it. The mark makes the start
  * handled exactly once. An extension update also empties it, and the check
  * that follows finds every tab still open and offers nothing.
+ *
+ * The mark is set last, once the copy is set aside and writing it has stopped.
+ * Another wake that sees the mark can then trust that the copy is safe; one
+ * that comes before it does the same work, which is harmless, rather than
+ * writing a half restored session over the copy from before.
  */
 async function handleStartOnce(adapter: BrowserAdapter): Promise<void> {
   if (await adapter.sessionGet(BOOT_MARK)) return;
-  await adapter.sessionSet({ [BOOT_MARK]: Date.now() });
   const settings = await loadSettings(adapter);
   await reconcileAlarms(adapter, settings);
   if (await beginStartup(adapter, settings)) {
     await adapter.alarmCreate(ALARM_STARTUP, { delayInMinutes: STARTUP_DELAY_MINUTES });
   }
+  await adapter.sessionSet({ [BOOT_MARK]: Date.now() });
+  // A snapshot whose list entry another page overwrote is put back once a session.
+  await recoverOrphans(adapter).catch(() => undefined);
 }
 
 export async function onTabsChanged(adapter: BrowserAdapter, change: { closing: boolean }): Promise<void> {

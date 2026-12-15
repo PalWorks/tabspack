@@ -45,6 +45,7 @@ import {
 import { deviceNames, knownComputers, setDeviceNames, setNamesConfirmed } from "../../src/core/sync/names.js";
 import {
   GZIP_OVER_BYTES,
+  INBOX_LOCK,
   MOVE_TTL_MS,
   checkMoves,
   matchWindow,
@@ -833,6 +834,71 @@ test("audit 2: two inbox polls at once apply an open once", async () => {
   assert.equal(urlsOf(b)[0]?.filter((url) => url === "https://example.com/a1").length, 1);
   // The lease is let go: the next poll runs.
   assert.equal((await pollInbox(b, server, NOW + 2000)).busy, undefined);
+});
+
+/** A stand-in for the browser's Web Locks, `ifAvailable` only, as the inbox asks for them. */
+function fakeLocks(): { held: Set<string>; request: (name: string, options: { ifAvailable: true }, callback: (lock: unknown) => Promise<unknown>) => Promise<unknown> } {
+  const held = new Set<string>();
+  return {
+    held,
+    async request(name, _options, callback) {
+      if (held.has(name)) return await callback(null);
+      held.add(name);
+      try {
+        return await callback({ name });
+      } finally {
+        held.delete(name);
+      }
+    },
+  };
+}
+
+async function withLocks<T>(locks: ReturnType<typeof fakeLocks>, run: () => Promise<T>): Promise<T> {
+  const nav = globalThis.navigator as unknown as Record<string, unknown>;
+  Object.defineProperty(nav, "locks", { value: locks, configurable: true });
+  try {
+    return await run();
+  } finally {
+    delete nav["locks"];
+  }
+}
+
+test("audit 3: with Web Locks the lock decides, not a lease left in storage by a run that died", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, false, server, NOW);
+  await b.storageSet({ [INBOX_KEY]: { applied: {}, notices: [], lease: { owner: "dead", expires: NOW + 10 * 60_000 } } });
+  const locks = fakeLocks();
+  const result = await withLocks(locks, () => pollInbox(b, server, NOW + 1000));
+  assert.equal(result.busy, undefined);
+  assert.equal(result.applied, 1);
+  assert.equal(locks.held.size, 0, "let go when the run ends");
+  const stored = (await b.storageGetAll())[INBOX_KEY] as { lease?: unknown };
+  assert.equal(stored.lease, undefined, "no lease is left behind in storage");
+});
+
+test("audit 3: while another context holds the Web Lock, a poll does nothing, however long that run takes", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, false, server, NOW);
+  const locks = fakeLocks();
+  locks.held.add(INBOX_LOCK);
+  // Long past the storage lease's 2 minutes: the lock still holds.
+  const result = await withLocks(locks, () => pollInbox(b, server, NOW + 30 * 60_000));
+  assert.equal(result.busy, true);
+  assert.equal(result.applied, 0);
+  assert.equal(urlsOf(b)[0]?.filter((url) => url === "https://example.com/a1").length ?? 0, 0);
+  locks.held.clear();
+  const after = await withLocks(locks, () => pollInbox(b, server, NOW + 31 * 60_000));
+  assert.equal(after.applied, 1);
+});
+
+test("audit 3: two polls at once under Web Locks apply an open once", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, false, server, NOW);
+  const [first, second] = await withLocks(fakeLocks(), () =>
+    Promise.all([pollInbox(b, server, NOW + 1000), pollInbox(b, server, NOW + 1000)]),
+  );
+  assert.equal(first.applied + second.applied, 1);
+  assert.equal(urlsOf(b)[0]?.filter((url) => url === "https://example.com/a1").length, 1);
 });
 
 test("audit 2: two move checks at once send one close", async () => {

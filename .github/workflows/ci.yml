@@ -34,6 +34,9 @@ jobs:
       - name: Schema is generated from the types, not edited by hand
         run: npm run schema:check
 
+      - name: The website is generated and clean
+        run: npm run site:check
+
       - name: Unit tests and schema conformance
         run: npm test
 

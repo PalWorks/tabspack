@@ -28,7 +28,6 @@ import type { BrowserAdapter } from "../../core/adapter/types.js";
 import { syncErrorCode, track } from "../../core/analytics.js";
 import {
   approveJoinRequest,
-  askToJoin,
   codeLooksUsable,
   denyJoinRequest,
   emailLooksUsable,
@@ -39,6 +38,7 @@ import {
   requestCode,
   requestResetCode,
   runSync,
+  rejoin,
   setUpKey,
   signOut,
   startFresh,
@@ -230,7 +230,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
   });
 
   // No Sign in button: the sixth digit signs in.
-  wireCodeInput(
+  const codeField = wireCodeInput(
     ui.code,
     () => fieldError(ui.code, ui.codeError, null),
     () => {
@@ -258,10 +258,10 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
   ui.joinRetry.addEventListener("click", () => {
     void working(ui.joinRetry, async () => {
       clearReport(ui.signinReport);
-      paintKeyStep(await askToJoin(adapter, transport));
+      paintKeyStep(await rejoin(adapter, transport));
     });
   });
-  wireCodeInput(
+  const freshField = wireCodeInput(
     ui.freshCode,
     () => undefined,
     () => undefined,
@@ -283,7 +283,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
   });
 
   ui.resetSend.addEventListener("click", () => void sendResetCode());
-  wireCodeInput(
+  const resetField = wireCodeInput(
     ui.resetCode,
     (ready) => (ui.resetConfirm.disabled = busy || !ready),
     () => ui.resetConfirm.focus(),
@@ -389,9 +389,19 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       return;
     }
     showStep("join");
-    const words = joinWords(step.again);
+    const words = joinWords(step.kind === "rejoin" ? true : step.again);
     ui.joinTitle.textContent = words.title;
     ui.joinLead.textContent = words.lead;
+    ui.joinRetry.textContent = t(step.kind === "rejoin" ? "syncJoinAskToJoin" : "syncJoinRetry");
+    if (step.kind === "rejoin") {
+      // Started fresh elsewhere: nothing is asked until the person presses the button.
+      stopPolling();
+      ui.joinLead.textContent = t("syncJoinRejoinLead");
+      ui.joinNumber.hidden = true;
+      ui.joinStatus.hidden = true;
+      ui.joinRetry.hidden = false;
+      return;
+    }
     if (step.kind === "denied") {
       stopPolling();
       ui.joinNumber.hidden = true;
@@ -455,7 +465,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
         else startPolling();
         return;
       }
-      ui.freshCode.value = "";
+      freshField.clear();
       ui.freshCodeRow.hidden = true;
       ui.fresh.open = false;
       await finishKey(true);
@@ -521,7 +531,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       pendingDevice = pendingDevice || randomId();
       showStep("code");
       if (again) ui.codeSent.textContent = t("syncCodeSent", email);
-      ui.code.value = "";
+      codeField.clear();
       ui.code.readOnly = false;
       ui.code.focus();
     } catch (error) {
@@ -570,7 +580,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
           return;
         }
         fieldError(ui.code, ui.codeError, errorText(verified.error));
-        ui.code.value = "";
+        codeField.clear();
         ui.code.focus();
         return;
       }
@@ -578,7 +588,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       pendingDevice = "";
       signingIn = false;
       void track(adapter, "sync_signed_in");
-      ui.code.value = "";
+      codeField.clear();
       ui.fresh.open = false;
       ui.freshCodeRow.hidden = true;
       settle();
@@ -875,7 +885,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
         if (result.error.code === "unauthorized") await render();
         return;
       }
-      ui.resetCode.value = "";
+      resetField.clear();
       ui.account.open = false;
       cache = null;
       hooks.changed();

@@ -419,7 +419,7 @@ These are easy to forget and each one is a silent failure if it is missed.
 
 | Store | Note |
 |---|---|
-| **Chrome Web Store** | Upload `dist/artifacts/tabspack-1.0.0-chrome.zip`, written by `npm run pack` and audited: the manifest is at the archive root, which is the mistake that gets a hand-made zip rejected. The first review of a new extension is often a few days, and slower when a permission justification is thin, which is what Table S6 is for. |
+| **Chrome Web Store** | Upload `dist/artifacts/tabspack-1.3.0-chrome.zip`, written by `npm run pack` and audited: the manifest is at the archive root, which is the mistake that gets a hand-made zip rejected. The first review of a new extension is often a few days, and slower when a permission justification is thin, which is what Table S6 is for. |
 | **Edge Add-ons** | Takes the same package as Chrome. Note in the submission notes that the extension requests no host permission at install, sends anonymous usage counts to its own relay while the switch in Settings is on (ADR-063), and otherwise makes no network request unless the user presses Send on the Support page or signs in to optional sync. |
 | **Firefox AMO** | `npm run pack` writes every archive to `dist/artifacts/`, including the `.xpi` and the source zip. Upload those rather than zipping a folder by hand. AMO requires the source because the submitted code is produced by a build step: submit the repository archive and state the build command, which is `npm ci && npm run build`. `npm run lint:amo` must be clean of errors first; the `tabGroups` and `permissions.request` warnings about Firefox 115 are expected and are guarded by capability checks at runtime. |
 
@@ -455,7 +455,7 @@ listed here, that is a question to answer and record, not a sentence to improvis
 
 | Dashboard tab | Field | What to enter | Source |
 |---|---|---|---|
-| **Package** | Upload new package | `dist/artifacts/tabspack-1.0.0-chrome.zip` | `npm run pack` |
+| **Package** | Upload new package | `dist/artifacts/tabspack-1.3.0-chrome.zip` | `npm run pack` |
 | **Store listing** | Title | Read from the manifest: `TabsPack: Cross Browser Tab Export & Restore` | Table S3 |
 | | Summary | Read from the manifest, 129 characters | Table S4 |
 | | Description | The block in "Detailed description", pasted exactly | Above |
@@ -511,7 +511,7 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 
 | Section | Field | What to enter | Source |
 |---|---|---|---|
-| Packages | Package | `dist/artifacts/tabspack-1.1.0-edge.zip` | `npm run pack` |
+| Packages | Package | `dist/artifacts/tabspack-1.3.0-edge.zip` | `npm run pack` |
 | Availability | Visibility and markets | Public, all markets | Table S9 |
 | Properties | Category | Productivity | Table S5 |
 | | Privacy policy | Required, because the Support page can send a message and usage counts are sent: `https://palworks.github.io/tabspack/privacy/` | Table S9 |
@@ -533,8 +533,8 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 
 | Field | What to enter | Source |
 |---|---|---|
-| Upload | `dist/artifacts/tabspack-1.1.0-firefox.xpi`, listed on this site | `npm run pack` |
-| Source code | Yes. `dist/artifacts/tabspack-1.1.0-source.zip` | `npm run pack` |
+| Upload | `dist/artifacts/tabspack-1.3.0-firefox.xpi`, listed on this site | `npm run pack` |
+| Source code | Yes. `dist/artifacts/tabspack-1.3.0-source.zip` | `npm run pack` |
 | Name | From the package | Table S3 |
 | Add-on URL | `tabspack` | |
 | Summary | The Table S4 summary. [Unverified] AMO allows 250 characters | Table S4 |

@@ -17,6 +17,15 @@ export async function onStart(adapter: BrowserAdapter, reason?: string): Promise
   await refreshUninstallUrl(adapter, syncOn(adapter));
 }
 
+/**
+ * A permission or Firefox's data consent was taken back, which can happen in
+ * the browser's own add-on settings without any stored value changing. With
+ * the consent gone the usage id must leave the address at once.
+ */
+export async function onPermissionsRemoved(adapter: BrowserAdapter): Promise<void> {
+  await refreshUninstallUrl(adapter, syncOn(adapter));
+}
+
 /** Stored data changed: the address is set again when it could have changed. */
 export async function onStorageChanged(adapter: BrowserAdapter, keys: string[]): Promise<void> {
   if (!affectsUninstallUrl(keys, [STATE_KEY, TOKEN_KEY])) return;

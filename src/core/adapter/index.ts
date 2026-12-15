@@ -388,6 +388,10 @@ export const realAdapter: BrowserAdapter = {
     return await browser.storage.local.get(null);
   },
 
+  onPermissionsRemoved(handler: () => void): void {
+    browser.permissions.onRemoved?.addListener(() => handler());
+  },
+
   onStorageChanged(handler: (keys: string[]) => void): void {
     browser.storage.onChanged?.addListener((changes, area) => {
       if (area !== "local") return;
@@ -701,10 +705,10 @@ export const events = {
    * a browser shutting down can be told apart from a person closing tabs.
    */
   /** A tab created, with its id and address, for the opened-at note: ADR-055. */
-  onTabCreated(handler: (tab: { id: number; url: string }) => void): void {
+  onTabCreated(handler: (tab: { id: number; url: string; incognito: boolean }) => void): void {
     browser.tabs.onCreated?.addListener((raw) => {
-      const tab = raw as { id?: number; url?: string; pendingUrl?: string };
-      if (typeof tab.id === "number") handler({ id: tab.id, url: tab.url || tab.pendingUrl || "" });
+      const tab = raw as { id?: number; url?: string; pendingUrl?: string; incognito?: boolean };
+      if (typeof tab.id === "number") handler({ id: tab.id, url: tab.url || tab.pendingUrl || "", incognito: tab.incognito === true });
     });
   },
   /** A tab removed, and whether its window was closing with it. */

@@ -24,7 +24,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -45,6 +45,60 @@ await mkdir(out, { recursive: true });
 /** Zips the contents of a directory, not the directory itself, which is what every store wants. */
 function zipDir(dir, archive) {
   execFileSync("zip", ["-r", "-q", "-X", archive, "."], { cwd: dir });
+}
+
+/*
+ * No key ships. Every built file and every tracked file that goes into the
+ * source archive is scanned for credential shapes first, and the run fails on
+ * a match (SECURITY.md). Public-by-design ids (the GA measurement id) are not
+ * credentials and are not matched.
+ */
+const KEY_SHAPES = [
+  ["Google API key", /AIza[0-9A-Za-z_-]{35}/],
+  ["secret key", /\bsk-[A-Za-z0-9_-]{20,}/],
+  ["Resend key", /\bre_[A-Za-z0-9]{20,}/],
+  ["PostHog project token", /\bphc_[A-Za-z0-9]{20,}/],
+  ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{30,}/],
+  ["Slack token", /\bxox[abposr]-[A-Za-z0-9-]{10,}/],
+  ["JSON web token", /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
+  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["Chat webhook", /chat\.googleapis\.com\/v1\/spaces\/[^\s"'`]*key=[A-Za-z0-9_-]{20,}/],
+];
+
+function scanFile(file, shown) {
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  return KEY_SHAPES.filter(([, shape]) => shape.test(text)).map(([name]) => `${shown}: looks like a ${name}`);
+}
+
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+}
+
+const leaks = [];
+for (const target of ["chrome", "firefox"]) {
+  for (const file of walk(path.join(root, "dist", target))) {
+    if (file.endsWith(".map")) leaks.push(`${path.relative(root, file)}: a source map must not ship`);
+    else leaks.push(...scanFile(file, path.relative(root, file)));
+  }
+}
+if (only === "all" || only === "source") {
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root }).toString().split("\0").filter(Boolean);
+  for (const file of tracked) {
+    if (/\.(png|jpe?g|gif|webp|ico|mp4|webm|zip|xpi|docx|pdf|woff2?)$/i.test(file)) continue;
+    leaks.push(...scanFile(path.join(root, file), file));
+  }
+}
+if (leaks.length > 0) {
+  console.error(`pack: refused, ${leaks.length} possible key${leaks.length === 1 ? "" : "s"}:\n  ${leaks.join("\n  ")}`);
+  process.exit(1);
 }
 
 const made = [];

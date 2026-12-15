@@ -83,6 +83,11 @@ export interface FakeState {
   locale?: string;
   /** The browser's recently closed list. Absent means the permission was never granted. */
   recentlyClosed?: import("../../src/core/adapter/types.js").ClosedItem[];
+  /**
+   * Gecko's cookie stores, when set: `tabs.create` refuses a `cookieStoreId`
+   * not in the list, and a private store in an ordinary window or the reverse.
+   */
+  cookieStores?: string[];
 }
 
 export interface FakeAdapter extends BrowserAdapter {
@@ -97,6 +102,8 @@ export interface FakeAdapter extends BrowserAdapter {
   /** Every mutating call, in order, so a test can assert the sequence. */
   calls: { method: string; detail?: unknown }[];
   storageListeners: ((keys: string[]) => void)[];
+  /** Listeners for a permission or data consent taken back. */
+  permissionsRemovedListeners: (() => void)[];
   /** Scheduled alarms by name, as the worker left them. */
   alarms: Map<string, { delayInMinutes?: number; periodInMinutes?: number }>;
   restoredClosed: string[];
@@ -184,6 +191,7 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     originsAsked: [],
     calls: [],
     storageListeners: [],
+    permissionsRemovedListeners: [],
     alarms: new Map(),
     restoredClosed: [],
     dataCollectionAsked: [],
@@ -281,6 +289,14 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
         throw new Error("Pinned tabs cannot be created and discarded.");
       }
       const win = request.windowId === undefined ? await adapter.getCurrentWindow(false) : windowOf(request.windowId);
+      if (state.cookieStores && request.cookieStoreId !== undefined) {
+        const privateStore = request.cookieStoreId === "firefox-private";
+        if (privateStore && win.incognito !== true) throw new Error("Illegal to set private cookieStoreId in a non-private window");
+        if (!privateStore && win.incognito === true) throw new Error("Illegal to set non-private cookieStoreId in a private window");
+        if (!privateStore && !state.cookieStores.includes(request.cookieStoreId)) {
+          throw new Error(`No cookie store exists with ID ${request.cookieStoreId}`);
+        }
+      }
       const tabs = tabsOf(win);
       const tab: RawTab = {
         id: (nextTabId += 1),
@@ -512,6 +528,9 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     },
     async storageGetAll() {
       return { ...storage };
+    },
+    onPermissionsRemoved(handler: () => void) {
+      adapter.permissionsRemovedListeners.push(handler);
     },
     onStorageChanged(handler: (keys: string[]) => void) {
       adapter.storageListeners.push(handler);

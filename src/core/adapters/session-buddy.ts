@@ -17,7 +17,7 @@ import type { Issue } from "../issues.js";
 import { warning } from "../issues.js";
 import { isObject } from "../schema.js";
 import type { AdapterInput, AdapterResult, ForeignAdapter } from "./types.js";
-import { cleanUrl, isoFrom, pack, textOf } from "./types.js";
+import { cleanUrl, droppedWarning, isoFrom, pack, textOf } from "./types.js";
 
 function sessionList(json: unknown): Record<string, unknown>[] {
   if (!isObject(json)) return [];
@@ -54,12 +54,16 @@ export const sessionBuddyJson: ForeignAdapter = {
 
     const rawWindows = Array.isArray(chosen?.["windows"]) ? (chosen["windows"] as unknown[]).filter(isObject) : [];
     const windows: TabsPackWindow[] = [];
+    let dropped = 0;
     rawWindows.forEach((rawWindow) => {
-      const rawTabs = Array.isArray(rawWindow["tabs"]) ? (rawWindow["tabs"] as unknown[]).filter(isObject) : [];
+      const rawTabs = Array.isArray(rawWindow["tabs"]) ? (rawWindow["tabs"] as unknown[]) : [];
       const tabs: TabsPackTab[] = [];
       rawTabs.forEach((raw) => {
-        const url = cleanUrl(raw["url"]);
-        if (url === "") return;
+        const url = isObject(raw) ? cleanUrl(raw["url"]) : "";
+        if (url === "" || !isObject(raw)) {
+          dropped += 1;
+          return;
+        }
         tabs.push({
           index: tabs.length,
           url,
@@ -71,6 +75,7 @@ export const sessionBuddyJson: ForeignAdapter = {
       if (tabs.length === 0) return;
       windows.push({ id: `w${windows.length + 1}`, type: "normal", tabs });
     });
+    if (dropped > 0) issues.push(droppedWarning("session_buddy.tabs_without_url", dropped, "tab", "tabs"));
 
     return {
       file: pack(windows, {

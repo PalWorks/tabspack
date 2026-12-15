@@ -318,8 +318,10 @@ test("twenty starts per IP per hour, whatever the addresses", { skip }, async ()
 
 test("past MAIL_DAILY_CAP no mail is sent and no code is stored: 503 mail_unavailable", { skip }, async () => {
   env.MAIL_DAILY_CAP = "2";
+  // a has an account, so it may use the share kept for existing accounts.
+  await signIn("a@example.com", "dev-a");
+  clock += 2 * MINUTE;
   assert.equal((await start("a@example.com")).status, 200);
-  assert.equal((await start("b@example.com")).status, 200);
   await expectError(await start("c@example.com"), 503, "mail_unavailable");
   assert.equal(mails.length, 2);
   assert.equal(db.rows("SELECT * FROM codes WHERE email = 'c@example.com'").length, 0);
@@ -794,6 +796,139 @@ test("the cron purges stale devices (record, row, tokens), expired codes and old
   );
   assert.equal((await call("GET", "/v1/devices", { token: fresh.token })).status, 200);
   await expectError(await call("GET", "/v1/devices", { token: stale.token }), 401, "unauthorized");
+});
+
+/* Audit of 2026-12-16 ------------------------------------------------------- */
+
+test("wrong guesses sent in parallel still count: five at most, then the code is dead", { skip }, async () => {
+  await start("a@example.com");
+  const code = lastCode("a@example.com");
+  const guesses = await Promise.all(
+    Array.from({ length: 40 }, () =>
+      call("POST", "/v1/auth/verify", { json: { email: "a@example.com", code: wrongCode(code), deviceId: "d" } }),
+    ),
+  );
+  for (const response of guesses) await expectError(response, 401, "invalid_code");
+  const row = db.rows<{ attempts: number; used: number }>("SELECT attempts, used FROM codes")[0];
+  assert.equal(row?.attempts, 5, "no guess past the fifth was even compared");
+  assert.equal(row?.used, 1);
+  await expectError(
+    await call("POST", "/v1/auth/verify", { json: { email: "a@example.com", code, deviceId: "d" } }),
+    401,
+    "invalid_code",
+  );
+});
+
+test("verify: at most 30 code checks per IP an hour, then 429 rate_limited", { skip }, async () => {
+  await start("a@example.com");
+  const code = lastCode("a@example.com");
+  const json = { email: "a@example.com", code: wrongCode(code), deviceId: "d" };
+  for (let i = 0; i < 30; i += 1) {
+    assert.equal((await call("POST", "/v1/auth/verify", { json, ip: "203.0.113.9" })).status, 401);
+  }
+  const refused = await call("POST", "/v1/auth/verify", { json, ip: "203.0.113.9" });
+  await expectError(refused, 429, "rate_limited");
+  assert.ok(Number(refused.headers.get("retry-after")) > 0);
+  assert.equal((await call("POST", "/v1/auth/verify", { json, ip: "203.0.113.10" })).status, 401, "another IP is its own");
+  clock += 61 * MINUTE;
+  assert.equal((await call("POST", "/v1/auth/verify", { json, ip: "203.0.113.9" })).status, 401, "an hour later");
+  assert.equal(db.rows("SELECT * FROM rate_events WHERE bucket LIKE '%203.0.113%'").length, 0, "the IP is stored hashed");
+});
+
+test("the last fifth of MAIL_DAILY_CAP is kept for addresses that already have an account", { skip }, async () => {
+  env.MAIL_DAILY_CAP = "5";
+  await signIn("a@example.com", "dev-a");
+  for (const email of ["n1@example.com", "n2@example.com", "n3@example.com"]) {
+    assert.equal((await start(email)).status, 200, "below the share, new addresses are answered as known ones");
+  }
+  await expectError(await start("n4@example.com"), 503, "mail_unavailable");
+  assert.equal(db.rows("SELECT * FROM codes WHERE email = 'n4@example.com'").length, 0);
+  clock += 2 * MINUTE;
+  assert.equal((await start("a@example.com")).status, 200, "an existing account still gets its code");
+  await expectError(await start("a@example.com"), 429, "rate_limited");
+  clock += 2 * MINUTE;
+  await expectError(await start("a@example.com"), 503, "mail_unavailable");
+  assert.equal(mails.length, 5);
+});
+
+test("Start fresh emails the account address; a reset with no key sends nothing; a mail failure fails nothing", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  assert.equal((await call("DELETE", "/v1/account/data", { token: a.token })).status, 200);
+  assert.equal(mails.length, 1, "no key, nothing started fresh: only the sign-in code");
+  await setKey(a);
+  assert.equal((await call("DELETE", "/v1/account/data", { token: a.token })).status, 200);
+  assert.equal(mails.length, 2);
+  const told = mails[1] as Mail;
+  assert.equal(told.to, "a@example.com");
+  assert.equal(told.subject, "Your TabsPack sync was started fresh");
+  assert.match(told.text, /started fresh from one of your browsers/);
+  assert.match(told.text, /If this was not you/);
+  assert.doesNotMatch(told.text, /dev-a|\d{6}/, "no device id and no code");
+
+  await setKey(a);
+  resendOk = false;
+  assert.equal((await call("DELETE", "/v1/account/data", { token: a.token })).status, 200, "best effort");
+});
+
+test("a record upload whose body never arrives is 400 bad_request, and the index is unchanged", { skip }, async () => {
+  const a = await signIn("a@example.com", "dev-a");
+  await setKey(a);
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.error(new TypeError("client went away"));
+    },
+  });
+  const response = await worker.fetch(
+    new Request(`${ORIGIN}/v1/devices/dev-a`, {
+      method: "PUT",
+      body,
+      headers: {
+        authorization: `Bearer ${a.token}`,
+        "content-type": "application/octet-stream",
+        "x-key-id": KEY.keyId,
+        "x-counter": "1",
+        "x-label": "bGFiZWw",
+      },
+      duplex: "half",
+    } as RequestInit),
+    env,
+    { waitUntil: () => undefined },
+  );
+  await expectError(response, 400, "bad_request");
+  assert.equal(r2.objects.size, 0);
+});
+
+test("DEVICE_CAP is held by the insert itself: a new device at the cap leaves no row and no token", { skip }, async () => {
+  env.DEVICE_CAP = "2";
+  const a = await signIn("a@example.com", "dev-a");
+  // A second device row that appeared after any earlier check could have read the count.
+  db.db.prepare("INSERT INTO devices (account_id, device_id, last_seen_at) VALUES (?, 'dev-x', ?)").run(a.accountId, clock);
+  clock += 2 * MINUTE;
+  await start("a@example.com");
+  await expectError(
+    await call("POST", "/v1/auth/verify", { json: { email: "a@example.com", code: lastCode("a@example.com"), deviceId: "dev-c" } }),
+    409,
+    "device_cap",
+  );
+  assert.equal(db.rows("SELECT * FROM devices WHERE device_id = 'dev-c'").length, 0);
+  assert.equal(db.rows("SELECT * FROM tokens WHERE device_id = 'dev-c'").length, 0);
+});
+
+test("the cron deletes an account left with no device and no token, with its key id, and keeps the rest", { skip }, async () => {
+  const gone = await signIn("gone@example.com", "dev-g");
+  await setKey(gone);
+  const kept = await signIn("kept@example.com", "dev-k");
+  assert.equal((await call("DELETE", "/v1/devices/dev-g", { token: gone.token })).status, 200);
+  // Made a moment ago, nothing signed in yet: a verify may still be running.
+  db.db.prepare("INSERT INTO accounts (id, email, created_at) VALUES ('young', 'young@example.com', ?)").run(clock);
+  clock += 2 * DAY;
+  await call("GET", "/v1/devices", { token: kept.token });
+  db.db.prepare("INSERT INTO accounts (id, email, created_at) VALUES ('young2', 'young2@example.com', ?)").run(clock);
+  await purge(env);
+  assert.deepEqual(
+    db.rows<{ email: string }>("SELECT email FROM accounts ORDER BY email").map((r) => r.email),
+    ["kept@example.com", "young2@example.com"],
+  );
 });
 
 test("the cron keeps a device whose R2 delete failed, for the next run", { skip }, async () => {

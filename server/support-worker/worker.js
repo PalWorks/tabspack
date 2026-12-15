@@ -157,6 +157,15 @@ function countFeedback(env, ctx, kind, product = FEEDBACK_PRODUCT) {
 }
 
 export default {
+  /** Daily: our feedback rows past a year are deleted even when no new answer arrives. */
+  async scheduled(event, env, ctx) {
+    const purging = purgeFeedback(env).catch((thrown) =>
+      health(env, "feedback_purge", `the daily feedback purge failed (${errorName(thrown)})`),
+    );
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(purging);
+    await purging;
+  },
+
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return preflight();
     if (request.method === "GET" && new URL(request.url).pathname.startsWith(GO_PREFIX)) {
@@ -189,9 +198,9 @@ export default {
     try {
       // Read once and measured, because a body sent without a length header
       // has not been checked yet.
-      const raw = await request.arrayBuffer();
+      const raw = await readCapped(request, MAX_REQUEST_BYTES);
+      if (raw === null) return refuse(413, "too long");
       size = raw.byteLength;
-      if (size > MAX_REQUEST_BYTES) return refuse(413, "too long");
       payload = JSON.parse(new TextDecoder().decode(raw));
     } catch {
       return refuse(400, "not JSON");
@@ -236,9 +245,15 @@ export default {
      */
     if (await burstExceeded(env, ip)) return refuse(429, "slow down");
     const caps = await dailyExceeded(env, ip);
-    if (caps !== null) return refuse(429, caps);
+    if (caps !== null) {
+      if (caps === "busy") alert(ctx, env, "support_cap", `the daily cap of ${GLOBAL_PER_DAY} support messages is used up`);
+      return refuse(429, caps);
+    }
 
-    if (!env.RESEND_API_KEY) return refuse(503, "not configured");
+    if (!env.RESEND_API_KEY) {
+      alert(ctx, env, "mail_config", "RESEND_API_KEY is missing; support messages cannot be sent");
+      return refuse(503, "not configured");
+    }
 
     const attachments = finishAttachments(plan.files);
     if (attachments === null) return refuse(400, "attachment unreadable");
@@ -263,11 +278,15 @@ export default {
           ...(attachments.length === 0 ? {} : { attachments }),
         }),
       });
-    } catch {
+    } catch (thrown) {
+      alert(ctx, env, "mail_failed", `Resend unreachable for a support message (${errorName(thrown)})`);
       return refuse(502, "upstream unreachable");
     }
 
-    if (!sent.ok) return refuse(sent.status === 429 ? 429 : 502, "upstream refused");
+    if (!sent.ok) {
+      alert(ctx, env, "mail_failed", `Resend refused a support message: status ${sent.status}`);
+      return refuse(sent.status === 429 ? 429 : 502, "upstream refused");
+    }
 
     // Counted only once it actually went, so a failing upstream cannot use up
     // somebody's daily allowance. Outside the response path: the user waits for
@@ -655,7 +674,11 @@ async function forwardEvents(env, batch) {
       sends.push(fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
     }
   }
-  await Promise.allSettled(sends);
+  const results = await Promise.allSettled(sends);
+  const failed = results
+    .map((r) => (r.status === "rejected" ? errorName(r.reason) : r.value && !r.value.ok ? `status ${r.value.status}` : ""))
+    .filter(Boolean);
+  if (failed.length > 0) await health(env, "events_forward", `usage counts not forwarded: ${failed.join(", ")}`);
 }
 
 /**
@@ -670,8 +693,8 @@ async function events(request, env, ctx) {
   if (Number.isFinite(declared) && declared > EVENT_LIMITS.maxBytes) return refuse(413, "too long");
   let payload;
   try {
-    const raw = await request.arrayBuffer();
-    if (raw.byteLength > EVENT_LIMITS.maxBytes) return refuse(413, "too long");
+    const raw = await readCapped(request, EVENT_LIMITS.maxBytes);
+    if (raw === null) return refuse(413, "too long");
     payload = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     return refuse(400, "not JSON");
@@ -682,7 +705,7 @@ async function events(request, env, ctx) {
   // Its own binding and its own key, so counts can never use up a support message's allowance.
   if (await burstExceeded({ BURST: env.EVENTS_BURST }, `ev:${ip}`)) return refuse(429, "slow down");
   const forward = forwardEvents(env, checked.batch).catch(() => undefined);
-  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(forward);
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(Promise.all([forward, dailyPurge(env)]));
   return new Response(null, { status: 204, headers: { "cache-control": "no-store", ...cors() } });
 }
 
@@ -851,45 +874,91 @@ export function uninstallEvent(name, ctx, extra, token, now = new Date()) {
   };
 }
 
+/**
+ * The body, read in chunks and abandoned as soon as it passes `max` bytes, so
+ * a body sent without a length header, or with a false one, costs at most
+ * `max` bytes of memory. Null when it is too long.
+ */
+export async function readCapped(request, max) {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out;
+}
+
 async function readJson(request, maxBytes) {
   const type = request.headers.get("content-type") ?? "";
   if (!type.toLowerCase().includes("application/json")) return { error: refuse(415, "content-type") };
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > maxBytes) return { error: refuse(413, "too long") };
   try {
-    const raw = await request.arrayBuffer();
-    if (raw.byteLength > maxBytes) return { error: refuse(413, "too long") };
+    const raw = await readCapped(request, maxBytes);
+    if (raw === null) return { error: refuse(413, "too long") };
     return { payload: JSON.parse(new TextDecoder().decode(raw)) };
   } catch {
     return { error: refuse(400, "not JSON") };
   }
 }
 
-/** Today's rows of ours, optionally only those told one way. D1 is consistent, so this holds under a spread-out flood. */
-async function countToday(env, delivered) {
-  if (!env.FEEDBACK_DB) return 0;
+/**
+ * Today's rows of ours. With `way` ("chat" or "email"), only those told or
+ * being told that way, up to and including the row `upTo`: each answer is kept
+ * before anyone is told, so its place in the day is exact even when many
+ * arrive at once, and D1 runs one statement at a time. Fails closed: without
+ * D1, or when it throws, the count is Infinity and nothing more is let through.
+ */
+async function countToday(env, way, upTo) {
+  if (!env.FEEDBACK_DB) return Infinity;
   try {
     const midnight = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
-    const sql =
-      "SELECT COUNT(*) AS n FROM feedback WHERE product = ? AND kind = 'uninstall' AND created_at >= ?" + (delivered ? " AND delivered = ?" : "");
-    const statement = env.FEEDBACK_DB.prepare(sql);
-    const bound = delivered ? statement.bind(FEEDBACK_PRODUCT_ROW, midnight, delivered) : statement.bind(FEEDBACK_PRODUCT_ROW, midnight);
-    const row = await bound.first();
-    return Number(row?.n ?? 0);
+    let sql = "SELECT COUNT(*) AS n FROM feedback WHERE product = ? AND kind = 'uninstall' AND created_at >= ?";
+    const args = [FEEDBACK_PRODUCT_ROW, midnight];
+    if (way) {
+      sql += " AND delivered IN (?, ?) AND rowid <= (SELECT rowid FROM feedback WHERE id = ?)";
+      args.push(way, `pending:${way}`, upTo);
+    }
+    const row = await env.FEEDBACK_DB.prepare(sql).bind(...args).first();
+    return Number(row?.n ?? Infinity);
   } catch {
-    return 0;
+    return Infinity;
   }
 }
 
-/** Tells the operator, the quiet way when the answer is short. Returns how: chat, email or none. Never throws. */
-async function noticeUninstall(env, entry) {
+/** The way an answer would be told, before any cap: chat, email or none. */
+function noticeWay(env, entry) {
+  if (routeNotice({ text: entry.comment }) === "chat") return isChatWebhook(env.GCHAT_WEBHOOK_URL) ? "chat" : "none";
+  return env.RESEND_API_KEY ? "email" : "none";
+}
+
+/**
+ * Tells the operator, the quiet way when the answer is short, once the answer's
+ * row `id` is kept with `pending:<way>`. Returns how: chat, email or none. Never throws.
+ */
+async function noticeUninstall(env, entry, ctx, way, id) {
   try {
-    if (routeNotice({ text: entry.comment }) === "chat") {
-      if (!isChatWebhook(env.GCHAT_WEBHOOK_URL)) return "none";
-      const told = await countToday(env, "chat");
-      if (told > FEEDBACK_LIMITS.chatPerDay) return "none";
+    if (way === "chat") {
+      // The place in the day counts this answer itself, so the 51st gets the closing line.
+      const place = await countToday(env, "chat", id);
+      if (place > FEEDBACK_LIMITS.chatPerDay + 1) return "none";
       const text =
-        told === FEEDBACK_LIMITS.chatPerDay
+        place === FEEDBACK_LIMITS.chatPerDay + 1
           ? `TabsPack uninstall: more answers today are in the feedback table only (the Chat room of ${FEEDBACK_LIMITS.chatPerDay} a day is used).`
           : chatLine(entry);
       const sent = await fetch(chatUrl(env.GCHAT_WEBHOOK_URL, CHAT_THREAD), {
@@ -898,10 +967,11 @@ async function noticeUninstall(env, entry) {
         body: JSON.stringify({ text }),
         signal: AbortSignal.timeout(FEEDBACK_LIMITS.chatTimeoutMs),
       });
+      if (!sent.ok) alert(ctx, env, "chat_failed", `the uninstall Chat webhook answered status ${sent.status}`);
       return sent.ok ? "chat" : "none";
     }
-    if (!env.RESEND_API_KEY) return "none";
-    if ((await countToday(env, "email")) >= FEEDBACK_LIMITS.mailPerDay) return "none";
+    if (way !== "email") return "none";
+    if ((await countToday(env, "email", id)) > FEEDBACK_LIMITS.mailPerDay) return "none";
     const label = UNINSTALL_REASONS[entry.reason] ?? entry.reason;
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -915,10 +985,103 @@ async function noticeUninstall(env, entry) {
       }),
       signal: AbortSignal.timeout(FEEDBACK_LIMITS.mailTimeoutMs),
     });
+    if (!sent.ok) alert(ctx, env, "mail_failed", `Resend refused an uninstall email: status ${sent.status}`);
     return sent.ok ? "email" : "none";
-  } catch {
+  } catch (thrown) {
+    alert(ctx, env, "notice_failed", `an uninstall notice failed (${errorName(thrown)})`);
     return "none";
   }
+}
+
+/** Deletes our feedback rows older than a year. Our rows only: the table is shared. */
+export async function purgeFeedback(env, now = Date.now()) {
+  if (!env.FEEDBACK_DB) return;
+  await env.FEEDBACK_DB.prepare("DELETE FROM feedback WHERE product = ? AND created_at < ?")
+    .bind(FEEDBACK_PRODUCT_ROW, new Date(now - FEEDBACK_LIMITS.keepDays * 86_400_000).toISOString())
+    .run();
+}
+
+/**
+ * The yearly feedback purge, once a UTC day, from the first usage-count batch
+ * of the day: counts arrive all day, so feedback is never kept past a year
+ * even when no answer arrives, without a cron (the account has none to spare).
+ */
+export async function dailyPurge(env, now = Date.now()) {
+  if (!env.COUNTERS || !env.FEEDBACK_DB) return false;
+  const key = `purge:${new Date(now).toISOString().slice(0, 10)}`;
+  try {
+    if (await env.COUNTERS.get(key)) return false;
+    await env.COUNTERS.put(key, "1", { expirationTtl: 60 * 60 * 48 });
+    await purgeFeedback(env, now);
+    return true;
+  } catch (thrown) {
+    await health(env, "feedback_purge", `the daily feedback purge failed (${errorName(thrown)})`);
+    return false;
+  }
+}
+
+/* Health alerts ----------------------------------------------------------- */
+
+/** One alert of a kind an hour at most, per isolate here and across isolates in KV. */
+export const HEALTH_EVERY_MS = 3_600_000;
+const healthSent = new Map();
+
+/** The error's class, never its message. */
+function errorName(thrown) {
+  return thrown && typeof thrown.name === "string" ? thrown.name.slice(0, 40) : "Error";
+}
+
+/** Sends an alert after the response, through `waitUntil` when there is one. */
+function alert(ctx, env, kind, detail) {
+  const sending = health(env, kind, detail).catch(() => false);
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(sending);
+  return sending;
+}
+
+/**
+ * Tells the team in the "TP: System Health" Chat space that support mail,
+ * usage counts or uninstall answers are failing. Never an address, email,
+ * typed word or error message: only the kind, a fixed sentence and a status
+ * or error class. Without the secret, or with one that is not a Chat webhook,
+ * it does nothing.
+ */
+export async function health(env, kind, detail, now = Date.now()) {
+  if (!isChatWebhook(env.HEALTH_WEBHOOK_URL)) return false;
+  if (now - (healthSent.get(kind) ?? -Infinity) < HEALTH_EVERY_MS) return false;
+  healthSent.set(kind, now);
+  const key = `health:${kind}:${new Date(now).toISOString().slice(0, 13)}`;
+  if (env.COUNTERS) {
+    try {
+      if (await env.COUNTERS.get(key)) return false;
+    } catch {
+      // KV down is no reason to stay quiet: the per-isolate guard still holds.
+    }
+  }
+  let ok = false;
+  try {
+    const text = `*TabsPack relay*: ${kind}\n${chatSafe(detail)}\n${new Date(now).toISOString()}`;
+    const sent = await fetch(chatUrl(env.HEALTH_WEBHOOK_URL, "tabspack-health"), {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(4000),
+    });
+    ok = sent.ok;
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // A post that did not land must not silence this kind for an hour.
+    healthSent.delete(kind);
+    return false;
+  }
+  if (env.COUNTERS) await env.COUNTERS.put(key, "1", { expirationTtl: 7200 }).catch(() => undefined);
+  return true;
+}
+
+/** Unit suite only: forget which alerts this isolate has sent. */
+export function resetHealth() {
+  healthSent.clear();
 }
 
 async function sendPosthog(env, body) {
@@ -953,33 +1116,38 @@ async function uninstallAnswer(request, env, ctx) {
   if (await burstExceeded(env, `fb:${ip}`)) return refuse(429, "slow down");
   if ((await countToday(env)) >= FEEDBACK_LIMITS.rowsPerDay) return refuse(429, "busy");
 
-  // Told first, so the row can say how; then kept whatever happened.
-  const delivered = await noticeUninstall(env, entry);
-  let stored = false;
-  if (env.FEEDBACK_DB) {
-    try {
-      await env.FEEDBACK_DB.prepare(
-        "INSERT INTO feedback (id, product, kind, created_at, category, message, reply_to, extra, delivered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  // Kept first, marked with the way it is about to be told, so the daily rooms
+  // count it before anyone is told; nothing is told about an answer not kept.
+  const id = crypto.randomUUID();
+  const way = noticeWay(env, entry);
+  try {
+    await env.FEEDBACK_DB.prepare(
+      "INSERT INTO feedback (id, product, kind, created_at, category, message, reply_to, extra, delivered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+      .bind(
+        id,
+        FEEDBACK_PRODUCT_ROW,
+        "uninstall",
+        new Date().toISOString(),
+        entry.reason,
+        entry.comment,
+        entry.email || null,
+        JSON.stringify(entry.ctx),
+        way === "none" ? "none" : `pending:${way}`,
       )
-        .bind(
-          crypto.randomUUID(),
-          FEEDBACK_PRODUCT_ROW,
-          "uninstall",
-          new Date().toISOString(),
-          entry.reason,
-          entry.comment,
-          entry.email || null,
-          JSON.stringify(entry.ctx),
-          delivered,
-        )
-        .run();
-      stored = true;
-    } catch {
-      stored = false;
+      .run();
+  } catch (thrown) {
+    alert(ctx, env, "feedback_store", `an uninstall answer was not kept in D1 (${errorName(thrown)})`);
+    return refuse(503, "not stored");
+  }
+  if (way !== "none") {
+    const delivered = await noticeUninstall(env, entry, ctx, way, id);
+    try {
+      await env.FEEDBACK_DB.prepare("UPDATE feedback SET delivered = ? WHERE id = ?").bind(delivered, id).run();
+    } catch (thrown) {
+      alert(ctx, env, "feedback_store", `an uninstall answer kept its pending mark (${errorName(thrown)})`);
     }
   }
-  // The person is thanked when the answer is in front of us or safely kept.
-  if (!stored && delivered === "none") return refuse(503, "not stored");
 
   const after = Promise.allSettled([
     env.POSTHOG_PROJECT_TOKEN
@@ -994,11 +1162,7 @@ async function uninstallAnswer(request, env, ctx) {
         )
       : Promise.resolve(),
     // Kept a year, then gone: typed words and addresses are not kept for ever. Our rows only.
-    env.FEEDBACK_DB
-      ? env.FEEDBACK_DB.prepare("DELETE FROM feedback WHERE product = ? AND created_at < ?")
-          .bind(FEEDBACK_PRODUCT_ROW, new Date(Date.now() - FEEDBACK_LIMITS.keepDays * 86_400_000).toISOString())
-          .run()
-      : Promise.resolve(),
+    purgeFeedback(env),
   ]);
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(after);
   countFeedback(env, ctx, "uninstall");

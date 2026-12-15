@@ -16,6 +16,7 @@
  * grows without bound. One `storage.local` key, through the adapter.
  */
 import type { BrowserAdapter } from "./adapter/types.js";
+import { loadSettings } from "./settings.js";
 
 export const OPENED_KEY = "tabOpened";
 /**
@@ -35,6 +36,8 @@ export interface OpenedEntry {
   exact: boolean;
   /** The address it last had, for carrying the note across a browser restart. */
   url: string;
+  /** A tab in a private window: forgotten when its window closes, never carried. */
+  incognito?: true;
 }
 
 /** Keyed by the tab id as a string, because storage keeps JSON. */
@@ -48,7 +51,7 @@ export async function loadOpened(adapter: BrowserAdapter): Promise<OpenedMap> {
   for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
     const entry = raw as Partial<OpenedEntry> | null;
     if (entry && typeof entry.at === "number" && typeof entry.url === "string") {
-      out[id] = { at: entry.at, exact: entry.exact === true, url: entry.url };
+      out[id] = { at: entry.at, exact: entry.exact === true, url: entry.url, ...(entry.incognito === true ? { incognito: true as const } : {}) };
     }
   }
   return out;
@@ -80,7 +83,20 @@ async function loadCarry(adapter: BrowserAdapter, now: number): Promise<Carry | 
  * tab the browser is still restoring from before a start, which takes back
  * the note it had then.
  */
-export async function noteCreated(adapter: BrowserAdapter, tab: { id: number; url: string }, now = Date.now()): Promise<void> {
+export async function noteCreated(
+  adapter: BrowserAdapter,
+  tab: { id: number; url: string; incognito?: boolean },
+  now = Date.now(),
+): Promise<void> {
+  // A private tab's address is written down only when private windows are
+  // included, which is what PRIVACY.md promises: both switches, or nothing.
+  if (tab.incognito === true) {
+    if (!(await loadSettings(adapter)).includeIncognito) return;
+    const map = await loadOpened(adapter);
+    map[String(tab.id)] = { at: now, exact: true, url: tab.url, incognito: true };
+    await save(adapter, map);
+    return;
+  }
   const map = await loadOpened(adapter);
   const carry = tab.url ? await loadCarry(adapter, now) : null;
   const found = carry ? carry.entries.findIndex((entry) => entry.url === tab.url) : -1;
@@ -100,9 +116,10 @@ export async function noteCreated(adapter: BrowserAdapter, tab: { id: number; ur
  * The next reconcile drops whatever did not come back.
  */
 export async function noteRemoved(adapter: BrowserAdapter, tabId: number, windowClosing: boolean): Promise<void> {
-  if (windowClosing) return;
   const map = await loadOpened(adapter);
   if (!(String(tabId) in map)) return;
+  // A private window does not come back after a restart, so nothing about it is kept.
+  if (windowClosing && map[String(tabId)]?.incognito !== true) return;
   delete map[String(tabId)];
   await save(adapter, map);
 }
@@ -110,6 +127,7 @@ export async function noteRemoved(adapter: BrowserAdapter, tabId: number, window
 export interface OpenTab {
   id: number;
   url: string;
+  incognito?: boolean;
 }
 
 /**
@@ -146,17 +164,19 @@ export function reconcileWithLeftovers(
   }
 
   // By address, oldest first, so a tab the browser restored, which it also
-  // reports as just created, takes the stamp from before the restart.
+  // reports as just created, takes the stamp from before the restart. A
+  // private window's note never outlives its session, so it is not in the pool.
   const pool = Object.entries(previous)
-    .filter(([id]) => !used.has(id))
+    .filter(([id, entry]) => !used.has(id) && entry.incognito !== true)
     .sort((a, b) => a[1].at - b[1].at);
   for (const tab of unmatched) {
-    const found = pool.findIndex(([, entry]) => entry.url === tab.url);
+    const mark = tab.incognito === true ? { incognito: true as const } : {};
+    const found = tab.incognito === true ? -1 : pool.findIndex(([, entry]) => entry.url === tab.url);
     if (found >= 0) {
       const [, entry] = pool.splice(found, 1)[0] as [string, OpenedEntry];
       next[String(tab.id)] = { at: entry.at, exact: entry.exact, url: tab.url };
     } else {
-      next[String(tab.id)] = { at: now, exact: false, url: tab.url };
+      next[String(tab.id)] = { at: now, exact: false, url: tab.url, ...mark };
     }
   }
   return { next, leftovers: pool.map(([, entry]) => entry) };
@@ -165,11 +185,14 @@ export function reconcileWithLeftovers(
 /** Rebuilds the note against the tabs open now. */
 export async function reconcile(adapter: BrowserAdapter, restart: boolean, now = Date.now()): Promise<OpenedMap> {
   const raw = await adapter.queryTabs({});
+  // Private tabs are noted only when private windows are included: PRIVACY.md.
+  const includePrivate = raw.some((tab) => tab.incognito === true) ? (await loadSettings(adapter)).includeIncognito : false;
   const tabs: OpenTab[] = [];
   for (const tab of raw) {
     if (typeof tab.id !== "number") continue;
+    if (tab.incognito === true && !includePrivate) continue;
     const url = tab.url || tab.pendingUrl || "";
-    if (url !== "") tabs.push({ id: tab.id, url });
+    if (url !== "") tabs.push({ id: tab.id, url, ...(tab.incognito === true ? { incognito: true } : {}) });
   }
   const { next, leftovers } = reconcileWithLeftovers(await loadOpened(adapter), tabs, restart, now);
   await save(adapter, next);

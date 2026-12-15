@@ -1085,6 +1085,12 @@
   "syncJoinRetry": {
     "message": "Ask again"
   },
+  "syncJoinRejoinLead": {
+    "message": "Sync was started fresh on another device, so this browser stopped syncing. If that was you, ask to join, then approve this browser on a device where sync is on."
+  },
+  "syncJoinAskToJoin": {
+    "message": "Ask to join"
+  },
   "syncJoinPreparing": {
     "message": "Getting this browser ready"
   },
@@ -2443,6 +2449,17 @@
       }
     }
   },
+  "dupPartial": {
+    "message": "$done$. The rest could not be removed: $reason$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
   "recoveryOpen": {
     "message": "Open them"
   },
@@ -3174,5 +3191,13 @@
   },
   "usageDeclined": {
     "message": "Your browser did not allow it, so usage counts stay off."
+  },
+  "usageSwitchFailed": {
+    "message": "Could not change usage counts: $reason$. The switch shows what is saved now.",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
   }
 }

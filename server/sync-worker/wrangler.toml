@@ -23,6 +23,7 @@ routes = [
 # Secrets, never written here or committed. Set once, they survive every deploy:
 #   npx wrangler secret put RESEND_API_KEY   a Resend sending_access key for palworks.ai
 #   npx wrangler secret put CODE_PEPPER      32 or more random bytes, e.g. `openssl rand -base64 48`
+#   npx wrangler secret put HEALTH_WEBHOOK_URL  optional, the "TP: System Health" Google Chat webhook (ADR-066)
 # Changing CODE_PEPPER invalidates codes in flight and resets the rate counters,
 # nothing else: tokens are hashed without it.
 

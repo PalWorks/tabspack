@@ -127,6 +127,10 @@ the listing is public.
 4. The version in `package.json` and both manifests match, and CHANGELOG.md has
    a heading for it.
 
+## The 1.3.0 release, updated 2026-12-15T19:35:42+00:00
+
+1.3.0 (sync, copy and move, the Sessions redesign, usage counts, the uninstall page, the T mark and the audit fixes of T-732) passed `npm run verify`, `npm run smoke` and `scripts/e2e-sync.mjs` on 2026-12-15T19:35:42+00:00. `npm run pack` wrote the four archives after its key scan found nothing. The Chrome listing was published at 1.1.0 when 1.3.0 was prepared. The Chrome dashboard answers for 1.3.0 are in store_listing.md Tables S6, S8, S10 and S14; they change the `storage` and `alarms` justifications, add `favicon` and the two optional hosts, drop `sessions`, and tick User activity and Personal communications.
+
 ## Where the release stands, updated 2026-09-28
 
 Everything that can be prepared without a person is prepared. What is left needs

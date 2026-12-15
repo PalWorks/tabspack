@@ -387,9 +387,9 @@ export async function refreshDevices(adapter: BrowserAdapter, transport: SyncTra
     if (entry.deviceId !== state.deviceId) seen[entry.deviceId] = Math.max(seen[entry.deviceId] ?? 0, entry.counter);
     devices.push({ ...base, label, read: "ok" });
   }
-  // A device removed from the account is forgotten here too.
-  const present = new Set(devices.map((device) => device.deviceId));
-  for (const id of Object.keys(seen)) if (!present.has(id)) delete seen[id];
+  // A device missing from one list is not forgotten here: a server that left
+  // it out once could then serve an older record of it as if new. Only this
+  // device removing it (`removeDevice`), sign out and Start fresh forget it.
 
   const cache: SyncCache = { fetchedAt: now, self: list.value.self, cap: list.value.cap, devices };
   await adapter.storageSet({ [CACHE_KEY]: cache });
@@ -565,6 +565,12 @@ export type KeyStep =
   | { kind: "ready"; created: boolean }
   | { kind: "joining"; number: string; expiresAt: number; again: boolean }
   | { kind: "denied"; again: boolean }
+  /**
+   * Another device started fresh and the key moved on without this one. It
+   * does not ask to join on its own: the person presses Ask to join (`rejoin`),
+   * so a reset by somebody else cannot quietly hand them this browser's tabs.
+   */
+  | { kind: "rejoin" }
   | { kind: "error"; error: SyncError };
 
 const NOT_SIGNED_IN: KeyStep = { kind: "error", error: { code: "unauthorized", status: 0 } };
@@ -575,7 +581,12 @@ const NOT_SIGNED_IN: KeyStep = { kind: "error", error: { code: "unauthorized", s
  * matching the local one is ready; anything else is the join flow, which this
  * also polls once, so opening a page is enough to pick up an approval.
  */
-export async function setUpKey(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<KeyStep> {
+export async function setUpKey(
+  adapter: BrowserAdapter,
+  transport: SyncTransport,
+  now = Date.now(),
+  options: { ask?: boolean } = {},
+): Promise<KeyStep> {
   const [state, token] = await Promise.all([loadState(adapter), loadToken(adapter)]);
   if (!state || !token) return NOT_SIGNED_IN;
   const keys = await transport.getKeys(token);
@@ -583,6 +594,17 @@ export async function setUpKey(adapter: BrowserAdapter, transport: SyncTransport
     await absorb(adapter, keys.error, now);
     return { kind: "error", error: keys.error };
   }
+  if (keys.ok) {
+    const local = await loadDataKey(adapter, state);
+    if (local && state.keyId === keys.value.keyId) return { kind: "ready", created: false };
+  }
+  // The key this device held moved on, or was wiped: somebody started fresh.
+  if (state.keyId) await absorb(adapter, { code: "key_mismatch", status: 200 }, now);
+  const existing = await loadJoin(adapter);
+  if (existing?.denied) return { kind: "denied", again: await isAgain(adapter) };
+  if (existing && existing.expiresAt > now && (await adapter.keyGet(JOIN_PRIVATE_ID))) return await pollJoin(adapter, transport, now);
+  // After a Start fresh elsewhere, nothing more happens until the person asks.
+  if (!options.ask && (await isAgain(adapter))) return { kind: "rejoin" };
   if (!keys.ok) {
     const made = await createDataKey();
     const put = await transport.putKeys(token, made.keyId, null);
@@ -595,15 +617,19 @@ export async function setUpKey(adapter: BrowserAdapter, transport: SyncTransport
       await absorb(adapter, put.error, now);
       return { kind: "error", error: put.error };
     }
-  } else {
-    const local = await loadDataKey(adapter, state);
-    if (local && state.keyId === keys.value.keyId) return { kind: "ready", created: false };
-    if (state.keyId) await absorb(adapter, { code: "key_mismatch", status: 200 }, now);
   }
-  const join = await loadJoin(adapter);
-  if (join?.denied) return { kind: "denied", again: await isAgain(adapter) };
-  if (join && join.expiresAt > now && (await adapter.keyGet(JOIN_PRIVATE_ID))) return await pollJoin(adapter, transport, now);
   return await askToJoin(adapter, transport, now);
+}
+
+/**
+ * The person asked: after a denial, or after another device started fresh
+ * (`rejoin`). Any old request goes, then the key is made here when the account
+ * has none, or a new join request is made.
+ */
+export async function rejoin(adapter: BrowserAdapter, transport: SyncTransport, now = Date.now()): Promise<KeyStep> {
+  if (!(await loadToken(adapter))) return NOT_SIGNED_IN;
+  await forgetJoin(adapter);
+  return await setUpKey(adapter, transport, now, { ask: true });
 }
 
 /**

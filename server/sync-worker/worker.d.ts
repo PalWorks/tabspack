@@ -54,6 +54,8 @@ export interface SyncEnv {
   INBOX_MAX_PENDING?: string | number;
   COMMAND_TTL_DAYS?: string | number;
   MAX_ACCOUNT_COMMAND_BYTES?: string | number;
+  /** Secret: the "TP: System Health" Google Chat webhook. Absent, no alert is sent. */
+  HEALTH_WEBHOOK_URL?: string;
   /** Unit suite only: the clock, so expiry is tested without sleeping. */
   NOW?: () => number;
 }
@@ -63,6 +65,9 @@ export interface WorkerContext {
 }
 
 export function purge(env: SyncEnv): Promise<{ devices: number }>;
+export const HEALTH_EVERY_MS: number;
+export function health(env: SyncEnv, kind: string, detail: string): Promise<boolean>;
+export function resetHealth(): void;
 
 declare const worker: {
   fetch(request: Request, env: SyncEnv, ctx: WorkerContext): Promise<Response>;

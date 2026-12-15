@@ -31,6 +31,17 @@
 const EMAIL_COOLDOWN_MS = 60_000;
 const EMAIL_PER_DAY = 5;
 const IP_PER_HOUR = 20;
+/**
+ * Code checks (verify) per IP an hour, right or wrong. A person types a code
+ * once or twice; this only stops one address from spraying guesses.
+ */
+const VERIFY_IP_PER_HOUR = 30;
+/**
+ * The share of MAIL_DAILY_CAP an address without an account may use. The rest
+ * is kept for people who already sync, so a flood of new addresses cannot lock
+ * every existing user out of signing in for the day.
+ */
+const NEW_ADDRESS_MAIL_SHARE = 0.8;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
@@ -106,14 +117,17 @@ export default {
     try {
       const response = await route(request, env, ctx);
       return withCors(response, origin);
-    } catch {
+    } catch (thrown) {
       // A thrown D1 or R2 error must not leak a stack or an internal message.
+      ctx?.waitUntil?.(health(env, "storage", `${request.method} ${routeName(request)}: ${errorName(thrown)}`));
       return withCors(error(503, "storage_unavailable"), origin);
     }
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(purge(env));
+    ctx.waitUntil(
+      purge(env).catch((thrown) => health(env, "purge", `hourly purge failed: ${errorName(thrown)}`)),
+    );
   },
 };
 
@@ -124,7 +138,7 @@ async function route(request, env, ctx) {
 
   if (method === "OPTIONS") return new Response(null, { status: 204 });
 
-  if (path === "/v1/auth/start" && method === "POST") return start(request, env);
+  if (path === "/v1/auth/start" && method === "POST") return start(request, env, ctx);
   if (path === "/v1/auth/verify" && method === "POST") return verify(request, env);
 
   const known =
@@ -164,7 +178,7 @@ async function route(request, env, ctx) {
     }
     return sendCommand(request, env, auth, target);
   }
-  if (path === "/v1/account/data") return resetAccount(env, auth);
+  if (path === "/v1/account/data") return resetAccount(env, auth, ctx);
   if (path === "/v1/join") return method === "POST" ? createJoin(request, env, auth) : listJoins(env, auth);
   if (path.startsWith("/v1/join/")) {
     const rest = path.slice("/v1/join/".length);
@@ -190,15 +204,19 @@ async function route(request, env, ctx) {
 /* Sign-in ----------------------------------------------------------------- */
 
 /**
- * Mails a code. The account table is never read here, so a known and an
- * unknown address take exactly the same path and get exactly the same answer:
- * the account is created at verify.
+ * Mails a code. The account table is not read here until the day's mail
+ * passes the share kept for existing accounts (see below), so up to then a
+ * known and an unknown address take exactly the same path and get exactly the
+ * same answer: the account is created at verify.
  */
-async function start(request, env) {
+async function start(request, env, ctx) {
   const body = await readJson(request);
   const email = normaliseEmail(body?.email);
   if (email === null) return error(400, "bad_email");
-  if (!env.RESEND_API_KEY || !env.CODE_PEPPER || !env.SYNC_MAIL_FROM) return error(503, "mail_unavailable");
+  if (!env.RESEND_API_KEY || !env.CODE_PEPPER || !env.SYNC_MAIL_FROM) {
+    ctx?.waitUntil?.(health(env, "mail_config", "a mail secret or SYNC_MAIL_FROM is missing; nobody can sign in"));
+    return error(503, "mail_unavailable");
+  }
 
   const t = now(env);
   const ipBucket = `ip:${await sha256(`${request.headers.get("cf-connecting-ip") ?? "unknown"}:${env.CODE_PEPPER}`)}`;
@@ -234,10 +252,31 @@ async function start(request, env) {
   // The global cap bounds what an abuser can cost the sending reputation.
   const day = utcDay(t);
   const sentToday = await env.DB.prepare("SELECT count FROM mail_daily WHERE day = ?").bind(day).first("count");
-  if (Number(sentToday ?? 0) >= limit(env, "MAIL_DAILY_CAP")) return error(503, "mail_unavailable");
+  if (Number(sentToday ?? 0) >= limit(env, "MAIL_DAILY_CAP")) {
+    ctx?.waitUntil?.(health(env, "mail_cap", `the daily cap of ${limit(env, "MAIL_DAILY_CAP")} sign-in codes is used up`));
+    return error(503, "mail_unavailable");
+  }
+  // The last part of the cap is kept for addresses that already have an
+  // account. Trade-off: the account table is read only once the day's mail
+  // passes that share, so below it a known and an unknown address still take
+  // exactly the same path; past it, an unknown address hears mail_unavailable
+  // where a known one gets a code, which tells an observer the address has an
+  // account, on such a day only. Accepted, because the other way a flood of
+  // new addresses locks every existing user out of signing in until midnight.
+  if (Number(sentToday ?? 0) >= Math.floor(limit(env, "MAIL_DAILY_CAP") * NEW_ADDRESS_MAIL_SHARE)) {
+    const known = await env.DB.prepare("SELECT 1 AS x FROM accounts WHERE email = ?").bind(email).first();
+    if (known === null) {
+      ctx?.waitUntil?.(health(env, "mail_cap_new", "the share of sign-in codes for new addresses is used up today"));
+      return error(503, "mail_unavailable");
+    }
+  }
 
   const code = sixDigits();
-  if (!(await sendCode(env, email, code))) return error(503, "mail_unavailable");
+  const mailed = await sendCode(env, email, code);
+  if (mailed !== true) {
+    ctx?.waitUntil?.(health(env, "mail_failed", `Resend refused a sign-in code: ${mailed}`));
+    return error(503, "mail_unavailable");
+  }
 
   const hash = await codeHash(code, email, env);
   await env.DB.batch([
@@ -266,11 +305,20 @@ async function verify(request, env) {
     return error(400, "bad_request");
   }
 
+  // Per IP: every check counts, right or wrong, so one address cannot spray
+  // guesses at codes, whatever the per-code attempt limit allows.
+  const t = now(env);
+  const ipBucket = `verify:${await sha256(`${request.headers.get("cf-connecting-ip") ?? "unknown"}:${env.CODE_PEPPER ?? ""}`)}`;
+  const ipEvents = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(at) AS oldest FROM rate_events WHERE bucket = ? AND at > ?")
+    .bind(ipBucket, t - HOUR_MS)
+    .first();
+  if (Number(ipEvents?.n ?? 0) >= VERIFY_IP_PER_HOUR) return limited(Number(ipEvents.oldest) + HOUR_MS - t);
+  await env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(ipBucket, t).run();
+
   // The code first: nothing about the account, not even the device cap, is
   // answered to someone who cannot prove they own the address.
   if (!(await consumeCode(env, email, code))) return error(401, "invalid_code");
 
-  const t = now(env);
   let account = await env.DB.prepare("SELECT id FROM accounts WHERE email = ?").bind(email).first();
   let isNew = false;
   if (account === null) {
@@ -285,20 +333,20 @@ async function verify(request, env) {
   }
   const accountId = account.id;
 
-  const existing = await env.DB.prepare("SELECT 1 AS x FROM devices WHERE account_id = ? AND device_id = ?")
-    .bind(accountId, deviceId)
-    .first();
-  if (existing === null) {
-    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE account_id = ?").bind(accountId).first("n");
-    if (Number(count ?? 0) >= limit(env, "DEVICE_CAP")) return error(409, "device_cap");
-  }
+  // One statement, so two new devices signing in at once cannot both pass
+  // the cap: a known device is always let in again, a new one only below it.
+  const admitted = await env.DB.prepare(
+    "INSERT INTO devices (account_id, device_id, last_seen_at) SELECT ?, ?, ? " +
+      "WHERE EXISTS (SELECT 1 FROM devices WHERE account_id = ? AND device_id = ?) " +
+      "OR (SELECT COUNT(*) FROM devices WHERE account_id = ?) < ? " +
+      "ON CONFLICT (account_id, device_id) DO UPDATE SET last_seen_at = excluded.last_seen_at",
+  )
+    .bind(accountId, deviceId, t, accountId, deviceId, accountId, limit(env, "DEVICE_CAP"))
+    .run();
+  if (Number(admitted.meta?.changes ?? 0) === 0) return error(409, "device_cap");
 
   const token = randomId(32);
   await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO devices (account_id, device_id, last_seen_at) VALUES (?, ?, ?) " +
-        "ON CONFLICT (account_id, device_id) DO UPDATE SET last_seen_at = excluded.last_seen_at",
-    ).bind(accountId, deviceId, t),
     // Signing in again on the same device leaves one token for it, not two.
     env.DB.prepare("DELETE FROM tokens WHERE account_id = ? AND device_id = ?").bind(accountId, deviceId),
     env.DB.prepare(
@@ -321,14 +369,19 @@ async function reauth(request, env, auth) {
 }
 
 /**
- * True when `code` is the live code for `email`. A wrong guess counts an
- * attempt, and the fifth wrong one or expiry ends the code for good.
+ * True when `code` is the live code for `email`. Every check counts an
+ * attempt, and after the fifth wrong one, or expiry, the code is dead.
+ *
+ * The attempt is counted first, in one conditional statement, and the code is
+ * compared only when that statement took a slot. A read-then-write count let
+ * guesses sent in parallel all read the same count, so the limit held for one
+ * request at a time only.
  */
 async function consumeCode(env, email, code) {
   if (!env.CODE_PEPPER) return false;
   const t = now(env);
   const row = await env.DB.prepare(
-    "SELECT id, code_hash, expires_at, attempts FROM codes WHERE email = ? AND used = 0 ORDER BY created_at DESC, id DESC LIMIT 1",
+    "SELECT id, code_hash, expires_at FROM codes WHERE email = ? AND used = 0 ORDER BY created_at DESC, id DESC LIMIT 1",
   )
     .bind(email)
     .first();
@@ -337,12 +390,16 @@ async function consumeCode(env, email, code) {
     await env.DB.prepare("UPDATE codes SET used = 1 WHERE id = ?").bind(row.id).run();
     return false;
   }
+  const counted = await env.DB.prepare(
+    "UPDATE codes SET attempts = attempts + 1 WHERE id = ? AND used = 0 AND attempts < ?",
+  )
+    .bind(row.id, CODE_MAX_ATTEMPTS)
+    .run();
+  if (Number(counted.meta?.changes ?? 0) === 0) return false;
   const hash = await codeHash(code, email, env);
   if (!timingSafeEqual(hash, row.code_hash)) {
-    const attempts = Number(row.attempts) + 1;
-    await env.DB.prepare("UPDATE codes SET attempts = ?, used = ? WHERE id = ?")
-      .bind(attempts, attempts >= CODE_MAX_ATTEMPTS ? 1 : 0, row.id)
-      .run();
+    // The fifth wrong check ends the code for good.
+    await env.DB.prepare("UPDATE codes SET used = 1 WHERE id = ? AND attempts >= ?").bind(row.id, CODE_MAX_ATTEMPTS).run();
     return false;
   }
   // Conditional, so two requests racing with the same right code win once.
@@ -609,7 +666,13 @@ async function putRecord(request, env, auth, id) {
   const maxRecord = limit(env, "MAX_RECORD_BYTES");
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > maxRecord) return error(413, "too_large");
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  let bytes;
+  try {
+    bytes = new Uint8Array(await request.arrayBuffer());
+  } catch {
+    // The client went away mid-body: its request, not our storage.
+    return error(400, "bad_request");
+  }
   if (bytes.byteLength > maxRecord) return error(413, "too_large");
   if (bytes.byteLength === 0) return error(400, "bad_request");
 
@@ -692,8 +755,12 @@ async function removeDevice(env, auth, id) {
  * request go. Tokens stay, so each device is still signed in and asks to be
  * approved again. Each signed-in device keeps a
  * bare row, as after verify, so the device cap still counts it.
+ *
+ * When a key existed, the account address is told by email, best effort and
+ * after the answer: a reset by someone who got hold of a code is how they
+ * would make themselves the holder of a new key.
  */
-async function resetAccount(env, auth) {
+async function resetAccount(env, auth, ctx) {
   const key = await env.DB.prepare("SELECT key_id FROM accounts WHERE id = ?").bind(auth.accountId).first("key_id");
   if (key !== null && key !== undefined && !auth.fresh) return error(403, "reauth_required");
 
@@ -712,7 +779,41 @@ async function resetAccount(env, auth) {
         "SELECT account_id, device_id, MAX(last_seen_at) FROM tokens WHERE account_id = ? GROUP BY device_id",
     ).bind(auth.accountId),
   ]);
+  if (key !== null && key !== undefined) {
+    const told = tellStartedFresh(env, auth.accountId).catch(() => false);
+    if (ctx?.waitUntil) ctx.waitUntil(told);
+  }
   return json({ ok: true }, 200);
+}
+
+/**
+ * The email that says sync was started fresh. The server cannot read device
+ * names (docs/SYNC.md section 7), so it cannot say which browser did it.
+ * Counted against MAIL_DAILY_CAP like a code; never fails the reset.
+ */
+async function tellStartedFresh(env, accountId) {
+  if (!env.RESEND_API_KEY || !env.SYNC_MAIL_FROM) return false;
+  const email = await env.DB.prepare("SELECT email FROM accounts WHERE id = ?").bind(accountId).first("email");
+  if (typeof email !== "string") return false;
+  const day = utcDay(now(env));
+  const sentToday = await env.DB.prepare("SELECT count FROM mail_daily WHERE day = ?").bind(day).first("count");
+  if (Number(sentToday ?? 0) >= limit(env, "MAIL_DAILY_CAP")) return false;
+  const sent = await sendMail(
+    env,
+    email,
+    "Your TabsPack sync was started fresh",
+    "Your TabsPack sync was started fresh from one of your browsers. " +
+      "Your other browsers will ask to join again.\n\n" +
+      "If this was not you, someone can read the sign-in codes sent to this address. " +
+      "Secure this email account, then in TabsPack on a browser you trust remove any browser you do not recognise and press Start fresh.",
+  );
+  if (sent !== true) return false;
+  await env.DB.prepare(
+    "INSERT INTO mail_daily (day, count) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET count = count + 1",
+  )
+    .bind(day)
+    .run();
+  return true;
 }
 
 async function deleteDevice(env, accountId, deviceId) {
@@ -906,7 +1007,7 @@ async function readOutbox(env, auth, url) {
 
 /**
  * Devices unseen for STALE_DAYS (record, index row, tokens, join requests,
- * commands), expired codes, expired join requests, expired commands and rate
+ * commands), accounts left with no device and no token, expired codes, expired join requests, expired commands and rate
  * events no limit still reads. Exported for the unit suite.
  */
 export async function purge(env) {
@@ -932,6 +1033,13 @@ export async function purge(env) {
     env.DB.prepare("DELETE FROM commands WHERE expires_at <= ?").bind(t),
     env.DB.prepare("DELETE FROM rate_events WHERE at < ?").bind(t - RATE_EVENT_KEEP_MS),
     env.DB.prepare("DELETE FROM mail_daily WHERE day < ?").bind(utcDay(t - RATE_EVENT_KEEP_MS)),
+    // An account nothing is signed in to any more: its email and key id go
+    // too. A day old at least, so one made by a verify still running stays.
+    env.DB.prepare(
+      "DELETE FROM accounts WHERE created_at < ? " +
+        "AND NOT EXISTS (SELECT 1 FROM devices WHERE devices.account_id = accounts.id) " +
+        "AND NOT EXISTS (SELECT 1 FROM tokens WHERE tokens.account_id = accounts.id)",
+    ).bind(t - DAY_MS),
   ]);
   return { devices };
 }
@@ -943,24 +1051,107 @@ export async function purge(env) {
  * the two workers deploy separately and a change to one must not move the other.
  */
 async function sendCode(env, email, code) {
+  return await sendMail(
+    env,
+    email,
+    `Your TabsPack sign-in code: ${code}`,
+    `Your TabsPack sign-in code is ${code}\n\n` +
+      `Enter it in TabsPack within 10 minutes to turn on sync.\n\n` +
+      `If you did not ask for this code, ignore this email. Nobody can sign in without it.`,
+  );
+}
+
+/** One plain email from SYNC_MAIL_FROM: true, or why Resend did not take it. */
+async function sendMail(env, email, subject, text) {
   try {
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        from: env.SYNC_MAIL_FROM,
-        to: [email],
-        subject: `Your TabsPack sign-in code: ${code}`,
-        text:
-          `Your TabsPack sign-in code is ${code}\n\n` +
-          `Enter it in TabsPack within 10 minutes to turn on sync.\n\n` +
-          `If you did not ask for this code, ignore this email. Nobody can sign in without it.`,
-      }),
+      body: JSON.stringify({ from: env.SYNC_MAIL_FROM, to: [email], subject, text }),
     });
-    return sent.ok;
+    return sent.ok ? true : `status ${sent.status}`;
+  } catch (thrown) {
+    return `unreachable (${errorName(thrown)})`;
+  }
+}
+
+/* Health alerts ----------------------------------------------------------- */
+
+/** One alert of a kind an hour at most, per isolate here and across isolates in D1. */
+export const HEALTH_EVERY_MS = HOUR_MS;
+const healthSent = new Map();
+
+/** The route with ids taken out, so an alert never carries a device or command id. */
+function routeName(request) {
+  try {
+    const path = new URL(request.url).pathname;
+    return path
+      .split("/")
+      .map((part, i) => (i <= 2 || ["inbox", "done", "approve"].includes(part) ? part : ":id"))
+      .join("/");
   } catch {
+    return "?";
+  }
+}
+
+/** The error's class, never its message, which can quote a query or a key. */
+function errorName(thrown) {
+  return thrown && typeof thrown.name === "string" ? thrown.name.slice(0, 40) : "Error";
+}
+
+/**
+ * Tells the team in the "TP: System Health" Chat space that sign-in or storage
+ * is failing. No address, email, account, device id or error message ever goes
+ * in: only the kind, a fixed sentence and a status or error class. Without the
+ * secret, or with one that is not a Chat webhook, it does nothing.
+ */
+export async function health(env, kind, detail) {
+  const webhook = env.HEALTH_WEBHOOK_URL;
+  if (typeof webhook !== "string" || !/^https:\/\/chat\.googleapis\.com\/v1\/spaces\/[^\s]+$/.test(webhook)) return false;
+  const t = now(env);
+  if (t - (healthSent.get(kind) ?? -Infinity) < HEALTH_EVERY_MS) return false;
+  healthSent.set(kind, t);
+  const bucket = `health:${kind}`;
+  try {
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM rate_events WHERE bucket = ? AND at > ?")
+      .bind(bucket, t - HEALTH_EVERY_MS)
+      .first();
+    if (Number(recent?.n ?? 0) > 0) return false;
+  } catch {
+    // Storage itself may be what is failing: the per-isolate guard above still holds.
+  }
+  let ok = false;
+  try {
+    const url = new URL(webhook);
+    url.searchParams.set("threadKey", "tabspack-health");
+    url.searchParams.set("messageReplyOption", "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD");
+    const text = `*TabsPack sync server*: ${kind}\n${String(detail).replace(/</g, "‹")}\n${new Date(t).toISOString()}`;
+    const sent = await fetch(url.toString(), {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(4000),
+    });
+    ok = sent.ok;
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // A post that did not land must not silence this kind for an hour.
+    healthSent.delete(kind);
     return false;
   }
+  try {
+    await env.DB.prepare("INSERT INTO rate_events (bucket, at) VALUES (?, ?)").bind(bucket, t).run();
+  } catch {
+    // Remembered in this isolate only.
+  }
+  return true;
+}
+
+/** Unit suite only: forget which alerts this isolate has sent. */
+export function resetHealth() {
+  healthSent.clear();
 }
 
 /* Plumbing ---------------------------------------------------------------- */

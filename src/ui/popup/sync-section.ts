@@ -28,12 +28,12 @@ import { syncErrorCode, track } from "../../core/analytics.js";
 import { DEFAULT_RESTORE_POLICY, restoreSession } from "../../core/restore.js";
 import {
   approveJoinRequest,
-  askToJoin,
   denyJoinRequest,
   listJoinRequests,
   openDevice,
   pollJoin,
   refreshDevices,
+  rejoin,
   runSync,
   setUpKey,
   syncStatus,
@@ -48,7 +48,7 @@ import type { Session } from "../../types/session.js";
 import { clear, el, must } from "../shared/dom.js";
 import { plural, t } from "../shared/i18n.js";
 import { initNamingCard } from "../shared/naming-card.js";
-import { ago, clock, errorText, joinWords, renderJoinRequests, tabAvatar } from "../shared/sync-view.js";
+import { ago, clock, errorText, joinAnswerGuard, joinWords, renderJoinRequests, tabAvatar } from "../shared/sync-view.js";
 import { tabs as tabsPhrase } from "../shared/wording.js";
 import { browserMark, computerIcon, stroke } from "../manager/sessions-icons.js";
 import { hostOf, initialsOf, pickFromSession, recovered, sessionWindows, tintOf, type TabView } from "../manager/sessions-model.js";
@@ -108,6 +108,8 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
   let opening = false;
   /** Where the action button goes. */
   let actionTarget = "manager.html#settings";
+  /** One answer at a time per join request, across its Approve and Not me. */
+  const answerJoin = joinAnswerGuard();
 
   ui.heroMarks.append(stroke("laptop", 20), stroke("computer", 20), browserMark("chrome", 18), browserMark("edge", 18), browserMark("firefox", 18));
   ui.turnOn.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings=sync"));
@@ -115,7 +117,7 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
   ui.freshOpen.addEventListener("click", () => void adapter.openExtensionPage("manager.html#settings"));
   ui.joinRetry.addEventListener("click", () => {
     ui.joinRetry.disabled = true;
-    void askToJoin(adapter, transport)
+    void rejoin(adapter, transport)
       .then(paintKey)
       .finally(() => (ui.joinRetry.disabled = false));
   });
@@ -241,21 +243,28 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
       ui.requests,
       listed.value,
       (request, approve, button) => {
-        button.disabled = true;
+        // Approve and Not me answer one request: while either works, both wait.
+        const both = [...(button.parentElement?.querySelectorAll("button") ?? [button])];
         void (async () => {
-          const pending = listed.value.find((candidate) => candidate.joinId === request.joinId) as PendingJoin;
-          const result = approve
-            ? await approveJoinRequest(adapter, transport, pending)
-            : await denyJoinRequest(adapter, transport, pending.joinId);
-          button.disabled = false;
-          if (!result.ok) {
-            hooks.say("error", errorText(result.error));
-            void track(adapter, "error_shown", { code: syncErrorCode(result.error.code) });
-          } else {
-            hooks.say("success", t(approve ? "syncRequestApproved" : "syncRequestDenied"));
-            if (approve) void track(adapter, "device_approved");
-          }
-          await paintRequests();
+          const ran = await answerJoin(
+            request.joinId,
+            both,
+            async () => {
+              const pending = listed.value.find((candidate) => candidate.joinId === request.joinId) as PendingJoin;
+              const result = approve
+                ? await approveJoinRequest(adapter, transport, pending)
+                : await denyJoinRequest(adapter, transport, pending.joinId);
+              if (!result.ok) {
+                hooks.say("error", errorText(result.error));
+                void track(adapter, "error_shown", { code: syncErrorCode(result.error.code) });
+              } else {
+                hooks.say("success", t(approve ? "syncRequestApproved" : "syncRequestDenied"));
+                if (approve) void track(adapter, "device_approved");
+              }
+            },
+            () => hooks.say("error", t("syncErrServer")),
+          );
+          if (ran) await paintRequests().catch(() => undefined);
         })();
       },
       { compact: true },
@@ -281,15 +290,16 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
       showAction(t("syncFinishSetUp"), "manager.html#settings");
       return;
     }
-    const words = joinWords(step.again);
+    const words = joinWords(step.kind === "rejoin" ? true : step.again);
     ui.join.hidden = false;
     ui.joinTitle.textContent = words.title;
     ui.joinLead.textContent = words.lead;
-    if (step.kind === "denied") {
+    ui.joinRetry.textContent = t(step.kind === "rejoin" ? "syncJoinAskToJoin" : "syncJoinRetry");
+    if (step.kind === "denied" || step.kind === "rejoin") {
       stopPolling();
       ui.joinNumber.hidden = true;
       ui.joinStatus.hidden = true;
-      ui.joinLead.textContent = t("syncJoinDenied");
+      ui.joinLead.textContent = t(step.kind === "rejoin" ? "syncJoinRejoinLead" : "syncJoinDenied");
       ui.joinRetry.hidden = false;
       return;
     }

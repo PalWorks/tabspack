@@ -18,7 +18,7 @@ import type { Issue } from "../issues.js";
 import { jsonPath, warning } from "../issues.js";
 import { isObject } from "../schema.js";
 import type { AdapterInput, AdapterResult, ForeignAdapter } from "./types.js";
-import { cleanUrl, isoFrom, pack, textOf } from "./types.js";
+import { cleanUrl, droppedWarning, isoFrom, pack, textOf } from "./types.js";
 
 function sessions(json: unknown): Record<string, unknown>[] {
   const list = Array.isArray(json) ? json : [json];
@@ -64,6 +64,7 @@ export const tabSessionManager: ForeignAdapter = {
 
     const windows: TabsPackWindow[] = [];
     let ordinal = 0;
+    let dropped = 0;
     for (const windowId of Object.keys(windowsMap)) {
       const tabsMap = windowsMap[windowId];
       if (!isObject(tabsMap)) continue;
@@ -77,7 +78,10 @@ export const tabSessionManager: ForeignAdapter = {
       const tabs: TabsPackTab[] = [];
       rawTabs.forEach((raw, index) => {
         const url = cleanUrl(raw["url"]);
-        if (url === "") return;
+        if (url === "") {
+          dropped += 1;
+          return;
+        }
         const groupId = numberOf(raw["groupId"], -1);
         let groupKey: string | undefined;
         if (groupId > -1) {
@@ -141,6 +145,8 @@ export const tabSessionManager: ForeignAdapter = {
         tabs,
       });
     }
+
+    if (dropped > 0) issues.push(droppedWarning("tsm.tabs_without_url", dropped, "tab", "tabs"));
 
     return {
       file: pack(windows, {
