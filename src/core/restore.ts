@@ -649,7 +649,7 @@ async function groupTabs(
             "restore.group_metadata",
             "$",
             "The tabs were grouped, but their titles and colours were not applied.",
-            "Allow tab groups in the preview before restoring. The pack still holds every title and colour.",
+            "Press Allow tab groups on the Sessions page, then open the session again. The pack still holds every title and colour.",
           ),
         );
       }
