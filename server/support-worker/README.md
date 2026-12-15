@@ -267,7 +267,7 @@ curl -i https://tabspack-support.palworks.ai/v1/events \
 
 ## Uninstall feedback (T-729, ADR-064)
 
-Added 2026-12-15T15:57:36+00:00. The site's uninstall page posts here; the browser opens that page after TabsPack is removed.
+Added 2026-12-15T15:57:36+00:00. **Deployed 2026-12-15T16:10:09+00:00** (version c6fb982d), with  set to the PalWorks feedback space shared with Gmail Labels as Tabs. The site's uninstall page posts here; the browser opens that page after TabsPack is removed.
 
 ### Table W7: Where an answer goes
 
