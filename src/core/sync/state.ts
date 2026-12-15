@@ -170,9 +170,15 @@ export interface PendingMove {
    * the server refuses the copy as `duplicate`: the close goes out once.
    */
   closing?: { commandId: string; at: number; tabs: { w: number; t: number; url: string; keep?: number }[] };
+  /**
+   * Each source tab's address as the source holds it, which is what a close
+   * checks. `sentUrl` is the address the `open` carried when it differs: a tab
+   * parked by a suspender is sent as the page it stands for (ADR-023), and its
+   * arrival is counted under that address.
+   */
   source:
-    | { kind: "local"; tabs: { tabId: number; url: string }[] }
-    | { kind: "remote"; deviceId: string; tabs: { w: number; t: number; url: string }[] };
+    | { kind: "local"; tabs: { tabId: number; url: string; sentUrl?: string }[] }
+    | { kind: "remote"; deviceId: string; tabs: { w: number; t: number; url: string; sentUrl?: string }[] };
 }
 
 export async function loadMoves(adapter: BrowserAdapter): Promise<PendingMove[]> {

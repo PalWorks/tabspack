@@ -44,7 +44,14 @@ export interface TabPick {
   deviceId: string;
   w: number;
   t: number;
+  /** The address to open: for a tab parked by a suspender, the page it stands for (ADR-023). */
   url: string;
+  /**
+   * The address the source device holds, when it differs from `url`: the
+   * suspender's own page. A move closes the source by this address, because
+   * that is what is really there.
+   */
+  sourceUrl?: string;
   title?: string;
   pinned?: boolean;
   /** The live tab id. Present only for tabs of this browser. */
@@ -176,16 +183,16 @@ export async function transferTabs(
   if (!move) return result;
 
   const layout = local.length > 0 ? await localWindows(adapter) : [];
-  const localSources: { tabId: number; url: string }[] = [];
-  const remoteSources = new Map<string, CloseEntry[]>();
+  const localSources: { tabId: number; url: string; sentUrl?: string }[] = [];
+  const remoteSources = new Map<string, (CloseEntry & { sentUrl?: string })[]>();
   for (const pick of sendable) {
     if (local.includes(pick)) {
       const tabId = liveTabId(layout, pick);
       // Sent, but with no tab here to close later: the copy still arrives.
       if (tabId === null) result.failed.push({ url: pick.url, reason: "not_found" });
-      else localSources.push({ tabId, url: pick.url });
+      else localSources.push({ tabId, ...sourceAddress(pick) });
     } else {
-      remoteSources.set(pick.deviceId, [...(remoteSources.get(pick.deviceId) ?? []), closeEntry(pick)]);
+      remoteSources.set(pick.deviceId, [...(remoteSources.get(pick.deviceId) ?? []), { ...closeEntry(pick), ...sourceAddress(pick) }]);
     }
   }
   const counts: Record<string, number> = {};
@@ -221,11 +228,17 @@ function windowIdAt(layout: LocalWindow[], w: number): number | null {
 function liveTabId(layout: LocalWindow[], pick: TabPick): number | null {
   if (pick.tabId !== undefined) return pick.tabId;
   const at = layout[pick.w]?.tabs[pick.t];
-  return at && at.tabId >= 0 && at.url === pick.url ? at.tabId : null;
+  return at && at.tabId >= 0 && at.url === (pick.sourceUrl ?? pick.url) ? at.tabId : null;
 }
 
+/** A close addresses the tab as the source holds it. */
 function closeEntry(pick: TabPick): CloseEntry {
-  return { w: pick.w, t: pick.t, url: pick.url };
+  return { w: pick.w, t: pick.t, url: pick.sourceUrl ?? pick.url };
+}
+
+/** A pending move's source: the address there, and the one sent when it differs. */
+function sourceAddress(pick: TabPick): { url: string; sentUrl?: string } {
+  return pick.sourceUrl !== undefined && pick.sourceUrl !== pick.url ? { url: pick.sourceUrl, sentUrl: pick.url } : { url: pick.url };
 }
 
 function reasonOf(error: SyncError): TransferFailure {

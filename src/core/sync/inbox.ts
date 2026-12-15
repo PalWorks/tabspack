@@ -809,7 +809,10 @@ export async function moveBaseline(
   for (const url of urls) baseline[url] = counts.get(url) ?? 0;
   for (const move of await loadMoves(adapter)) {
     if (move.targetDeviceId !== targetDeviceId) continue;
-    for (const tab of move.source.tabs) if (tab.url in baseline) baseline[tab.url] = (baseline[tab.url] ?? 0) + 1;
+    for (const tab of move.source.tabs) {
+      const sent = tab.sentUrl ?? tab.url;
+      if (sent in baseline) baseline[sent] = (baseline[sent] ?? 0) + 1;
+    }
   }
   return baseline;
 }
@@ -925,8 +928,9 @@ async function checkMovesHeld(adapter: BrowserAdapter, transport: SyncTransport,
         if (!there || base === undefined || sent === undefined) return false;
         return (there.get(url) ?? 0) - base >= sent;
       };
-      const confirmed = move.source.tabs.filter((tab) => arrived(tab.url));
-      const unconfirmed = move.source.tabs.filter((tab) => !arrived(tab.url));
+      // Counted under the address the copy was opened with, closed by the one the source holds.
+      const confirmed = move.source.tabs.filter((tab) => arrived(tab.sentUrl ?? tab.url));
+      const unconfirmed = move.source.tabs.filter((tab) => !arrived(tab.sentUrl ?? tab.url));
 
       if (confirmed.length > 0 && move.source.kind === "local") {
         const close: number[] = [];
@@ -946,8 +950,12 @@ async function checkMovesHeld(adapter: BrowserAdapter, transport: SyncTransport,
         move.source = { kind: "local", tabs: unconfirmed as { tabId: number; url: string }[] };
       } else if (confirmed.length > 0 && move.source.kind === "remote" && !move.closing) {
         const within = move.source.deviceId === move.targetDeviceId;
-        const entries = (confirmed as CloseEntry[]).map((tab) =>
-          within ? { w: tab.w, t: tab.t, url: tab.url, keep: move.sent?.[tab.url] ?? 1 } : { w: tab.w, t: tab.t, url: tab.url },
+        // A copy under another address than its source can never be taken by
+        // the close, so it needs no `keep`.
+        const entries = (confirmed as (CloseEntry & { sentUrl?: string })[]).map((tab) =>
+          within && (tab.sentUrl === undefined || tab.sentUrl === tab.url)
+            ? { w: tab.w, t: tab.t, url: tab.url, keep: move.sent?.[tab.url] ?? 1 }
+            : { w: tab.w, t: tab.t, url: tab.url },
         );
         // Saved before it is sent: a second run, or this one after a crash,
         // sends the same id again, which the server keeps once.

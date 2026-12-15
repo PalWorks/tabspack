@@ -987,3 +987,67 @@ test("audit 8: a rename is ignored by a profile whose computer has another name 
   });
   assert.equal(parseCommand({ v: 1, op: "open", window: "new", tabs: [{ url: "https://x/" }], createdAt: -1 }), null);
 });
+
+/* Tabs parked by a suspender (T-723, owner review): open the page, close the parked tab -- */
+
+const PARKED = "chrome-extension://ahkbmjhfoplmfkpncgoedjgkajkehcgo/suspended.html#ttl=Parked&pos=0&uri=https://example.org/real";
+const REAL = "https://example.org/real";
+
+test("suspended: another device to this browser, move: the real page opens here and the parked tab closes there", async () => {
+  const { server, a, b } = await world(undefined, [["https://example.org/b1", PARKED]]);
+  const result = await transferTabs(a, [pick("dev-b", 0, 1, REAL, { sourceUrl: PARKED })], { deviceId: "dev-a", w: 0 }, true, server, NOW);
+  assert.equal(result.done, 1);
+  assert.deepEqual(result.failed, []);
+  assert.equal(urlsOf(a)[0]?.at(-1), REAL);
+  const close = (await openedCommands(server, a)).at(-1)?.command;
+  assert.deepEqual(close && close.op === "close" ? close.tabs : null, [{ w: 0, t: 1, url: PARKED }]);
+  await pollInbox(b, server, NOW + 1000);
+  assert.deepEqual(urlsOf(b), [["https://example.org/b1"]]);
+});
+
+test("suspended: this browser to another device, move: the open carries the real page; the parked tab here closes once it is there", async () => {
+  const { server, a, b } = await world([["https://example.com/a1", PARKED]]);
+  const id = liveId(a, PARKED);
+  const result = await transferTabs(a, [pick("dev-a", 0, 1, REAL, { sourceUrl: PARKED, tabId: id })], { deviceId: "dev-b", w: "new" }, true, server, NOW);
+  assert.deepEqual(result, { done: 0, pending: 1, failed: [] });
+  const open = (await openedCommands(server, a)).at(-1)?.command;
+  assert.deepEqual(open && open.op === "open" ? open.tabs.map((entry) => entry.url) : null, [REAL]);
+  assert.deepEqual((await loadMoves(a))[0]?.source, { kind: "local", tabs: [{ tabId: id, url: PARKED, sentUrl: REAL }] });
+  await pollInbox(b, server, NOW + 1000);
+  assert.deepEqual(urlsOf(b)[1], [REAL]);
+  const moves = (await pollInbox(a, server, NOW + 2000)).moves;
+  assert.deepEqual(moves, { completed: 1, closed: 1, leftOpen: 0, expired: 0, waiting: 0 });
+  assert.deepEqual(urlsOf(a)[0], ["https://example.com/a1"]);
+});
+
+test("suspended: another device to another device, move: C opens the real page, B closes the parked tab", async () => {
+  const { server, a, b, c } = await world(undefined, [["https://example.org/b1", PARKED]]);
+  await transferTabs(a, [pick("dev-b", 0, 1, REAL, { sourceUrl: PARKED })], { deviceId: "dev-c", w: 0 }, true, server, NOW);
+  await pollInbox(c, server, NOW + 1000);
+  assert.deepEqual(urlsOf(c)[0], ["https://example.net/c1", REAL]);
+  const moves = (await pollInbox(a, server, NOW + 2000)).moves;
+  assert.equal(moves.completed, 1);
+  const close = (await openedCommands(server, a)).at(-1)?.command;
+  assert.deepEqual(close && close.op === "close" ? close.tabs : null, [{ w: 0, t: 1, url: PARKED }]);
+  await pollInbox(b, server, NOW + 3000);
+  assert.deepEqual(urlsOf(b), [["https://example.org/b1"]]);
+});
+
+test("suspended: a move within one remote device opens the real page and closes the parked tab, with no keep", async () => {
+  const { server, a, b } = await world(undefined, [["https://example.org/b1", PARKED]]);
+  await transferTabs(a, [pick("dev-b", 0, 1, REAL, { sourceUrl: PARKED })], { deviceId: "dev-b", w: "new" }, true, server, NOW);
+  assert.deepEqual((await loadMoves(a))[0]?.baseline, { [REAL]: 0 });
+  await pollInbox(b, server, NOW + 1000);
+  assert.equal((await checkMoves(a, server, NOW + 2000)).completed, 1);
+  const close = (await openedCommands(server, a)).at(-1)?.command;
+  assert.deepEqual(close && close.op === "close" ? close.tabs : null, [{ w: 0, t: 1, url: PARKED }]);
+  await pollInbox(b, server, NOW + 3000);
+  assert.deepEqual(urlsOf(b), [["https://example.org/b1"], [REAL]]);
+});
+
+test("suspended: a pick whose sourceUrl equals its url behaves as one without it", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-b", 0, 2, "https://example.org/b3", { sourceUrl: "https://example.org/b3" })], { deviceId: "dev-a", w: 0 }, true, server, NOW);
+  await pollInbox(b, server, NOW + 1000);
+  assert.deepEqual(urlsOf(b)[0], ["https://example.org/b1", "https://example.org/b2"]);
+});
