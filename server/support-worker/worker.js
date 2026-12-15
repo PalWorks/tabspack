@@ -31,6 +31,10 @@
  * list, and forwards them to PostHog and Google Analytics without the
  * sender's IP address. See "Usage counts" below.
  *
+ * Since T-729 (ADR-064) `POST /v1/feedback/uninstall` takes the answer from
+ * the site's uninstall page: a row in the shared palworks-feedback table, a
+ * PostHog event, and a message in Google Chat or, for a long note, an email. See "Uninstall feedback" below.
+ *
  * Deploy: see README.md in this directory.
  */
 
@@ -160,6 +164,8 @@ export default {
     }
     if (request.method !== "POST") return refuse(405, "method");
     if (new URL(request.url).pathname === EVENTS_PATH) return events(request, env, ctx);
+    if (new URL(request.url).pathname === UNINSTALL_PATH) return uninstallAnswer(request, env, ctx);
+    if (new URL(request.url).pathname === UNINSTALL_OPENED_PATH) return uninstallOpened(request, env, ctx);
     // One path, so the root stays free for something a person can read and a
     // scanner walking the host finds nothing else to talk to.
     if (new URL(request.url).pathname !== ENDPOINT_PATH) return refuse(404, "no such endpoint");
@@ -678,6 +684,325 @@ async function events(request, env, ctx) {
   const forward = forwardEvents(env, checked.batch).catch(() => undefined);
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(forward);
   return new Response(null, { status: 204, headers: { "cache-control": "no-store", ...cors() } });
+}
+
+/* Uninstall feedback, T-729 and ADR-064 ------------------------------------ */
+
+/*
+ * The browser opens palworks.github.io/tabspack/uninstall/ when TabsPack is
+ * removed (`src/core/uninstall.ts`), and that page posts here.
+ *
+ * KEPT IN THE SHARED PALWORKS TABLE. Every answer is one row in the
+ * `palworks-feedback` D1 database, table `feedback`, with product `tabspack`
+ * and kind `uninstall`: the same table the other PalWorks form relays write
+ * to (owner's design of 2026-12-04), so one query reads every product's
+ * answers. No IP address is stored. Rows older than a year are deleted, ours
+ * only, on the next answer.
+ *
+ * WHERE THE OPERATOR HEARS OF IT (owner, 2026-12-15: "I don't want to get
+ * spammed with emails"). A short answer, a reason and at most
+ * `FEEDBACK_LIMITS.chatChars` typed characters, is one message in Google Chat
+ * (`GCHAT_WEBHOOK_URL`, threaded as `tabspack-uninstall`), at most
+ * `chatPerDay` a day with one closing line when the day's room is used up.
+ * Only a long note, or one with attachments, is an email to support@. Unlike
+ * the 2026-12-04 relays nothing falls back from Chat to email: a short answer
+ * Chat could not take is in the table, and a broken webhook cannot become a
+ * flood of mail. The `delivered` column says which happened.
+ *
+ * PostHog gets one event, `uninstall_reason`, with the reason and the rough
+ * details, never the words or the email. The page opening is counted too
+ * (`/opened`), only when the address carries the install's usage id, which
+ * means usage counts were on: ADR-063.
+ */
+const UNINSTALL_PATH = "/v1/feedback/uninstall";
+const UNINSTALL_OPENED_PATH = "/v1/feedback/uninstall/opened";
+const FEEDBACK_PRODUCT_ROW = "tabspack";
+const CHAT_THREAD = "tabspack-uninstall";
+
+/** The reasons the page offers, and how each reads in Chat. The page and a unit test use the same keys. */
+export const UNINSTALL_REASONS = {
+  restore_wrong: "Tabs did not come back as expected",
+  sync_broken: "Sync did not work between browsers",
+  hard_to_use: "Too hard to understand",
+  other_manager: "Uses another tab manager",
+  privacy: "Privacy worries",
+  slow: "Slowed the browser",
+  one_off: "Only needed it once",
+  testing: "Reinstalling or testing",
+  other: "Something else",
+};
+/** The same buckets as `src/core/uninstall.ts`, tied by a unit test. */
+export const DAY_BUCKETS = ["0", "1", "2-7", "8-30", "31-90", "90+", "unknown"];
+export const USE_BUCKETS = ["0", "1", "2-5", "6-20", "21-100", "100+"];
+export const FEEDBACK_LIMITS = {
+  maxBytes: 8_000,
+  comment: 2_000,
+  /** At most this many typed characters still count as short, so a Chat message. */
+  chatChars: 500,
+  chatPerDay: 50,
+  mailPerDay: 30,
+  rowsPerDay: 1_000,
+  keepDays: 365,
+  chatTimeoutMs: 4_000,
+  mailTimeoutMs: 5_000,
+};
+
+/** The page's context, every field checked; anything malformed becomes empty, never refused. */
+export function checkContext(raw) {
+  const ctx = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const pick = (value, ok) => (typeof value === "string" && ok(value) ? value : "");
+  return {
+    v: pick(ctx.v, (value) => VERSION.test(value)),
+    b: pick(ctx.b, (value) => BROWSERS.includes(value)),
+    l: pick(ctx.l, (value) => LOCALE.test(value)),
+    d: pick(ctx.d, (value) => DAY_BUCKETS.includes(value)),
+    a: pick(ctx.a, (value) => USE_BUCKETS.includes(value)),
+    s: pick(ctx.s, (value) => value === "on" || value === "off"),
+    c: pick(ctx.c, (value) => UUID.test(value)),
+  };
+}
+
+/** One answer, checked, or a refusal naming the problem. */
+export function checkUninstall(payload) {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return { ok: false, reason: "not an object" };
+  const reason = typeof payload.reason === "string" && Object.hasOwn(UNINSTALL_REASONS, payload.reason) ? payload.reason : "";
+  if (payload.reason !== undefined && payload.reason !== "" && reason === "") return { ok: false, reason: "reason" };
+  const comment = clamp(
+    String(payload.comment ?? "")
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+      .trim(),
+    FEEDBACK_LIMITS.comment,
+  );
+  if (reason === "" && comment === "") return { ok: false, reason: "empty" };
+  const emailRaw = header(clamp(String(payload.email ?? "").trim(), MAX_REPLY_TO));
+  if (emailRaw !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) return { ok: false, reason: "email" };
+  return { ok: true, value: { reason: reason || "other", comment, email: emailRaw, ctx: checkContext(payload.ctx) } };
+}
+
+/** Where the operator hears of something: Chat for a short note, email for a long one or one with files. */
+export function routeNotice({ text = "", attachments = 0 } = {}) {
+  return attachments > 0 || text.length > FEEDBACK_LIMITS.chatChars ? "email" : "chat";
+}
+
+/**
+ * Text that cannot mention anyone in Google Chat, which turns `<users/all>`
+ * into a mention: every `<` becomes a look-alike, as the other PalWorks relays do.
+ */
+export function chatSafe(text) {
+  return String(text)
+    .replace(/</g, "‹")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Only a Google Chat incoming webhook is ever called, so a mistyped secret cannot post elsewhere. */
+export function isChatWebhook(value) {
+  return typeof value === "string" && /^https:\/\/chat\.googleapis\.com\/v1\/spaces\/[^\s]+$/.test(value);
+}
+
+/** The webhook with the thread key, replying in that thread or starting it. */
+export function chatUrl(webhook, threadKey) {
+  const url = new URL(webhook);
+  url.searchParams.set("threadKey", threadKey);
+  url.searchParams.set("messageReplyOption", "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD");
+  return url.toString();
+}
+
+/** The details line, shared by Chat and email. */
+function contextLine(ctx) {
+  const parts = [ctx.v || "version ?", ctx.b || "browser ?", ctx.l || "language ?"];
+  parts.push(`installed ${ctx.d || "?"} days`, `used ${ctx.a || "?"} days`, `sync ${ctx.s || "?"}`);
+  if (ctx.c) parts.push("usage counts on");
+  return parts.join(" · ");
+}
+
+/** The Chat text for one answer. Pure, for the tests. */
+export function chatLine({ reason, comment, email, ctx }) {
+  const lines = [`*TabsPack uninstall*: ${UNINSTALL_REASONS[reason] ?? reason}`, contextLine(ctx)];
+  if (comment) lines.push(`"${chatSafe(comment)}"`);
+  if (email) lines.push(`Reply to: ${chatSafe(email)}`);
+  return lines.join("\n");
+}
+
+/** PostHog's body for an uninstall event. No typed words and no email, ever. */
+export function uninstallEvent(name, ctx, extra, token, now = new Date()) {
+  return {
+    api_key: token,
+    batch: [
+      {
+        event: name,
+        distinct_id: ctx.c || crypto.randomUUID(),
+        timestamp: now.toISOString(),
+        properties: {
+          ...extra,
+          since_install: ctx.d || "unknown",
+          days_used: ctx.a || "unknown",
+          sync: ctx.s || "unknown",
+          ext_version: ctx.v || "unknown",
+          browser: ctx.b || "unknown",
+          locale: ctx.l || "unknown",
+          $process_person_profile: false,
+          $geoip_disable: true,
+          $lib: "tabspack-relay",
+        },
+      },
+    ],
+  };
+}
+
+async function readJson(request, maxBytes) {
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.toLowerCase().includes("application/json")) return { error: refuse(415, "content-type") };
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxBytes) return { error: refuse(413, "too long") };
+  try {
+    const raw = await request.arrayBuffer();
+    if (raw.byteLength > maxBytes) return { error: refuse(413, "too long") };
+    return { payload: JSON.parse(new TextDecoder().decode(raw)) };
+  } catch {
+    return { error: refuse(400, "not JSON") };
+  }
+}
+
+/** Today's rows of ours, optionally only those told one way. D1 is consistent, so this holds under a spread-out flood. */
+async function countToday(env, delivered) {
+  if (!env.FEEDBACK_DB) return 0;
+  try {
+    const midnight = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+    const sql =
+      "SELECT COUNT(*) AS n FROM feedback WHERE product = ? AND kind = 'uninstall' AND created_at >= ?" + (delivered ? " AND delivered = ?" : "");
+    const statement = env.FEEDBACK_DB.prepare(sql);
+    const bound = delivered ? statement.bind(FEEDBACK_PRODUCT_ROW, midnight, delivered) : statement.bind(FEEDBACK_PRODUCT_ROW, midnight);
+    const row = await bound.first();
+    return Number(row?.n ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+/** Tells the operator, the quiet way when the answer is short. Returns how: chat, email or none. Never throws. */
+async function noticeUninstall(env, entry) {
+  try {
+    if (routeNotice({ text: entry.comment }) === "chat") {
+      if (!isChatWebhook(env.GCHAT_WEBHOOK_URL)) return "none";
+      const told = await countToday(env, "chat");
+      if (told > FEEDBACK_LIMITS.chatPerDay) return "none";
+      const text =
+        told === FEEDBACK_LIMITS.chatPerDay
+          ? `TabsPack uninstall: more answers today are in the feedback table only (the Chat room of ${FEEDBACK_LIMITS.chatPerDay} a day is used).`
+          : chatLine(entry);
+      const sent = await fetch(chatUrl(env.GCHAT_WEBHOOK_URL, CHAT_THREAD), {
+        method: "POST",
+        headers: { "content-type": "application/json; charset=UTF-8" },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(FEEDBACK_LIMITS.chatTimeoutMs),
+      });
+      return sent.ok ? "chat" : "none";
+    }
+    if (!env.RESEND_API_KEY) return "none";
+    if ((await countToday(env, "email")) >= FEEDBACK_LIMITS.mailPerDay) return "none";
+    const label = UNINSTALL_REASONS[entry.reason] ?? entry.reason;
+    const sent = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: FROM,
+        to: [TO],
+        subject: clamp(`${SUBJECT_PREFIX} Uninstall feedback: ${label}`, MAX_SUBJECT),
+        text: [`Reason: ${label}`, `Details: ${contextLine(entry.ctx)}`, "", entry.comment].join("\n"),
+        ...(entry.email === "" ? {} : { reply_to: [entry.email] }),
+      }),
+      signal: AbortSignal.timeout(FEEDBACK_LIMITS.mailTimeoutMs),
+    });
+    return sent.ok ? "email" : "none";
+  } catch {
+    return "none";
+  }
+}
+
+async function sendPosthog(env, body) {
+  if (!env.POSTHOG_PROJECT_TOKEN) return;
+  await fetch(POSTHOG_ENDPOINT, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/** `POST /v1/feedback/uninstall/opened`: the page opened. Counted only with a usage id. */
+async function uninstallOpened(request, env, ctx) {
+  const read = await readJson(request, 2_000);
+  if (read.error) return read.error;
+  const context = checkContext(read.payload?.ctx);
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (await burstExceeded({ BURST: env.EVENTS_BURST }, `fbo:${ip}`)) return refuse(429, "slow down");
+  if (context.c && env.POSTHOG_PROJECT_TOKEN) {
+    const send = sendPosthog(env, uninstallEvent("uninstall_page_opened", context, {}, env.POSTHOG_PROJECT_TOKEN)).catch(() => undefined);
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(send);
+  }
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store", ...cors() } });
+}
+
+/** `POST /v1/feedback/uninstall`: one answer. */
+async function uninstallAnswer(request, env, ctx) {
+  const read = await readJson(request, FEEDBACK_LIMITS.maxBytes);
+  if (read.error) return read.error;
+  if (String(read.payload?.website ?? "") !== "") return accepted();
+  const checked = checkUninstall(read.payload);
+  if (!checked.ok) return refuse(400, checked.reason);
+  const entry = checked.value;
+
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (await burstExceeded(env, `fb:${ip}`)) return refuse(429, "slow down");
+  if ((await countToday(env)) >= FEEDBACK_LIMITS.rowsPerDay) return refuse(429, "busy");
+
+  // Told first, so the row can say how; then kept whatever happened.
+  const delivered = await noticeUninstall(env, entry);
+  let stored = false;
+  if (env.FEEDBACK_DB) {
+    try {
+      await env.FEEDBACK_DB.prepare(
+        "INSERT INTO feedback (id, product, kind, created_at, category, message, reply_to, extra, delivered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+        .bind(
+          crypto.randomUUID(),
+          FEEDBACK_PRODUCT_ROW,
+          "uninstall",
+          new Date().toISOString(),
+          entry.reason,
+          entry.comment,
+          entry.email || null,
+          JSON.stringify(entry.ctx),
+          delivered,
+        )
+        .run();
+      stored = true;
+    } catch {
+      stored = false;
+    }
+  }
+  // The person is thanked when the answer is in front of us or safely kept.
+  if (!stored && delivered === "none") return refuse(503, "not stored");
+
+  const after = Promise.allSettled([
+    env.POSTHOG_PROJECT_TOKEN
+      ? sendPosthog(
+          env,
+          uninstallEvent(
+            "uninstall_reason",
+            entry.ctx,
+            { reason: entry.reason, has_comment: entry.comment !== "", has_email: entry.email !== "" },
+            env.POSTHOG_PROJECT_TOKEN,
+          ),
+        )
+      : Promise.resolve(),
+    // Kept a year, then gone: typed words and addresses are not kept for ever. Our rows only.
+    env.FEEDBACK_DB
+      ? env.FEEDBACK_DB.prepare("DELETE FROM feedback WHERE product = ? AND created_at < ?")
+          .bind(FEEDBACK_PRODUCT_ROW, new Date(Date.now() - FEEDBACK_LIMITS.keepDays * 86_400_000).toISOString())
+          .run()
+      : Promise.resolve(),
+  ]);
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(after);
+  countFeedback(env, ctx, "uninstall");
+  return accepted();
 }
 
 /* Caps ------------------------------------------------------------------- */

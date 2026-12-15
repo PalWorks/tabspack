@@ -93,6 +93,9 @@ const NETWORK_ALLOWLIST = [
   // About's What's new and Privacy: pages the person chooses to open, never loaded.
   "https://github.com/PalWorks/tabspack/blob/main/CHANGELOG.md",
   "https://palworks.github.io/tabspack/privacy/",
+  // The page the browser opens after TabsPack is removed. The browser opens it,
+  // the extension never requests it: T-729, ADR-064.
+  "https://palworks.github.io/tabspack/uninstall/",
   // The Chrome Web Store listing, where the rating ask sends people: ADR-036.
   // A link the user follows, not a request the extension makes.
   "https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm/reviews",
@@ -323,7 +326,7 @@ async function ruleNoDeployIds() {
   }
   const findings = wranglerFindings(toml, {
     host: new URL(RELAY_ORIGIN).host,
-    placeholders: ["__CLOUDFLARE_ACCOUNT_ID__", "__COUNTERS_KV_ID__", "__FEEDBACK_LOG_KV_ID__"],
+    placeholders: ["__CLOUDFLARE_ACCOUNT_ID__", "__COUNTERS_KV_ID__", "__FEEDBACK_LOG_KV_ID__", "__FEEDBACK_D1_ID__"],
     rule: "relay-origin",
   });
   for (const finding of findings) fail(file, finding.line, finding.rule, finding.detail);

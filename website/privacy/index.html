@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Privacy policy — TabsPack</title>
-    <meta name="description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off. No tabs, sites or email in counts. Version 1.9, 15 December 2026." />
+    <meta name="description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.10, 15 December 2026." />
     <link rel="canonical" href="https://palworks.github.io/tabspack/privacy/" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="author" content="palworks.ai" />
@@ -19,7 +19,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TabsPack" />
     <meta property="og:title" content="TabsPack privacy policy" />
-    <meta property="og:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off. No tabs, sites or email in counts. Version 1.9, 15 December 2026." />
+    <meta property="og:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.10, 15 December 2026." />
     <meta property="og:url" content="https://palworks.github.io/tabspack/privacy/" />
     <meta property="og:image" content="https://palworks.github.io/tabspack/assets/img/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -29,7 +29,7 @@
     <meta property="article:modified_time" content="2026-12-15" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="TabsPack privacy policy" />
-    <meta name="twitter:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off. No tabs, sites or email in counts. Version 1.9, 15 December 2026." />
+    <meta name="twitter:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.10, 15 December 2026." />
     <meta name="twitter:image" content="https://palworks.github.io/tabspack/assets/img/og.png" />
 
     <link rel="icon" href="../assets/img/icon-128.png" type="image/png" />
@@ -41,7 +41,7 @@
         "@type": "PrivacyPolicy",
         "name": "TabsPack privacy policy",
         "url": "https://palworks.github.io/tabspack/privacy/",
-        "version": "1.9",
+        "version": "1.10",
         "datePublished": "2026-09-24",
         "dateModified": "2026-12-15",
         "inLanguage": "en",
@@ -92,7 +92,7 @@
             "@id": "https://palworks.github.io/tabspack/privacy/#page",
             "url": "https://palworks.github.io/tabspack/privacy/",
             "name": "Privacy policy — TabsPack",
-            "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off. No tabs, sites or email in counts. Version 1.9, 15 December 2026.",
+            "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.10, 15 December 2026.",
             "inLanguage": "en",
             "isPartOf": {
               "@id": "https://palworks.github.io/tabspack/#site"
@@ -157,7 +157,7 @@
           <span class="eyebrow">Legal</span>
           <h1>Privacy policy</h1>
           <p class="page-meta">
-            Version 1.9, dated 15 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
+            Version 1.10, dated 15 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
             and Firefox, and to this website. This is both the plain answer and the policy the browser stores
             require.
           </p>
@@ -203,6 +203,7 @@
               address, an account, a device or profile name, or anything you typed. See
               <a href="#usage">Anonymous usage counts</a>.</li>
           </ol>
+          <p>When you remove TabsPack, your browser opens a page on this website that asks why; see <a href="#uninstall">When you remove TabsPack</a>.</p>
           <p>Your browser asks your permission the first time for support and for sync, and saying no is fine. Usage counts have a switch in Settings, under Privacy.</p>
           <p>
             If you do not sign in to sync, <strong>your tabs are never sent anywhere</strong>, and nothing you do
@@ -465,6 +466,33 @@
             encrypted sync copy, and turning counts on or off changes nothing about sync.
           </p>
 
+          <h2 id="uninstall">When you remove TabsPack</h2>
+          <p>
+            From version 1.10 of this policy, when you remove TabsPack your browser opens one page on this website,
+            <code>palworks.github.io/tabspack/uninstall/</code>, which asks why in one tap. TabsPack itself sends
+            nothing when it is removed: the browser opens the page, and you choose whether to answer.
+          </p>
+          <p>
+            <strong>What the page's address carries.</strong> Rough details only: the TabsPack version, the browser
+            family, the interface language, how long ago TabsPack was installed and on how many days a TabsPack page
+            was opened (each as a range, such as 8 to 30 days), and whether sync was on. While anonymous usage counts
+            are on, it also carries the installation number described under <a href="#usage">Anonymous usage
+            counts</a>, so that your answer can be read beside those counts; with counts off it carries no number. It
+            never carries a web address, a title, your tabs, an email address or your sync account. The day of
+            install and the days of use are kept on your device, in TabsPack's own storage, until then.
+          </p>
+          <p>
+            <strong>What is sent if you answer.</strong> The reason you picked, anything you typed, an email address
+            if you gave one, and the details above, to our relay at
+            <code>tabspack-support.palworks.ai/v1/feedback/uninstall</code>. The relay keeps each answer in a
+            Cloudflare D1 database for one year and then deletes it. It sends the reason and the rough details to
+            PostHog, never your words or your email address. It tells our team: a short answer as one message in our
+            Google Chat, a long one as an email to our support inbox. If the address carried an installation number,
+            the page opening is counted in PostHog too. If you close the page without answering, nothing else is
+            sent. The page shows no cookie banner, and loads Google Analytics only if you accepted it on this
+            website before.
+          </p>
+
           <h2 id="counted">Counted links</h2>
           <p>
             Version 1.5 of this policy described a link from the extension to a founding plan on this site, and a
@@ -486,9 +514,10 @@
             <table>
               <thead><tr><th scope="col">Service</th><th scope="col">What it handles</th><th scope="col">What it never sees</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Cloudflare (Workers, D1, R2)</th><td>Receives a support message at <code>tabspack-support.palworks.ai</code> and passes it on with its attachments, keeping no copy and no log of them, and counting each delivered message by kind and time only, for 400 days. If you sign in to sync, stores your email address, the encrypted copies and any encrypted copy or move instructions at <code>tabspack-sync.palworks.ai</code></td><td>Your tabs, device names or settings in readable form</td></tr>
+                <tr><th scope="row">Cloudflare (Workers, D1, R2)</th><td>Receives a support message at <code>tabspack-support.palworks.ai</code> and passes it on with its attachments, keeping no copy and no log of them, and counting each delivered message by kind and time only, for 400 days. Keeps an answer from the uninstall page for one year. If you sign in to sync, stores your email address, the encrypted copies and any encrypted copy or move instructions at <code>tabspack-sync.palworks.ai</code></td><td>Your tabs, device names or settings in readable form</td></tr>
                 <tr><th scope="row">Resend</th><td>Delivers a support message to our inbox as email, and sends sync sign-in codes to the address you typed</td><td>The same</td></tr>
                 <tr><th scope="row">PostHog (US region)</th><td>The anonymous usage counts described under <a href="#usage">Anonymous usage counts</a>, from our relay</td><td>Your IP address, your tabs, sites, email address or anything that names you or your devices</td></tr>
+                <tr><th scope="row">Google Chat</th><td>A short answer from the uninstall page, as one message to our team: the reason, your words and your email address if you gave them, and the rough details</td><td>Your tabs, and anything you did not type on that page</td></tr>
                 <tr><th scope="row">Google Analytics</th><td>The same counts, from our relay; and on this website, visits, only if you press Accept on the cookie banner</td><td>The same, for the extension. For this website, see <a href="#site">This website</a></td></tr>
               </tbody>
             </table>
@@ -581,7 +610,7 @@
             in our support mailbox (ADR-061). It adds the computer and profile names you choose to the encrypted device
             label (ADR-059), and encrypted instructions to copy or move tabs between your own devices, held on our
             server for at most 14 days (ADR-060). The recovery copy and automatic saves are now always on, and still
-            never leave your machine (ADR-058).
+            never leave your machine (ADR-058). Version 1.10 adds the page your browser opens when you remove TabsPack, which asks why: its address carries rough details as ranges and, while usage counts are on, the installation number; an answer you choose to send is kept for one year, its reason and details go to PostHog, and our team is told in Google Chat or, for a long answer, by email. See ADR-064.
           </p>
 
           <h2 id="contact">Contact</h2>

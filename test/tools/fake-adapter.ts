@@ -35,6 +35,8 @@ import type {
 
 export interface FakeState {
   windows: RawWindow[];
+  /** The last address `setUninstallUrl` was given, T-729. */
+  uninstallUrl?: string;
   groups: RawGroup[];
   capabilities?: Partial<Capabilities>;
   platform?: Partial<PlatformInfo>;
@@ -486,6 +488,9 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     },
     uiLocale() {
       return state.locale ?? "en-US";
+    },
+    async setUninstallUrl(url: string) {
+      state.uninstallUrl = url;
     },
     async isAllowedIncognitoAccess() {
       return state.incognitoAllowed ?? false;

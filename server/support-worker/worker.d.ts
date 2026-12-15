@@ -13,7 +13,14 @@ export interface WorkerEnv {
   POSTHOG_PROJECT_TOKEN?: string;
   GA4_API_SECRET?: string;
   GA4_MEASUREMENT_ID?: string;
+  /** T-729: the shared `palworks-feedback` D1 database. */
+  FEEDBACK_DB?: D1DatabaseLike;
+  /** T-729: Google Chat incoming webhook for short notices. The URL is the credential. */
+  GCHAT_WEBHOOK_URL?: string;
 }
+
+export type { D1DatabaseLike } from "../sync-worker/worker.js";
+import type { D1DatabaseLike } from "../sync-worker/worker.js";
 
 export interface KvLike {
   get(key: string): Promise<string | null>;
@@ -64,6 +71,50 @@ export const GA4_ENDPOINT: string;
 export function validateBatch(payload: unknown): { ok: true; batch: CheckedBatch } | { ok: false; reason: string };
 export function posthogBody(batch: CheckedBatch, token: string, now?: Date): { api_key: string; batch: Record<string, unknown>[] };
 export function ga4Bodies(batch: CheckedBatch): { client_id: string; non_personalized_ads: boolean; events: { name: string; params: Record<string, unknown> }[] }[];
+
+export interface UninstallContext {
+  v: string;
+  b: string;
+  l: string;
+  d: string;
+  a: string;
+  s: string;
+  c: string;
+}
+export interface UninstallEntry {
+  reason: string;
+  comment: string;
+  email: string;
+  ctx: UninstallContext;
+}
+export const UNINSTALL_REASONS: Record<string, string>;
+export const DAY_BUCKETS: string[];
+export const USE_BUCKETS: string[];
+export const FEEDBACK_LIMITS: {
+  maxBytes: number;
+  comment: number;
+  chatChars: number;
+  chatPerDay: number;
+  mailPerDay: number;
+  rowsPerDay: number;
+  keepDays: number;
+  chatTimeoutMs: number;
+  mailTimeoutMs: number;
+};
+export function isChatWebhook(value: unknown): value is string;
+export function chatUrl(webhook: string, threadKey: string): string;
+export function checkContext(raw: unknown): UninstallContext;
+export function checkUninstall(payload: unknown): { ok: true; value: UninstallEntry } | { ok: false; reason: string };
+export function routeNotice(notice?: { text?: string; attachments?: number }): "chat" | "email";
+export function chatSafe(text: string): string;
+export function chatLine(entry: UninstallEntry): string;
+export function uninstallEvent(
+  name: string,
+  ctx: UninstallContext,
+  extra: Record<string, unknown>,
+  token: string,
+  now?: Date,
+): { api_key: string; batch: { event: string; distinct_id: string; timestamp: string; properties: Record<string, unknown> }[] };
 
 declare const worker: {
   fetch(request: Request, env: WorkerEnv, ctx: WorkerContext): Promise<Response>;

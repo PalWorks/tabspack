@@ -339,6 +339,14 @@ export const realAdapter: BrowserAdapter = {
     return browser.i18n?.getMessage("@@ui_locale") ?? "";
   },
 
+  async setUninstallUrl(url: string): Promise<void> {
+    try {
+      await browser.runtime.setUninstallURL?.(url);
+    } catch {
+      // An older browser or a refused address: the last address set stays.
+    }
+  },
+
   async isAllowedIncognitoAccess(): Promise<boolean> {
     try {
       const fn = browser.extension?.isAllowedIncognitoAccess;

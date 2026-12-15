@@ -8,7 +8,8 @@
  * Since T-719 it also uploads this device's sync record when tabs change, and
  * since T-723 it reads this device's sync inbox every 5 minutes. Since T-728
  * it sends the anonymous usage counts, batched, while that switch is on
- * (ADR-063). It still holds no state, because the browser terminates it when idle: what it
+ * (ADR-063). Since T-729 it keeps the uninstall page's address current
+ * (ADR-064). It still holds no state, because the browser terminates it when idle: what it
  * knows between wakes is in storage. It answers no messages, because nothing
  * sends any. See docs/ARCHITECTURE.md section 7.
  *
@@ -23,6 +24,7 @@ import * as analytics from "./analytics.js";
 import * as durability from "./durability.js";
 import * as opened from "./opened.js";
 import * as sync from "./sync.js";
+import * as uninstall from "./uninstall.js";
 
 events.onInstalled((reason) => {
   // An unhandled rejection in a worker is a log line nobody sees.
@@ -40,6 +42,8 @@ events.onInstalled((reason) => {
   sync.onStart(realAdapter).catch(logFailure("sync inbox alarm"));
   // T-728: anonymous usage counts, which do nothing at all while switched off.
   analytics.onInstalled(realAdapter, reason).catch(logFailure("usage counts"));
+  // T-729: the page the browser opens if TabsPack is removed.
+  uninstall.onStart(realAdapter, reason).catch(logFailure("uninstall page"));
 });
 
 events.onStartup(() => {
@@ -47,6 +51,7 @@ events.onStartup(() => {
   opened.onSession(realAdapter, true).catch(logFailure("opened note"));
   sync.onStart(realAdapter).catch(logFailure("sync inbox alarm"));
   analytics.onStart(realAdapter).catch(logFailure("usage counts"));
+  uninstall.onStart(realAdapter).catch(logFailure("uninstall page"));
 });
 
 events.onTabCreated((tab) => {
@@ -98,6 +103,7 @@ events.onAlarm((name) => {
 realAdapter.onStorageChanged((keys) => {
   if (keys.includes("settings")) durability.onSettingsChanged(realAdapter).catch(logFailure("alarms"));
   if (keys.includes(ANALYTICS_KEY)) analytics.onSwitchChanged(realAdapter).catch(logFailure("usage counts"));
+  uninstall.onStorageChanged(realAdapter, keys).catch(logFailure("uninstall page"));
 });
 
 function logFailure(what: string): (error: unknown) => void {

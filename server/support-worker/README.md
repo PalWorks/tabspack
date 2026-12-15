@@ -28,6 +28,7 @@ nowhere. A support message is never lost to a failure here.
 | Secret | `RESEND_API_KEY`, a Resend **sending_access** key scoped to the `palworks.ai` domain alone. It cannot read logs, list contacts or mint other keys |
 | KV | `tabspack-support-counters`, id in `wrangler.toml`. Its own namespace rather than the shared `palworks-resend-quota`, whose key scheme belongs to another product |
 | Rate limit | Cloudflare's own binding, roughly five a minute per IP |
+| Uninstall feedback, T-729 | `POST /v1/feedback/uninstall` and `/opened`. D1 binding `FEEDBACK_DB` to the shared `palworks-feedback` database (id `FEEDBACK_D1_ID` in `.env`); optional secret `GCHAT_WEBHOOK_URL`. See "Uninstall feedback" below |
 | Usage counts, T-728 | `POST /v1/events`. Secrets `POSTHOG_PROJECT_TOKEN` and `GA4_API_SECRET`, each optional; the variable `GA4_MEASUREMENT_ID = "G-7X7J3LR59W"` in `wrangler.toml`; its own rate limit binding `EVENTS_BURST`, about 60 a minute per IP. See "Usage counts" below |
 
 The key is dedicated to TabsPack, not shared with the other palworks products.
@@ -263,6 +264,36 @@ curl -i https://tabspack-support.palworks.ai/v1/events \
 ```
 
 `204` with no body, then within a minute a `popup_opened` event in PostHog's activity view and in GA4 Realtime. A `400` names the field it refused. Add `"url":"x"` to the body to see the refusal.
+
+## Uninstall feedback (T-729, ADR-064)
+
+Added 2026-12-15T15:57:36+00:00. The site's uninstall page posts here; the browser opens that page after TabsPack is removed.
+
+### Table W7: Where an answer goes
+
+| Answer | Kept | Told | PostHog |
+|---|---|---|---|
+| A reason, and a comment of at most 500 characters | A row in `palworks-feedback`, table `feedback`: product `tabspack`, kind `uninstall`, `category` the reason, `message` the words, `reply_to` the email, `extra` the context as JSON, `delivered` chat or none | One Google Chat message in thread `tabspack-uninstall`, at most 50 a day plus one closing line; with no webhook, nobody | `uninstall_reason`: reason, buckets, `has_comment`, `has_email` |
+| A comment over 500 characters | The same row, `delivered` email or none | An email to support@ with the person's address as Reply-To, at most 30 a day | The same |
+| Page opened, with a usage id | Nothing | Nobody | `uninstall_page_opened` |
+
+Nothing falls back from Chat to email. Our rows older than 365 days are deleted on the next answer. At most 1000 rows a day; the shared `BURST` limit, keyed `fb:<ip>`.
+
+### Deploying it
+
+The database and its schema already exist: they belong to the PalWorks form relays (schema in the Gmail Labels as Tabs worker, `worker/schema/feedback.sql`, copied into `test/tools/palworks-feedback/` for the tests), so `relay:deploy` migrates nothing. Set the webhook once, piped and never printed, then deploy:
+
+```
+export CLOUDFLARE_ACCOUNT_ID=<the id in server/support-worker/.env>
+npx wrangler secret put GCHAT_WEBHOOK_URL --name tabspack-support   # a Google Chat incoming webhook, https://chat.googleapis.com/v1/spaces/...
+npm run relay:deploy
+```
+
+### Reading the answers
+
+```
+npx wrangler d1 execute palworks-feedback --remote --command "SELECT created_at, category, message, reply_to, delivered, extra FROM feedback WHERE product='tabspack' AND kind='uninstall' ORDER BY created_at DESC LIMIT 50"
+```
 
 ## Counted links (T-718, ADR-050)
 

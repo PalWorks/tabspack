@@ -259,6 +259,12 @@ export interface BrowserAdapter {
   removeDataCollection(categories: string[]): Promise<void>;
   /** The browser's interface language, such as `en` or `pt-BR`. */
   uiLocale(): string;
+  /**
+   * The page the browser opens after the extension is removed, T-729. Best
+   * effort: a browser without the call, or one that refuses the address, is
+   * left as it was.
+   */
+  setUninstallUrl(url: string): Promise<void>;
   isAllowedIncognitoAccess(): Promise<boolean>;
   download(request: DownloadRequest): Promise<number | null>;
   storageGet<T extends Record<string, unknown>>(defaults: T): Promise<T>;
