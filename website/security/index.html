@@ -194,14 +194,14 @@
             <table>
               <thead><tr><th scope="col">Decision</th><th scope="col">What it removes</th></tr></thead>
               <tbody>
-                <tr><th scope="row">No host permissions at install</th><td>The extension cannot reach any address. The only two it can ever be granted are the support relay, when you press Send, and the sync server, when you sign in to optional sync, which receives only encrypted data</td></tr>
+                <tr><th scope="row">No host permissions at install</th><td>The extension can read no site. It reaches one address without a permission, the relay's usage counts route, only while that switch is on and only with anonymous counts. The only two host permissions it can ever be granted are the support relay, when you press Send, and the sync server, when you sign in to optional sync, which receives only encrypted data</td></tr>
                 <tr><th scope="row">No content scripts, ever</th><td>Nothing of ours runs inside a web page, so a hostile page has nothing of ours to attack and we have no way to read a page</td></tr>
                 <tr><th scope="row">No remote code, and a strict content security policy</th><td>Scripts are pinned to the package. Nothing can be loaded and run from anywhere else, which is also a hard store policy requirement</td></tr>
                 <tr><th scope="row">No <code>innerHTML</code>, anywhere</th><td>The build fails on it. Every piece of text from a file becomes a text node, so a title containing markup is a title, not markup</td></tr>
                 <tr><th scope="row">Dangerous schemes are refused on import</th><td><code>javascript:</code>, <code>data:</code> and their relatives are never turned into a link or opened, and the report says a tab was skipped rather than dropping it silently</td></tr>
                 <tr><th scope="row">No secrets in an export, by specification</th><td>Cookies, tokens, headers and form data are excluded by the format definition. A pack cannot sign in as you</td></tr>
-                <tr><th scope="row">One file may make a request</th><td>The build fails on any transport anywhere else in the source, so the network surface is eighty lines that a reviewer can read in full</td></tr>
-                <tr><th scope="row">No key ships in the package</th><td>The mail key lives on the relay. A key inside a published extension is a public key, and this project will not ship one</td></tr>
+                <tr><th scope="row">Two files may make a request</th><td>The relay file, to the relay only, and the sync transport, to the sync server only. The build fails on any transport anywhere else in the source, so the network surface is two files a reviewer can read in full</td></tr>
+                <tr><th scope="row">No key ships in the package</th><td>The mail key and the analytics keys live on the relay. A key inside a published extension is a public key, and this project will not ship one</td></tr>
               </tbody>
             </table>
           </div>
@@ -274,6 +274,7 @@
               <li><a href="../privacy/">Privacy policy</a></li>
               <li><a href="../terms/">Terms of use</a></li>
               <li><a href="../cookies/">Cookie notice</a></li>
+              <li hidden><button class="foot-consent" type="button" data-consent-open>Cookie choice</button></li>
               <li><a href="../security/">Security</a></li>
               <li><a href="https://github.com/PalWorks/tabspack/blob/main/LICENSE">Licence</a></li>
             </ul>
@@ -281,7 +282,7 @@
         </div>
         <div class="foot-base">
           <span>&copy; 2026 palworks.ai. TabsPack is free and open source under the GNU AGPL 3.0.</span>
-          <span>This site sets no cookies, loads nothing from anyone else, and measures nothing.</span>
+          <span>This site loads nothing from anyone else and sets no cookies, unless you accept Google Analytics.</span>
         </div>
       </div>
     </footer>

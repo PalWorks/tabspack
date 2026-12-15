@@ -38,7 +38,7 @@
             "name": "Does TabsPack send my tabs anywhere?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. TabsPack requests no host permission when you install it, so it cannot reach any address on the internet. Your tabs are read only when you ask for an export, and they are written to a file on your own machine. TabsPack makes a request only when you ask: a support message you write and press Send on, or, if you choose to sign in, optional sync, which sends your tabs encrypted with a key only your own devices hold, so our server cannot read them. Your browser asks your permission before either happens."
+              "text": "No. Your tabs are read only when you ask for an export or a save, and they stay on your own machine. They leave it only if you choose to sign in to optional sync, which sends them encrypted with a key only your own devices hold, so our server cannot read them. Two other things can be sent: a support message you write and press Send on, and anonymous usage counts, such as how often the popup is opened, which never include an address, title, site or email and which you can turn off in Settings (on Firefox they are off until you turn them on)."
             }
           },
           {
@@ -117,7 +117,7 @@
           <div class="trustbar">
             <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg> Chrome, Edge and Firefox</span>
             <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg> Your tabs stay on your device unless you sync</span>
-            <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg> No account needed, no tracking</span>
+            <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg> No account needed, no ads, no tracking across sites</span>
             <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg> Open, documented file format</span>
           </div>
         </div>
@@ -300,7 +300,8 @@
               <h2>Your tabs stay on this device, unless you choose to sync.</h2>
               <p class="lede" style="margin-bottom: 26px">
                 Not as a policy. As a property of the build: TabsPack asks for no host permission when you
-                install it, so out of the box it cannot reach any address on the internet at all.
+                install it and injects nothing into any page, so it cannot read a site or send your tabs anywhere
+                unless you turn on sync.
               </p>
               <ul class="checklist">
                 <li>
@@ -309,7 +310,7 @@
                 </li>
                 <li>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
-                  <span><b>No analytics, no telemetry, no crash reporting.</b> Nothing counts what you do, because nothing is watching.</span>
+                  <span><b>Anonymous usage counts, and a switch to turn them off.</b> TabsPack counts which features are used, never your tabs, sites or email, through our own relay with no IP address passed on. On Firefox they are off until you turn them on.</span>
                 </li>
                 <li>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
@@ -321,7 +322,7 @@
                 </li>
                 <li>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
-                  <span><b>Requests happen only when you make them.</b> Pressing Send in the Support page sends the message you wrote, with nothing about your tabs in it. Signing in to sync sends your tabs encrypted, unreadable to our server. Your browser asks first, and declining is fine.</span>
+                  <span><b>Your tabs travel only when you choose.</b> Pressing Send in the Support page sends the message you wrote, with nothing about your tabs in it. Signing in to sync sends your tabs encrypted, unreadable to our server. Your browser asks first, and declining is fine.</span>
                 </li>
               </ul>
               <div class="btn-row" style="margin-top: 28px">
@@ -335,8 +336,9 @@
                 <p>
                   The build refuses to compile if anyone adds a network call. <code>scripts/lint.mjs</code> fails
                   on <code>fetch</code>, <code>XMLHttpRequest</code>, <code>EventSource</code>,
-                  <code>WebSocket</code> or <code>importScripts</code> anywhere in the source, with one named
-                  exception: the eighty lines that send a support message and nothing else.
+                  <code>WebSocket</code> or <code>importScripts</code> anywhere in the source, with two named
+                  exceptions, each allowed one fixed address: the relay file, which sends a support message and
+                  the anonymous usage counts, and the sync transport, which sends only encrypted data.
                 </p>
                 <p style="margin-bottom: 0">
                   It also fails on any remote script, font, stylesheet or image. Everything TabsPack loads comes
@@ -436,11 +438,11 @@
             <details>
               <summary>Does TabsPack send my tabs anywhere?</summary>
               <p>
-                No. It asks for no host permission when you install it, so it cannot reach any address on the
-                internet. Your tabs are read only when you ask for an export, and they are written to a file on
-                your own machine. TabsPack makes a request only when you ask: a support message you write and
-                press Send on, or, if you sign in, optional sync, which sends your tabs encrypted so our server
-                cannot read them. Your browser asks your permission before either happens.
+                No. Your tabs are read only when you ask for an export or a save, and they stay on your own
+                machine. They leave it only if you choose to sign in to optional sync, which sends them encrypted
+                so our server cannot read them. Two other things can be sent: a support message you write and
+                press Send on, and anonymous usage counts, which never include an address, title, site or email
+                and which you can turn off in Settings (on Firefox they are off until you turn them on).
               </p>
             </details>
             <details>
@@ -471,8 +473,8 @@
             <details>
               <summary>Is it really free? What is the catch?</summary>
               <p>
-                Everything it does on your machine is free, with no account, and there is nothing to sell because
-                nothing is collected. Optional encrypted sync is free during launch and will later be a paid plan
+                Everything it does on your machine is free, with no account, and nothing is sold: the only thing
+                collected without you sending it is anonymous usage counts, which you can turn off. Optional encrypted sync is free during launch and will later be a paid plan
                 with a free trial. It is published under the GNU AGPL 3.0 and the source is on GitHub. See
                 <a href="pricing/">pricing</a> for the longer answer, including why it is free.
               </p>

@@ -25,13 +25,21 @@ after a crash or after a tab suspender extension is removed.
 - File format: `.tabspack.json`, plain JSON against a published JSON Schema
   whose canonical address resolves:
   https://palworks.github.io/tabspack/schema/tabspack.v1.schema.json
-- Privacy: requests no host permission at install, so it cannot reach any
-  address on the internet. It makes a request only when the user asks: a
-  support message the user writes and presses Send on, or, after the user signs
-  in, optional sync, which sends tabs end to end encrypted with a key the
-  server never sees. Each is gated by the browser's optional-permission prompt.
-- No content scripts, no remote code, no analytics, no telemetry. No account
-  except for optional sync.
+- Privacy: requests no host permission at install and reads no page. Tabs
+  leave the device only after the user signs in to optional sync, which sends
+  them end to end encrypted with a key the server never sees. A support message
+  is sent when the user writes it and presses Send. Both are gated by the
+  browser's optional-permission prompt.
+- Anonymous usage counts, from privacy policy 1.9 (ADR-063): event names from a
+  fixed list with counts as ranges, a random installation number, version,
+  browser family and language; never an address, title, site, email, account
+  or device name. Sent through the project's own relay to PostHog and Google
+  Analytics without the IP address. On by default on Chrome and Edge with a
+  switch in Settings; off by default on Firefox, which asks for consent.
+- No content scripts, no remote code, no crash reporting, no advertising. No
+  account except for optional sync.
+- The website loads Google Analytics only after a visitor presses Accept on
+  its cookie banner (Consent Mode v2, denied by default).
 - An export never contains cookies, session tokens, authorization headers or
   form data. It cannot be used to sign in as the user.
 - Crash recovery, from 1.1.0: a rolling recovery copy of the open tabs and the

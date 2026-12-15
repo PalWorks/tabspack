@@ -54,7 +54,7 @@
             "name": "Does TabsPack send my tabs anywhere?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. TabsPack requests no host permission when you install it, so out of the box it cannot reach any address on the internet at all. Your tabs are read only when you ask for an export, and they are written to a file on your own machine. TabsPack makes a request only when you ask: a support message you write and press Send on, or, if you choose to sign in, optional sync, which sends your tabs encrypted with a key only your own devices hold, so our server cannot read them. Your browser asks your permission before either happens."
+              "text": "No. Your tabs are read only when you ask for an export or a save, and they stay on your own machine. They leave it only if you choose to sign in to optional sync, which sends them encrypted with a key only your own devices hold, so our server cannot read them. Two other things can be sent: a support message you write and press Send on, and anonymous usage counts, such as how often the popup is opened, which never include an address, title, site or email and which you can turn off in Settings (on Firefox they are off until you turn them on)."
             }
           },
           {
@@ -314,7 +314,7 @@
             </details>
             <details>
               <summary>Does TabsPack send my tabs anywhere?</summary>
-              <p>No. TabsPack requests no host permission when you install it, so out of the box it cannot reach any address on the internet at all. Your tabs are read only when you ask for an export, and they are written to a file on your own machine. TabsPack makes a request only when you ask: a support message you write and press Send on, or, if you choose to sign in, optional sync, which sends your tabs encrypted with a key only your own devices hold, so our server cannot read them. Your browser asks your permission before either happens.</p>
+              <p>No. Your tabs are read only when you ask for an export or a save, and they stay on your own machine. They leave it only if you choose to sign in to optional sync, which sends them encrypted with a key only your own devices hold, so our server cannot read them. Two other things can be sent: a support message you write and press Send on, and anonymous usage counts, such as how often the popup is opened, which never include an address, title, site or email and which you can turn off in Settings (on Firefox they are off until you turn them on).</p>
             </details>
             <details>
               <summary>Which browsers does it work in?</summary>
@@ -436,6 +436,7 @@
               <li><a href="../privacy/">Privacy policy</a></li>
               <li><a href="../terms/">Terms of use</a></li>
               <li><a href="../cookies/">Cookie notice</a></li>
+              <li hidden><button class="foot-consent" type="button" data-consent-open>Cookie choice</button></li>
               <li><a href="../security/">Security</a></li>
               <li><a href="https://github.com/PalWorks/tabspack/blob/main/LICENSE">Licence</a></li>
             </ul>
@@ -443,7 +444,7 @@
         </div>
         <div class="foot-base">
           <span>&copy; 2026 palworks.ai. TabsPack is free and open source under the GNU AGPL 3.0.</span>
-          <span>This site sets no cookies, loads nothing from anyone else, and measures nothing.</span>
+          <span>This site loads nothing from anyone else and sets no cookies, unless you accept Google Analytics.</span>
         </div>
       </div>
     </footer>

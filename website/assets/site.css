@@ -2,10 +2,9 @@
  * TabsPack, the site.
  *
  * One stylesheet, no framework, no build step, and nothing loaded from anyone
- * else's server: no font service, no analytics, no tag manager, no embedded
- * player. That is not minimalism for its own sake. The product's whole claim is
- * that it does not phone home, and a marketing site that quietly loads six
- * third party scripts while saying so is the loudest possible contradiction.
+ * else's server: no font service, no embedded player. The one exception since
+ * ADR-063 is Google Analytics, which loads only after a visitor presses Accept
+ * on the cookie banner styled in section 11.
  *
  * Contents
  *   1. Tokens
@@ -943,6 +942,67 @@ td b {
   justify-content: space-between;
   color: var(--ink-3);
   font-size: 0.88rem;
+}
+
+/* The cookie choice, ADR-063: a card at the foot of the screen, both answers the same size and weight. */
+.consent {
+  position: fixed;
+  z-index: 50;
+  inset: auto 12px 12px 12px;
+  max-width: 460px;
+  margin-inline: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-3);
+}
+.consent-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.consent-text {
+  margin: 0 0 12px;
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+.consent-text a {
+  color: var(--brand);
+}
+.consent-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.consent-btn {
+  min-height: 44px;
+  padding-block: 10px;
+}
+.consent-btn:focus-visible,
+.foot-consent:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.foot-consent {
+  display: inline-block;
+  min-height: 40px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.foot-consent:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+@media print {
+  .consent {
+    display: none;
+  }
 }
 
 /* 12. Motion and print ---------------------------------------------------- */

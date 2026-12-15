@@ -187,14 +187,14 @@
             checks enforce, and every one of them is in a public commit.
           </p>
           <ul>
-            <li><strong>No host permissions at install.</strong> The extension cannot reach any address on the internet out of the box.</li>
+            <li><strong>No host permissions at install.</strong> The extension cannot read any site, and it sends your tabs nowhere unless you turn on sync.</li>
             <li><strong>No content scripts.</strong> Nothing of ours runs inside a web page, so nothing of ours can read one.</li>
-            <li><strong>No analytics of any kind.</strong> Not usage counts, not crash reports, not an install ping.</li>
+            <li><strong>Anonymous usage counts, with a switch.</strong> Which features get used, never your tabs, sites or email, sent through our own relay without your IP address. On Firefox they are off until you turn them on.</li>
             <li><strong>No account needed.</strong> Only optional sync asks you to sign in, and what it holds is encrypted with a key only your own devices hold.</li>
             <li><strong>No secrets in an export.</strong> Cookies, tokens, headers and form data are excluded by the format specification, not by the current implementation happening not to include them.</li>
           </ul>
           <p>
-            The build fails if anyone adds a network call, a remote script, a remote font or an
+            The build fails if anyone adds a network call outside the two named files, a remote script, a remote font or an
             <code>innerHTML</code> assignment. That is deliberate: a rule that only lives in a document is a
             rule that gets broken by someone in a hurry, including us.
           </p>
@@ -279,6 +279,7 @@
               <li><a href="../privacy/">Privacy policy</a></li>
               <li><a href="../terms/">Terms of use</a></li>
               <li><a href="../cookies/">Cookie notice</a></li>
+              <li hidden><button class="foot-consent" type="button" data-consent-open>Cookie choice</button></li>
               <li><a href="../security/">Security</a></li>
               <li><a href="https://github.com/PalWorks/tabspack/blob/main/LICENSE">Licence</a></li>
             </ul>
@@ -286,7 +287,7 @@
         </div>
         <div class="foot-base">
           <span>&copy; 2026 palworks.ai. TabsPack is free and open source under the GNU AGPL 3.0.</span>
-          <span>This site sets no cookies, loads nothing from anyone else, and measures nothing.</span>
+          <span>This site loads nothing from anyone else and sets no cookies, unless you accept Google Analytics.</span>
         </div>
       </div>
     </footer>

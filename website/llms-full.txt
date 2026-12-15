@@ -98,8 +98,11 @@ authenticate as the user anywhere.
 
 ## Privacy position, precisely
 
-- The extension declares no host permissions at install. It therefore cannot
-  make any network request when installed.
+- The extension declares no host permissions at install, so it can read no
+  page. The one request it makes without a permission is anonymous usage
+  counts to `https://tabspack-support.palworks.ai/v1/events`, which the relay
+  answers with CORS for any origin, and only while the usage counts switch is
+  on (on by default in Chrome and Edge, off by default in Firefox).
 - There are exactly two optional host permissions it can ever hold:
   `https://tabspack-support.palworks.ai/*`, requested at the moment the user
   presses Send in the Support page, and `https://tabspack-sync.palworks.ai/*`,
@@ -112,15 +115,32 @@ authenticate as the user anywhere.
   so the server stores only what it cannot read. Private windows are never synced.
   Stored on Cloudflare; free during launch.
 - No content scripts are injected into any page, in any browser, ever.
-- No analytics, telemetry, crash reporting, install ping, advertising or
-  tracking of any kind.
+- Anonymous usage counts (privacy policy 1.9, ADR-063): an event name from a
+  fixed list (installed, updated, daily active, popup opened, manager page
+  opened, session saved or opened, export or import done, sync sign in started
+  or done, browser approved, tabs copied or moved, support sent, setting
+  changed, error shown) with a few enumerated properties, tab counts only as
+  ranges (1, 2-5, 6-20, 21-100, 100+), a random installation number that is
+  replaced when the switch goes off and on, extension version, browser family
+  and interface language. Never an address, title, host, email, account id,
+  device or profile name, or free text. Batched every few minutes, dropped on
+  failure, checked against the allow list in the extension and again on the
+  relay, and forwarded to PostHog (no person profile, no GeoIP) and Google
+  Analytics without the sender's IP address. Nothing is queued or sent while
+  the switch is off. Firefox asks for the `technicalAndInteraction` data
+  collection consent before it starts.
+- No crash reporting, advertising or tracking across sites.
+- The website loads Google Analytics `G-DYV9JWXYMP` only after the visitor
+  presses Accept on its cookie banner; Consent Mode v2 defaults to denied and
+  advertising storage stays denied.
 - No account for anything except optional sync.
 - No remote scripts, fonts, stylesheets or images. The content security policy
   pins script-src to the package itself.
 - The build fails if anyone adds `fetch`, `XMLHttpRequest`, `EventSource`,
-  `WebSocket` or `importScripts` anywhere in the source, with one named
-  exception: `fetch` in `src/core/relay.ts`, the single file that sends a
-  support message.
+  `WebSocket` or `importScripts` anywhere in the source, with two named
+  exceptions, each pinned to one origin: `fetch` in `src/core/relay.ts`, which
+  sends a support message and the anonymous usage counts to the relay, and
+  `fetch` in `src/core/sync/transport.ts`, which talks to the sync server.
 - A support message contains four fields: subject, body, an optional reply
   address, and an always-empty honeypot. No tab address, title or count is ever
   in it, which two automated tests assert.
