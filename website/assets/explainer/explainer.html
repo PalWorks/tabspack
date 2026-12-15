@@ -5,14 +5,14 @@
 <meta name="robots" content="noindex" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>TabsPack Explainer</title>
-<meta name="description" content="A sixteen second animation of what TabsPack does: pack every open tab into one file, open it in any browser, and get every window, group and pinned tab back." />
+<meta name="description" content="A twenty second animation of what TabsPack does: pack every open tab into one file, open it in any browser, get every window, group and pinned tab back, or sync your tabs between browsers, end to end encrypted." />
 <!--
   The TabsPack explainer.
 
   One self-contained page. The fonts are in ./fonts and the mark is ../icon.png,
   so nothing is fetched from anywhere else, which is the same rule the site keeps.
 
-  The whole animation is one timeline of sixteen seconds. Every element has a
+  The whole animation is one timeline of 19.6 seconds. Every element has a
   single Web Animations track spanning the full timeline, driven by one clock, so
   any instant can be rendered exactly: window.tabspackExplainer.seek(ms). The
   store art pipeline uses that to render stills, and a video can be rendered the
@@ -31,12 +31,13 @@
 @font-face { font-family: "JBMono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
 
 :root {
-  --signal: #2563ff;
-  --violet: #5b3df5;
+  --signal: #4f46e5;
+  --deep: #26216b;
+  --accent: #f59e0b;
   --paper: #ffffff;
   --ink: #0f1b3d;
   --ink-2: #4a5578;
-  --mist: #e8edff;
+  --mist: #e9e8fb;
   --amber: #fbbf24;
   --tangerine: #fb923c;
   --leaf: #34d399;
@@ -96,7 +97,7 @@ body {
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 30px 80px -30px rgb(20 30 90 / 45%), 0 2px 6px rgb(20 30 90 / 12%);
-  background: var(--signal);
+  background: var(--deep);
 }
 .stage {
   position: absolute;
@@ -105,9 +106,9 @@ body {
   transform-origin: 0 0;
   overflow: hidden;
   background:
-    radial-gradient(900px 600px at 78% 12%, rgb(255 255 255 / 16%), transparent 60%),
-    radial-gradient(700px 500px at 8% 100%, rgb(20 10 90 / 35%), transparent 70%),
-    linear-gradient(135deg, var(--signal) 0%, #3b4cf8 55%, var(--violet) 100%);
+    radial-gradient(900px 620px at 84% 6%, rgb(129 140 248 / 30%), transparent 62%),
+    radial-gradient(700px 480px at 2% 104%, rgb(245 158 11 / 16%), transparent 70%),
+    linear-gradient(140deg, #3730a3 0%, #26216b 58%, #1b1748 100%);
   font-family: var(--body);
   color: var(--paper);
 }
@@ -115,7 +116,9 @@ body {
 .stage .caption > *, .stage .file .json *, .stage .end .chips > * { position: static; }
 
 /* Captions ------------------------------------------------------------ */
-.caption { left: 72px; top: 232px; width: 360px; opacity: 0; }
+.caption { left: 72px; top: 214px; width: 360px; opacity: 0; }
+/* The amber active-tab line from the mark, over each headline. */
+.caption .rule { display: block; width: 64px; height: 6px; border-radius: 3px; background: var(--accent); margin: 0 0 22px; }
 .caption h2 {
   margin: 0 0 18px;
   font-family: var(--display);
@@ -129,7 +132,7 @@ body {
   margin: 0;
   font-size: 19px;
   line-height: 1.45;
-  color: rgb(255 255 255 / 82%);
+  color: rgb(255 255 255 / 84%);
   max-width: 330px;
 }
 .caption .names { font-family: var(--mono); font-size: 15px; letter-spacing: 0.02em; color: rgb(255 255 255 / 90%); margin-top: 16px; }
@@ -146,11 +149,11 @@ body {
 .win .bar { left: 0; top: 0; right: 0; height: 46px; border-radius: 18px 18px 0 0; background: var(--mist); }
 .dot { width: 11px; height: 11px; border-radius: 50%; top: 18px; }
 .dot.r { left: 18px; background: #ff5f57; } .dot.y { left: 35px; background: #febc2e; } .dot.g { left: 52px; background: #28c840; }
-.win .addr { left: 16px; right: 16px; top: 56px; height: 30px; border-radius: 15px; background: #f1f4fd; }
-.win .addr i { left: 16px; top: 11px; width: 190px; height: 8px; border-radius: 4px; background: #d5dcf2; }
+.win .addr { left: 16px; right: 16px; top: 56px; height: 30px; border-radius: 15px; background: #f2f2fc; }
+.win .addr i { left: 16px; top: 11px; width: 190px; height: 8px; border-radius: 4px; background: #d8d7f2; }
 .sk { left: 44px; height: 12px; border-radius: 6px; background: #edf0f8; }
 .win .page-live { left: 32px; top: 112px; width: 676px; height: 380px; border-radius: 14px; opacity: 0;
-  background: linear-gradient(160deg, #eef3ff, #f8f5ff); }
+  background: linear-gradient(160deg, #eeeefe, #f8f5ff); }
 .page-live .hero-block { left: 28px; top: 28px; width: 300px; height: 150px; border-radius: 12px;
   background: linear-gradient(135deg, var(--leaf), #10b981); }
 .page-live .l1 { left: 356px; top: 40px; width: 260px; height: 16px; border-radius: 8px; background: #cfd7f1; }
@@ -159,7 +162,7 @@ body {
 .win .tag {
   right: 20px; bottom: 16px;
   font-family: var(--mono); font-size: 13px; color: var(--ink-2);
-  background: #f1f4fd; border-radius: 999px; padding: 6px 12px; opacity: 0;
+  background: #f2f2fc; border-radius: 999px; padding: 6px 12px; opacity: 0;
 }
 
 /* Tabs. Each one is a stage element, not a child of a window, because it has to
@@ -168,21 +171,21 @@ body {
   left: 0; top: 0;
   width: 22px; height: 30px;
   border-radius: 8px 8px 3px 3px;
-  background: #dfe6ff;
-  box-shadow: inset 0 0 0 1px rgb(37 99 255 / 10%);
+  background: #e2e1fc;
+  box-shadow: inset 0 0 0 1px rgb(79 70 229 / 12%);
   opacity: 0;
   transform-origin: 50% 100%;
   overflow: hidden;
 }
 .tab .fav { left: 6px; top: 10px; width: 10px; height: 10px; border-radius: 3px; }
-.tab .ttl { left: 22px; top: 12px; height: 6px; border-radius: 3px; background: #b9c4e8; width: 40px; opacity: 0; }
+.tab .ttl { left: 22px; top: 12px; height: 6px; border-radius: 3px; background: #bcbbe6; width: 40px; opacity: 0; }
 .tab .card-face { inset: 0; opacity: 0; }
 .tab .card-face .band { left: 0; top: 0; right: 0; height: 30px; }
 .tab .card-face .cl1 { left: 16px; top: 46px; width: 60%; height: 9px; border-radius: 5px; background: rgb(15 27 61 / 14%); }
 .tab .card-face .cl2 { left: 16px; top: 64px; width: 42%; height: 9px; border-radius: 5px; background: rgb(15 27 61 / 9%); }
 .tab .moon { right: 5px; top: 8px; width: 12px; height: 12px; opacity: 0; }
 .tab .moon svg { position: static; display: block; }
-.tab .glow { inset: 0; border-radius: inherit; background: var(--paper); box-shadow: 0 4px 14px rgb(37 99 255 / 28%); opacity: 0; }
+.tab .glow { inset: 0; border-radius: inherit; background: var(--paper); box-shadow: 0 4px 14px rgb(79 70 229 / 30%); opacity: 0; }
 .tab .glow + .fav, .tab .glow ~ .fav { z-index: 1; }
 
 .chip {
@@ -225,6 +228,34 @@ body {
   font: 650 19px/1 var(--body); letter-spacing: -0.005em; color: #fff; opacity: 0;
 }
 
+/* Sync: two devices, the same tabs, through a lock ------------------ */
+.dev {
+  left: 0; top: 0; width: 300px; height: 200px; border-radius: 16px;
+  background: var(--paper); opacity: 0;
+  box-shadow: 0 30px 60px -22px rgb(10 12 60 / 60%);
+}
+.dev .mbar { left: 0; top: 0; right: 0; height: 30px; border-radius: 16px 16px 0 0; background: var(--mist); }
+.dev .dot { top: 11px; width: 8px; height: 8px; }
+.dev .dot.r { left: 12px; } .dev .dot.y { left: 24px; } .dev .dot.g { left: 36px; }
+.dev .ln { left: 18px; height: 9px; border-radius: 5px; background: #edeef8; }
+.pill {
+  left: 0; top: 0; width: 40px; height: 22px; border-radius: 7px 7px 3px 3px;
+  background: #e2e1fc; box-shadow: inset 0 0 0 1px rgb(79 70 229 / 12%);
+}
+.pill i { left: 7px; top: 6px; width: 10px; height: 10px; border-radius: 3px; }
+.fly { opacity: 0; transform-origin: 50% 50%; }
+.dev-label {
+  left: 0; top: 0; width: 300px; text-align: center;
+  font: 650 19px/1 var(--body); letter-spacing: -0.005em; color: #fff; opacity: 0;
+}
+.link { left: 780px; top: 335px; width: 120px; height: 0; border-top: 2px dashed rgb(255 255 255 / 50%); opacity: 0; }
+.lock {
+  left: 808px; top: 304px; width: 64px; height: 64px; border-radius: 50%;
+  background: var(--accent); opacity: 0; transform-origin: 50% 50%;
+  box-shadow: 0 16px 34px -10px rgb(10 12 60 / 60%), 0 0 0 6px rgb(245 158 11 / 22%);
+}
+.lock svg { left: 18px; top: 17px; }
+
 /* End card ------------------------------------------------------------ */
 .end { left: 0; top: 0; width: 1280px; height: 720px; opacity: 0; }
 .end .mark { left: 574px; top: 172px; width: 132px; height: 132px; filter: drop-shadow(0 24px 40px rgb(10 12 60 / 45%)); }
@@ -263,7 +294,7 @@ body {
    page gives it no room below, so the one control sits over the art. The page
    background is the stage colour so a rounding pixel never shows white. */
 .toggle { display: none; }
-html.embed, html.embed body { background: var(--signal); }
+html.embed, html.embed body { background: var(--deep); }
 html.embed body { display: block; min-height: 0; padding: 0; }
 html.embed .player { width: 100%; position: relative; }
 html.embed .viewport { border-radius: 0; box-shadow: none; }
@@ -287,13 +318,14 @@ html.embed .toggle svg[hidden] { display: none; }
 </head>
 <body>
 <main class="player">
-  <div class="viewport" id="viewport" role="img" aria-label="Animation: a browser crowded with tabs packs them into one TabsPack file, the file opens in Chrome, Edge or Firefox, and every window, group and pinned tab comes back.">
+  <div class="viewport" id="viewport" role="img" aria-label="Animation: a browser crowded with tabs packs them into one TabsPack file, the file opens in Chrome, Edge or Firefox, and every window, group and pinned tab comes back. Then the same tabs sync from one browser to another, end to end encrypted.">
     <div class="stage" id="stage" aria-hidden="true">
 
-      <div class="caption" id="c1"><h2>Too many tabs to close?</h2><p>83 tabs across four windows, and every one of them is something you meant to come back to.</p></div>
-      <div class="caption" id="c2"><h2>Pack them into one file.</h2><p>Every window, in order, with its pinned tabs and its groups. One click.</p></div>
-      <div class="caption" id="c3"><h2>Open it in any browser.</h2><p>The same file and the same session, wherever you happen to be working.</p></div>
-      <div class="caption" id="c4"><h2>Everything comes back.</h2><p>Windows, order, pinned tabs, and groups with their names and colours. Tabs wake only when you click them.</p></div>
+      <div class="caption" id="c1"><i class="rule"></i><h2>Too many tabs to close?</h2><p>83 tabs across four windows, and every one of them is something you meant to come back to.</p></div>
+      <div class="caption" id="c2"><i class="rule"></i><h2>Pack them into one file.</h2><p>Every window, in order, with its pinned tabs and its groups. One click.</p></div>
+      <div class="caption" id="c3"><i class="rule"></i><h2>Open it in any browser.</h2><p>The same file and the same session, wherever you happen to be working.</p></div>
+      <div class="caption" id="c4"><i class="rule"></i><h2>Everything comes back.</h2><p>Windows, order, pinned tabs, and groups with their names and colours. Tabs wake only when you click them.</p></div>
+      <div class="caption" id="c5"><i class="rule"></i><h2>Or sync them, encrypted.</h2><p>Optional sync, end to end encrypted. See every device's tabs on one page, and copy or move them across.</p></div>
 
       <div class="win" id="win">
         <div class="bar"></div>
@@ -323,13 +355,21 @@ html.embed .toggle svg[hidden] { display: none; }
       <div class="mini-label" id="l2">Edge</div>
       <div class="mini-label" id="l3">Firefox</div>
 
+      <div class="dev" id="dA"><div class="mbar"></div><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="ln" style="top:80px;width:220px"></span><span class="ln" style="top:102px;width:170px"></span><span class="ln" style="top:124px;width:240px"></span><span class="ln" style="top:146px;width:140px"></span></div>
+      <div class="dev" id="dB"><div class="mbar"></div><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="ln" style="top:80px;width:200px"></span><span class="ln" style="top:102px;width:240px"></span><span class="ln" style="top:124px;width:160px"></span><span class="ln" style="top:146px;width:210px"></span></div>
+      <div class="dev-label" id="lA">Chrome · laptop</div>
+      <div class="dev-label" id="lB">Firefox · desktop</div>
+      <div class="link" id="link"></div>
+      <div id="flies"></div>
+      <div class="lock" id="lock"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1b1748" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#1b1748"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+
       <div class="file" id="file">
         <div class="fan">
           <b style="left:36px;background:var(--grape);transform:rotate(8deg)"></b>
           <b style="left:24px;background:var(--leaf);transform:rotate(4deg)"></b>
           <b style="left:12px;background:var(--tangerine)"></b>
         </div>
-        <div class="glyph"><svg width="46" height="56" viewBox="0 0 46 56" fill="none"><path d="M6 2h24l14 14v34a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="#eef2ff" stroke="#2563ff" stroke-width="2.5"/><path d="M30 2v10a4 4 0 0 0 4 4h10" stroke="#2563ff" stroke-width="2.5"/><path d="M13 32h20M13 40h14" stroke="#2563ff" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+        <div class="glyph"><svg width="46" height="56" viewBox="0 0 46 56" fill="none"><path d="M6 2h24l14 14v34a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="#eef2ff" stroke="#4f46e5" stroke-width="2.5"/><path d="M30 2v10a4 4 0 0 0 4 4h10" stroke="#4f46e5" stroke-width="2.5"/><path d="M13 32h20M13 40h14" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round"/></svg></div>
         <div class="name">research.tabspack.json</div>
         <div class="meta">4 windows · 83 tabs · 5 groups</div>
         <div class="json">{ <em>"format"</em>: "tabspack",
@@ -340,8 +380,8 @@ html.embed .toggle svg[hidden] { display: none; }
       <div class="end" id="end">
         <img class="mark" src="../img/icon-128.png" alt="" />
         <div class="word">TabsPack</div>
-        <div class="line">Export your tabs. Restore them anywhere.</div>
-        <div class="chips"><span>Free</span><span>Open source</span><span>Your tabs never leave this device</span></div>
+        <div class="line">Your tabs, in every browser.</div>
+        <div class="chips"><span>Free</span><span>Open source</span><span>Encrypted sync</span></div>
       </div>
     </div>
   </div>
@@ -349,8 +389,8 @@ html.embed .toggle svg[hidden] { display: none; }
   <div class="controls">
     <button type="button" id="play" aria-label="Pause">Pause</button>
     <button type="button" id="replay">Replay</button>
-    <input type="range" id="scrub" min="0" max="16000" step="10" value="0" aria-label="Position in the animation" />
-    <span class="time" id="time">0.0 / 16.0 s</span>
+    <input type="range" id="scrub" min="0" max="19600" step="10" value="0" aria-label="Position in the animation" />
+    <span class="time" id="time">0.0 / 19.6 s</span>
   </div>
   <button type="button" class="toggle" id="toggle" aria-label="Pause the animation">
     <svg class="i-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
@@ -361,7 +401,7 @@ html.embed .toggle svg[hidden] { display: none; }
 
 <script>
 (() => {
-  const T = 16000;
+  const T = 19600;
   const params = new URLSearchParams(location.search);
   const embed = params.has("embed");
   if (embed) document.documentElement.classList.add("embed");
@@ -405,6 +445,7 @@ html.embed .toggle svg[hidden] { display: none; }
   cap("c2", 3500, 6500);
   cap("c3", 6800, 9600);
   cap("c4", 9900, 12500);
+  cap("c5", 13100, 16200);
 
   /* The window: in, faint while its tabs are packed, out, then back from
      the browser the file was opened in, now restored. */
@@ -555,13 +596,71 @@ html.embed .toggle svg[hidden] { display: none; }
     ]);
   });
 
-  /* End card --------------------------------------------------------- */
+  /* Sync -------------------------------------------------------------- */
+  /* Two devices side by side. The tabs in the first one are copied, one by
+     one, through the lock into the second: optional sync, end to end
+     encrypted. Everything leaves together at SYNC_OUT. */
+  const SYNC_OUT = 16200;
+  const DEV = [{ x: 480, y: 236, id: "A", at: 13300 }, { x: 900, y: 236, id: "B", at: 13450 }];
+  const PILLS = 5;
+  const pillX = (d, k) => d.x + 14 + k * 46, pillY = (d) => d.y + 38;
+  const pill = (color) => `<i style="background:${color}"></i>`;
+  DEV.forEach((d) => {
+    const el = document.getElementById(`d${d.id}`);
+    // The first device already has its tabs; the second gets them as they arrive.
+    if (d.id === "A") for (let k = 0; k < PILLS; k += 1) {
+      const p = document.createElement("span");
+      p.className = "pill";
+      p.style.left = px(14 + k * 46); p.style.top = px(38);
+      p.innerHTML = pill(COLORS[k % COLORS.length]);
+      el.appendChild(p);
+    }
+    track(el, [
+      [0, { opacity: 0, transform: `translate(${d.x}px, ${d.y + 30}px)` }],
+      [d.at, { opacity: 0, transform: `translate(${d.x}px, ${d.y + 30}px)` }],
+      [d.at + 600, { opacity: 1, transform: `translate(${d.x}px, ${d.y}px)` }],
+      [SYNC_OUT, { opacity: 1, transform: `translate(${d.x}px, ${d.y}px)` }, OUT],
+      [SYNC_OUT + 500, { opacity: 0, transform: `translate(${d.x}px, ${d.y + 30}px)` }],
+    ]);
+    track(document.getElementById(`l${d.id}`), [
+      [0, { opacity: 0, transform: `translate(${d.x}px, ${d.y + 232}px)` }],
+      [d.at + 150, { opacity: 0, transform: `translate(${d.x}px, ${d.y + 232}px)` }],
+      [d.at + 650, { opacity: 1, transform: `translate(${d.x}px, ${d.y + 220}px)` }],
+      [SYNC_OUT, { opacity: 1, transform: `translate(${d.x}px, ${d.y + 220}px)` }, OUT],
+      [SYNC_OUT + 400, { opacity: 0, transform: `translate(${d.x}px, ${d.y + 228}px)` }],
+    ]);
+  });
+  const lockShut = { opacity: 0, transform: "scale(0.6)" }, lockOn = { opacity: 1, transform: "scale(1)" };
+  track(document.getElementById("lock"), [[0, lockShut], [14000, lockShut], [14400, lockOn, SPRING], [SYNC_OUT, lockOn, OUT], [SYNC_OUT + 400, lockShut]]);
+  track(document.getElementById("link"), [[0, { opacity: 0 }], [14000, { opacity: 0 }], [14400, { opacity: 1 }], [SYNC_OUT, { opacity: 1 }], [SYNC_OUT + 400, { opacity: 0 }]]);
+  const flies = document.getElementById("flies");
+  for (let k = 0; k < PILLS; k += 1) {
+    const f = document.createElement("span");
+    f.className = "pill fly";
+    f.innerHTML = pill(COLORS[k % COLORS.length]);
+    flies.appendChild(f);
+    const go = 14400 + k * 140;
+    const from = tf(pillX(DEV[0], k), pillY(DEV[0]), 0, 1);
+    const via = tf(840 - 20, 336 - 11, 0, 0.7);
+    const to = tf(pillX(DEV[1], k), pillY(DEV[1]), 0, 1);
+    track(f, [
+      [0, { opacity: 0, transform: from }],
+      [go, { opacity: 0, transform: from }],
+      [go + 80, { opacity: 1, transform: from }],
+      [go + 400, { opacity: 1, transform: via }],
+      [go + 780, { opacity: 1, transform: to }, SPRING],
+      [SYNC_OUT, { opacity: 1, transform: to }, OUT],
+      [SYNC_OUT + 300, { opacity: 0, transform: tf(pillX(DEV[1], k), pillY(DEV[1]) + 18, 0, 1) }],
+    ]);
+  }
+
+  /* End card ---------------------------------------------------------- */
   const end = document.getElementById("end");
-  track(end, [[0, { opacity: 0 }], [13100, { opacity: 0 }], [13500, { opacity: 1 }], [15600, { opacity: 1 }], [16000, { opacity: 0 }]]);
-  track(end.querySelector(".mark"), [[0, { transform: "scale(0.7) rotate(-8deg)" }], [13100, { transform: "scale(0.7) rotate(-8deg)" }], [13800, { transform: "scale(1) rotate(0deg)" }, SPRING]]);
-  track(end.querySelector(".word"), [[0, { opacity: 0, transform: "translateY(16px)" }], [13350, { opacity: 0, transform: "translateY(16px)" }], [13900, { opacity: 1, transform: "translateY(0px)" }]]);
-  track(end.querySelector(".line"), [[0, { opacity: 0, transform: "translateY(14px)" }], [13600, { opacity: 0, transform: "translateY(14px)" }], [14150, { opacity: 1, transform: "translateY(0px)" }]]);
-  end.querySelectorAll(".chips span").forEach((s, k) => track(s, [[0, { opacity: 0, transform: "translateY(10px)" }], [13900 + k * 150, { opacity: 0, transform: "translateY(10px)" }], [14350 + k * 150, { opacity: 1, transform: "translateY(0px)" }]]));
+  track(end, [[0, { opacity: 0 }], [16700, { opacity: 0 }], [17100, { opacity: 1 }], [19200, { opacity: 1 }], [19600, { opacity: 0 }]]);
+  track(end.querySelector(".mark"), [[0, { transform: "scale(0.7) rotate(-8deg)" }], [16700, { transform: "scale(0.7) rotate(-8deg)" }], [17400, { transform: "scale(1) rotate(0deg)" }, SPRING]]);
+  track(end.querySelector(".word"), [[0, { opacity: 0, transform: "translateY(16px)" }], [16950, { opacity: 0, transform: "translateY(16px)" }], [17500, { opacity: 1, transform: "translateY(0px)" }]]);
+  track(end.querySelector(".line"), [[0, { opacity: 0, transform: "translateY(14px)" }], [17200, { opacity: 0, transform: "translateY(14px)" }], [17750, { opacity: 1, transform: "translateY(0px)" }]]);
+  end.querySelectorAll(".chips span").forEach((s, k) => track(s, [[0, { opacity: 0, transform: "translateY(10px)" }], [17500 + k * 150, { opacity: 0, transform: "translateY(10px)" }], [17950 + k * 150, { opacity: 1, transform: "translateY(0px)" }]]));
 
   /* The clock -------------------------------------------------------- */
   const play = document.getElementById("play");
@@ -609,7 +708,7 @@ html.embed .toggle svg[hidden] { display: none; }
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.fonts.ready.then(() => {
     if (still !== null) { setPlaying(false); seek(Number(still)); document.body.dataset.ready = "1"; return; }
-    if (calm) { choose(false); seek(14800); document.getElementById("note").hidden = false; }
+    if (calm) { choose(false); seek(18400); document.getElementById("note").hidden = false; }
     else seek(0);
     document.body.dataset.ready = "1";
     requestAnimationFrame(tick);

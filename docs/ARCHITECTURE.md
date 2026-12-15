@@ -131,7 +131,8 @@ src/
 _locales/
   en/messages.json        every string the interface shows
 assets/
-  icon.png                the mark, 512 px, rendered down by scripts/gen-assets.mjs
+  icon.svg, icon-16.svg   the T mark and its 16 px cut (ADR-065), drawn at every size by scripts/gen-assets.mjs
+  icon.png                the mark at 512 px, generated, read by the store art and the social card
   icons/, store/          generated, never hand edited
 schema/
   tabspack.v1.schema.json generated, never hand edited, and published by

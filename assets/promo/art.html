@@ -9,10 +9,11 @@
   ?tile=small or ?tile=icon, at the asset's exact pixel size, and photographs it.
 
   The interface inside every screenshot is a capture of the real extension, from
-  ./captures/. Nothing here draws a fake version of the product. What is drawn
-  here is the frame around it: the field, the words, the browser chrome, and the
-  fan of tab cards from the mark, which is the one device every asset shares so
-  the five screenshots read as a set in the store's carousel.
+  ./captures/ (light theme, 2x). Nothing here draws a fake version of the
+  product. What is drawn here is the frame around it: the indigo field of the
+  T mark (ADR-065), the words, the browser chrome, and the amber "active tab"
+  line from the mark, which every asset carries so the five screenshots read
+  as a set in the store's carousel. Copy matches store_listing.md.
 -->
 <style>
 @font-face { font-family: "Bricolage"; src: url("fonts/bricolage-grotesque.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
@@ -20,8 +21,8 @@
 @font-face { font-family: "JBMono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
 
 :root {
-  --signal: #2563ff;
-  --violet: #5b3df5;
+  --signal: #4f46e5;
+  --violet: #312e81;
   --paper: #ffffff;
   --ink: #0f1b3d;
   --ink-2: #4a5578;
@@ -41,15 +42,15 @@ body { font-family: var(--body); color: var(--paper); background: transparent; }
 .field {
   position: absolute; inset: 0; overflow: hidden;
   background:
-    radial-gradient(900px 620px at 82% 8%, rgb(255 255 255 / 16%), transparent 60%),
-    radial-gradient(760px 520px at 4% 104%, rgb(20 10 90 / 38%), transparent 70%),
-    linear-gradient(135deg, var(--signal) 0%, #3b4cf8 55%, var(--violet) 100%);
+    radial-gradient(900px 620px at 84% 6%, rgb(129 140 248 / 30%), transparent 62%),
+    radial-gradient(700px 480px at 2% 104%, rgb(245 158 11 / 16%), transparent 70%),
+    linear-gradient(140deg, #3730a3 0%, #26216b 58%, #1b1748 100%);
 }
 
 /* Copy ---------------------------------------------------------------- */
 .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; justify-content: center; }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 34px; }
-.brand img { width: 40px; height: 40px; }
+.brand img { width: 44px; height: 44px; }
 .brand span { font: 700 22px/1 var(--body); letter-spacing: -0.01em; color: rgb(255 255 255 / 92%); }
 h1 {
   font-family: var(--display); font-weight: 760; font-variation-settings: "opsz" 96;
@@ -216,102 +217,92 @@ h1.long { font-size: 54px; }
     root.appendChild(el("div", { class: "label", style: { left: px(x), top: px(y + 152) } }, label));
   }
 
+  /* The amber active-tab line from the mark, under a headline. */
+  const rule = '<i style="display:block;width:64px;height:6px;border-radius:3px;background:#f59e0b;margin:0 0 26px"></i>';
+  function copyRuled(headline, sub, extra = "") {
+    const long = headline.replace(/<[^>]+>/g, "").length > 26 ? ' class="long"' : "";
+    root.appendChild(el("div", { class: "copy" }, `<div class="brand"><img src="../icon.png" alt=""><span>TabsPack</span></div>${rule}<h1${long}>${headline}</h1><p class="sub">${sub}</p>${extra}`));
+  }
+  /* A crop of a 2x capture, with the frame centred on the canvas's height. */
+  function framedCrop(src, crop, opts = {}) {
+    const frameW = opts.width || 700, x = opts.x || 520, maxH = opts.maxH || 600;
+    const scale = frameW / crop.w;
+    const c = { ...crop };
+    const cut = c.h * scale > maxH;
+    if (cut) c.h = maxH / scale;
+    const node = shot(src, c, scale, opts.pageWidth || META.managerWidth || 1200);
+    if (cut) node.classList.add("fade");
+    const top = Math.round((800 - (44 + c.h * scale)) / 2);
+    device(x, top, node);
+    return { x, top: top + 44, scale, crop: c };
+  }
+  const pad = (box, p = 16) => ({ x: box.x - p, y: box.y - p, w: box.width + p * 2, h: box.height + p * 2 });
+
   /* The five screenshots ------------------------------------------------ */
   const SLIDES = {
     1() {
-      copy("Your tabs,<br>on every device.", "Save your open tabs, and see the tabs of your other browsers and computers, one click from the toolbar.");
-      fan(640, 132, 5, 8);
-      // A crowded browser behind the popup, drawn, because the popup is what
-      // is captured and a popup floating in blue says nothing about tabs.
-      const back = el("div", { class: "device", style: { left: px(560), top: px(150), width: px(660), height: px(520) } });
-      const strip = Array.from({ length: 22 }, (_, i) => `<s style="display:block;width:22px;height:28px;border-radius:7px 7px 3px 3px;background:#dfe6ff;position:relative"><em style="position:absolute;left:6px;top:9px;width:10px;height:10px;border-radius:3px;background:${COLORS[i % 5]}"></em></s>`).join("");
-      back.innerHTML = `<div class="bar" style="gap:7px"><i></i><i></i><i></i><div style="display:flex;gap:3px;margin-left:14px;align-self:flex-end;padding-bottom:4px">${strip}</div></div>
-        <div style="padding:22px 28px"><div style="height:30px;border-radius:15px;background:#f1f4fd;margin-bottom:26px"></div>
-        <div style="height:12px;width:60%;border-radius:6px;background:#edf0f8;margin-bottom:14px"></div><div style="height:12px;width:78%;border-radius:6px;background:#edf0f8;margin-bottom:14px"></div>
-        <div style="height:160px;border-radius:14px;background:#f3f5fb;margin:22px 0"></div><div style="height:12px;width:66%;border-radius:6px;background:#edf0f8"></div></div>`;
+      copyRuled("Your tabs,<br>on every device.", "See what is open in your other browsers and computers, one click from the toolbar, and open any tab here.");
+      // A browser behind the popup, drawn, because a popup floating in colour says nothing about tabs.
+      const back = el("div", { class: "device", style: { left: px(560), top: px(130), width: px(660), height: px(540) } });
+      const strip = Array.from({ length: 18 }, (_, i) => `<s style="display:block;width:26px;height:28px;border-radius:7px 7px 3px 3px;background:${i === 4 ? "#ffffff" : "#e0e7ff"};position:relative"><em style="position:absolute;left:8px;top:9px;width:10px;height:10px;border-radius:3px;background:${COLORS[i % 5]}"></em></s>`).join("");
+      back.innerHTML = `<div class="bar" style="gap:7px"><i></i><i></i><i></i><div style="display:flex;gap:3px;margin-left:14px;align-self:flex-end;padding-bottom:0">${strip}</div></div>
+        <div style="padding:22px 28px"><div style="height:30px;border-radius:15px;background:#eef2ff;margin-bottom:26px"></div>
+        <div style="height:12px;width:60%;border-radius:6px;background:#eef0f8;margin-bottom:14px"></div><div style="height:12px;width:78%;border-radius:6px;background:#eef0f8;margin-bottom:14px"></div>
+        <div style="height:170px;border-radius:14px;background:#f3f4fb;margin:22px 0"></div><div style="height:12px;width:66%;border-radius:6px;background:#eef0f8"></div></div>`;
       root.appendChild(back);
-      const pop = el("div", { class: "device", style: { left: px(760), top: px(250), borderRadius: "16px" } });
-      const p = el("img", { src: "captures/popup.png", alt: "" });
-      p.style.width = px(430); p.style.display = "block";
+      const h = (META.popup && META.popup.height) || 500;
+      const w = 400, ph = Math.round(h * (w / 360));
+      const pop = el("div", { class: "device", style: { left: px(800), top: px(Math.max(60, Math.round((800 - ph) / 2) + 20)), borderRadius: "16px" } });
+      const p = el("img", { src: "captures/popup-light.png", alt: "" });
+      p.style.width = px(w); p.style.display = "block";
       pop.appendChild(p);
       root.appendChild(pop);
     },
     2() {
-      copy("Everything comes back.", "Windows, tab order, pinned tabs, and groups with their names and colours. See all of it before a single tab opens.");
-      framed("import.png", META.import.card, { fullPage: true, maxH: 600 });
+      copyRuled("Every tab on every device, on one page.", "Your open windows, your other browsers and computers, recent sessions and saved ones. Grouped by computer and profile.");
+      framedCrop("sessions-light.png", pad(META.open.card), { maxH: 620, width: 720, x: 500 });
     },
     3() {
-      copy("Take it to any browser.", "Pack a session in one browser and open it in another. The same file works in Chrome, Edge and Firefox.");
-      fileCard(735, 96);
-      mini(560, 380, "Chrome");
-      mini(800, 380, "Edge");
-      mini(1040, 380, "Firefox");
-      // The restore's own sentence, cropped to its text.
-      const r = META.restore.text;
-      const w = Math.ceil(r.width + 10), h = Math.ceil(r.height);
-      const t = el("div", { class: "toast" });
-      t.appendChild(shot("restored.png", { x: 0, y: 0, w, h }, 1.15, r.full));
-      t.style.left = px(900 - (w * 1.15 + 40) / 2);
-      t.style.top = px(612);
-      root.appendChild(t);
-      // An arc from the file to the browsers, drawn once rather than three times.
-      const svg = el("div", { style: { position: "absolute", left: "0", top: "0" } }, `<svg width="1280" height="800" viewBox="0 0 1280 800" fill="none"><path d="M790 306 C 720 340, 665 350, 660 376" stroke="rgb(255 255 255 / 55%)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/><path d="M900 306 L 900 376" stroke="rgb(255 255 255 / 55%)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/><path d="M1010 306 C 1080 340, 1135 350, 1140 376" stroke="rgb(255 255 255 / 55%)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/></svg>`);
-      root.insertBefore(svg, root.firstChild);
+      copyRuled("Copy or move tabs between browsers.", "Tick some tabs and send them to any window, on this computer or another. A move closes the original only once the copy has arrived.");
+      const bar = META.copy.bar, menu = META.copy.menu || bar;
+      const top = Math.min(menu.y, bar.y) - 70, bottom = Math.max(menu.y + menu.height, bar.y + bar.height) + 18;
+      const left = Math.min(menu.x, bar.x) - 24, right = Math.max(menu.x + menu.width, bar.x + bar.width) + 24;
+      framedCrop("copy-light.png", { x: left, y: top, w: right - left, h: bottom - top }, { maxH: 650, width: 700, x: 520 });
     },
     4() {
-      copy("Find the tabs you forgot.", "See how long since you opened each tab, and leave the stale ones out. Pinned tabs are always kept.");
-      const f = framed("export.png", META.export.card, { maxH: 640 });
-      const a = META.export.ageText;
-      const ax = f.x + (a.x - f.crop.x) * f.scale - 10, ay = f.top + (a.y - f.crop.y) * f.scale - 8;
-      const aw = a.width * f.scale + 20, ah = a.height * f.scale + 16;
-      root.appendChild(el("div", { class: "ring", style: { left: px(ax), top: px(ay), width: px(aw), height: px(ah) } }));
-      // The line sits just above the export button, so the flag goes above it.
-      root.appendChild(el("div", { class: "flag", style: { left: px(ax + 6), top: px(ay - 46) } }, "How long since you last opened them"));
+      copyRuled("Everything comes back.", "Every window and every tab, in order. Open a saved session in this browser or another, and the tabs wait asleep until you click them.");
+      const c = META.saved.card;
+      framedCrop("saved-light.png", { x: c.x - 16, y: c.y - 16, w: c.width + 32, h: c.height + 32 }, { maxH: 620, width: 720, x: 500 });
     },
     5() {
-      copy("Your tabs stay on this device.", "Unless you turn on sync, and then only encrypted. No account needed. Snapshots stay on this machine.",
-        `<div class="chips"><span>Free</span><span>Open source</span><span>No account</span></div>`);
-      framed("snapshots.png", META.snapshots.card, { maxH: 560 });
+      copyRuled("Private by design.", "Sync is encrypted on your device before it leaves, with a key only your devices hold. No account to make, no ads, nothing sold.",
+        `<div class="chips"><span>Free</span><span>Open source</span><span>Encrypted sync</span></div>`);
+      framedCrop("settings-light.png", pad(META.settings.card), { maxH: 620, width: 720, x: 500 });
     },
   };
 
   /* Tiles --------------------------------------------------------------- */
   const TILES = {
     marquee() {
-      root.appendChild(el("div", { style: { position: "absolute", left: "84px", top: "0", bottom: "0", width: "640px", display: "flex", flexDirection: "column", justifyContent: "center" } },
-        `<div style="display:flex;align-items:center;gap:22px;margin-bottom:30px"><img src="../icon.png" alt="" style="width:108px;height:108px;filter:drop-shadow(0 18px 30px rgb(8 10 60 / 45%))"><div class="tile-word" style="font-size:88px">TabsPack</div></div>
-         <div style="font-family:var(--display);font-weight:720;font-variation-settings:'opsz' 96;font-size:46px;line-height:1.06;letter-spacing:-0.025em;max-width:600px">Pack your tabs.<br>Open them anywhere.</div>
-         <div style="font:600 19px/1 var(--body);color:rgb(255 255 255 / 80%);margin-top:26px;letter-spacing:0.01em">Chrome · Edge · Firefox</div>`));
-      // The signature, large: a hand of tab cards fanned from behind the file.
-      const f = el("div", { class: "fan", style: { left: "930px", top: "150px" } });
-      for (let i = 0; i < 7; i += 1) {
-        const b = el("b");
-        b.style.width = "210px"; b.style.height = "140px"; b.style.borderRadius = "18px";
-        b.style.background = page(COLORS[i % 5]);
-        b.style.transform = `rotate(${(i - 3) * 13}deg)`;
-        b.style.left = "0"; b.style.top = "0";
-        b.style.transformOrigin = "50% 260%";
-        f.appendChild(b);
-      }
-      root.appendChild(f);
-      fileCard(880, 250, 1.05);
+      root.appendChild(el("div", { style: { position: "absolute", left: "84px", top: "0", bottom: "0", width: "660px", display: "flex", flexDirection: "column", justifyContent: "center" } },
+        `<div style="display:flex;align-items:center;gap:24px;margin-bottom:30px"><img src="../icon.png" alt="" style="width:112px;height:112px;filter:drop-shadow(0 18px 30px rgb(8 6 40 / 55%))"><div class="tile-word" style="font-size:88px">TabsPack</div></div>
+         ${rule}
+         <div style="font-family:var(--display);font-weight:720;font-variation-settings:'opsz' 96;font-size:48px;line-height:1.06;letter-spacing:-0.025em;max-width:640px">Your tabs, in every browser.</div>
+         <div style="font:600 20px/1.4 var(--body);color:rgb(255 255 255 / 82%);margin-top:22px;letter-spacing:0.01em">Save, sync and restore · Chrome, Edge, Firefox</div>`));
+      // The popup, as the one piece of real product a tile this size can carry.
+      const h = (META.popup && META.popup.height) || 500;
+      const w = 360, ph = Math.round(h * (w / 360));
+      const pop = el("div", { class: "device", style: { left: px(930), top: px(Math.max(40, Math.round((560 - ph) / 2))), borderRadius: "16px", transform: "rotate(-3deg)" } });
+      const p = el("img", { src: "captures/popup-light.png", alt: "" });
+      p.style.width = px(w); p.style.display = "block";
+      pop.appendChild(p);
+      root.appendChild(pop);
     },
     small() {
-      const f = el("div", { class: "fan", style: { left: "300px", top: "150px" } });
-      for (let i = 0; i < 5; i += 1) {
-        const b = el("b");
-        b.style.width = "128px"; b.style.height = "86px"; b.style.borderRadius = "12px";
-        // At this size the two text lines are noise, so the card is only its
-        // band and its page.
-        b.style.background = `linear-gradient(${COLORS[(4 - i) % 5]} 0 22px, #ffffff 22px 100%)`;
-        b.style.transform = `rotate(${(i - 2) * 13}deg)`;
-        b.style.transformOrigin = "50% 230%";
-        f.appendChild(b);
-      }
-      root.appendChild(f);
-      root.appendChild(el("div", { style: { position: "absolute", left: "30px", top: "34px", width: "270px" } },
-        `<div style="display:flex;align-items:center;gap:14px;margin-bottom:20px"><img src="../icon.png" alt="" style="width:64px;height:64px;filter:drop-shadow(0 10px 18px rgb(8 10 60 / 45%))"><div class="tile-word" style="font-size:42px">TabsPack</div></div>
-         <div style="font-family:var(--display);font-weight:720;font-variation-settings:'opsz' 96;font-size:27px;line-height:1.08;letter-spacing:-0.02em">Export and restore<br>tabs in any browser</div>`));
+      root.appendChild(el("div", { style: { position: "absolute", left: "34px", top: "0", bottom: "0", width: "380px", display: "flex", flexDirection: "column", justifyContent: "center" } },
+        `<div style="display:flex;align-items:center;gap:16px;margin-bottom:22px"><img src="../icon.png" alt="" style="width:72px;height:72px;filter:drop-shadow(0 10px 18px rgb(8 6 40 / 55%))"><div class="tile-word" style="font-size:50px">TabsPack</div></div>
+         <i style="display:block;width:44px;height:5px;border-radius:3px;background:#f59e0b;margin:0 0 16px"></i>
+         <div style="font-family:var(--display);font-weight:720;font-variation-settings:'opsz' 96;font-size:30px;line-height:1.08;letter-spacing:-0.02em">Your tabs,<br>in every browser</div>`));
     },
     icon() {
       root.style.background = "transparent";

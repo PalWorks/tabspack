@@ -81,10 +81,10 @@ export function demoIndex() {
  * The same session as a TabsPack file, written to docs/SPEC.md by hand rather
  * than exported, so the import screenshots do not depend on the export path.
  */
-export function demoPack(now = Date.now()) {
+export function demoPack(now = Date.now(), only = null) {
   const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "+00:00");
   let groupSeq = 0;
-  const windows = DEMO_WINDOWS.map((win, w) => {
+  const windows = DEMO_WINDOWS.filter((win) => only === null || only.includes(win.name)).map((win, w) => {
     const groups = [];
     const ids = new Map();
     for (const tab of win.tabs) {

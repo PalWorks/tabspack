@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="TabsPack">
+  <!-- The 16 px cut of assets/icon.svg, drawn on the pixel grid: a tab-shaped crossbar and a stem, nothing finer. ADR-065. -->
+  <rect width="16" height="16" rx="3.5" fill="#4F46E5"/>
+  <path d="M2 7.5L4 3.5Q4.3 3 5 3H11Q11.7 3 12 3.5L14 7.5Z" fill="#FFFFFF"/>
+  <rect x="6.5" y="7" width="3" height="6.5" rx="1" fill="#FFFFFF"/>
+</svg>

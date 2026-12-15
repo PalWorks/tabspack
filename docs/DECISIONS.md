@@ -730,7 +730,7 @@ Search and answer engines are served by the same facts rather than a second set:
 
 ## ADR-041: The mark is the maintainer's illustration, and the master is a raster
 
-Date 2026-09-26. Status accepted. Scopes T-713.
+Date 2026-09-26. Status superseded by ADR-065 on 2026-12-15 (the T mark, drawn from a vector). Scopes T-713.
 
 **Context.** The original mark was three bars and a download arrow, which is the most generic possible browser extension icon. Three rounds of agent drawn candidates followed, and the sheet that judged them at 16 pixels killed most of them: a folder, a briefcase, a mushroom, a tulip, an exclamation mark, a handbag and a hamburger menu, all of which looked fine at 128.
 
@@ -1289,3 +1289,22 @@ Date 2026-12-15 (written 2026-12-15T15:57:36+00:00). Status accepted, owner's de
 - A short answer Chat refuses is only in the table; someone has to read it there.
 
 **Consequence.** New `src/core/uninstall.ts`, `src/background/uninstall.ts`, the adapter method, two relay routes with their tests (the shared schema copied into `test/tools/palworks-feedback/`), the site page and script, a `noindex` front matter field in `scripts/gen-site.mjs`, PRIVACY.md 1.10 and the site's privacy page, MANUAL-CHECKS row 15, and the relay's `.env` gaining `FEEDBACK_D1_ID`. Going live needs `npm run relay:deploy`, the `GCHAT_WEBHOOK_URL` secret and the site deploy; the extension half ships with the next store release.
+
+## ADR-065: The T mark, and store media rebuilt from the product as it is
+
+Date 2026-12-15 (written 2026-12-15T16:53:27+00:00). Status accepted, owner's decision of 2026-12-15 (Table L1, option E, "T monogram"). Task T-730. Supersedes the illustrated mark of T-504 and the raster master described in `scripts/gen-assets.mjs` before this change.
+
+**Context.** The old mark was an illustration of a fan of coloured tabs behind a window with a restore arrow, made when TabsPack only exported and restored. It now also syncs between browsers and computers, shows every device's tabs on one page, and copies or moves tabs between them. The owner felt the mark no longer did justice to that, and the store screenshots, tiles, social card and website shots all showed retired screens (the export pane, the Snapshots pane, the signed out popup).
+
+**Options considered.** Six directions were drawn and compared at 128, 48, 32 and 16 px on light and dark (stacked tabs, bridge, loop, shielded tab, T monogram, parcel). The owner chose the T monogram.
+
+**Decisions.**
+
+1. **The mark.** A T on an indigo tile (#4F46E5): the crossbar is a browser tab, its flared lower corners the shape of a tab in a tab strip, an amber line (#F59E0B) for the active tab, and a light band where the tab meets the stem. `assets/icon.svg` is the master and `assets/icon-16.svg` the 16 px cut, which drops the line and the band. A letter is the one shape that still reads at 16 px, so the mark is geometric and every size is drawn straight from the vector, with no downscale and no sharpening pass.
+2. **The icon set.** `npm run assets` writes `assets/icons/icon-16|32|48|128.png`, the 512 px `assets/icon.png` the other scripts read, Edge's 300 px logo and the site's `website/assets/img/icon-128.png`.
+3. **Store media from the product as it is now.** `npm run store-art` photographs the built extension signed in to sync, against the stand-in server the smoke run already uses (`scripts/lib/fake-sync.mjs`), so the popup hub, the Sessions page, Copy to, a saved session and Settings show three devices with real encrypted records decrypted by the shipped code. The manager is photographed at 960 CSS pixels so its text stays readable in a 1280 by 800 screenshot. Five screenshots, both promo tiles and the store icon are composed in the new indigo field with the amber line, and the website's product shots are cut from the same captures in both themes.
+4. **What is staged, said plainly.** The demo session, the other two devices, and when each tab was opened (a note the extension keeps and no API can set). Nothing else. No capture run reaches the internet; the run fails if a tab leaves its demo address.
+
+**What was given up.** The illustrated mark's warmth and its literal picture of a restore. The T says less about what the product does on its own, which the screenshots and the name now carry.
+
+**Consequence.** New `assets/icon.svg` and `assets/icon-16.svg`; `scripts/gen-assets.mjs`, `scripts/gen-store-art.mjs`, `assets/promo/art.html`, `scripts/gen-og.mjs` and the promo video pages rewritten for the mark; new screenshot file names in `assets/store/` and `store_listing.md` Table S10; the website home page's images and their alternative text. The extension's own pages pick the mark up from `icons/`. Store uploads wait for the owner's go-ahead.
