@@ -11,7 +11,7 @@ TabsPack is a browser extension with no runtime dependencies beyond one polyfill
 | Context | File | Lives for | What belongs here |
 |---|---|---|---|
 | Service worker (background) | `src/background/sw.ts` | Event to event, terminated when idle | Keyboard commands, badge, opening the manager page. It writes a file directly for an export command, which is bounded work. No long lived state, because the worker is killed |
-| Popup | `src/ui/popup/` | While open, closes on focus loss | One click export, tab count, an import button that hands off to the manager page and a gear that opens settings. Never a file dialog, never a long task |
+| Popup | `src/ui/popup/` | While open, closes on focus loss | The sync hub of T-727, ADR-062: the account and its status line, approving a joining browser, Save open tabs, and the other devices' tabs, each opened here through the restore engine. Files hand off to the manager page. Never a file dialog, never a long task |
 | Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Four pages on one rail, ADR-056: Sessions (open tabs on every synced device, recent and saved sessions, choosing, copy and move, export, import, open asleep), Settings, Support, About. All file input and output |
 | Settings and About | `src/ui/manager/settings-panel.ts`, `sync-panel.ts`, `about-panel.ts` | While open | Two pages of the manager: Settings holds sync (sign in, approvals, devices by computer and profile), automatic saving and the shortcut; nothing that turns protection off (ADR-058) |
 | Sessions | `src/ui/manager/sessions-page.ts` with `sessions-model.ts`, `sessions-dialogs.ts`, `export-panel.ts`, `feedback-bar.ts` | While open | The page of ADR-056. Reads this browser through the adapter and other devices through `openDevice`; moves tabs through `core/transfer.ts`; reports every action in one feedback bar |
@@ -98,7 +98,10 @@ src/
       groups-callout.ts   the tabGroups permission offer, where it is lost: ADR-030
       naming-card.ts      asks once for the computer and profile names: ADR-059
     popup/
-      popup.ts            launcher: counts, scope, one primary action
+      popup.ts            the shell: theme, Save open tabs, the footer links
+      sync-section.ts     the sync hub: account, status, approvals, other
+                          devices' tabs opened here asleep: T-727, ADR-062
+      hub-model.ts        the status line's rules, tested on their own
       popup.css
     manager/
       manager.ts          the shell: four pages on one rail, the theme icon, hashes
@@ -110,7 +113,8 @@ src/
       feedback-bar.ts     the one bar for choosing and for every result
       recovery-panel.ts   the recovery offer, now reopening asleep: B-101, B-102
       settings-panel.ts   automatic saving, the shortcut, reset: ADR-058
-      sync-panel.ts       sign in, approvals, devices by computer and profile
+      sync-panel.ts       the two-line sign in, approvals, devices by computer
+                          and profile
       support-panel.ts    subject, email, attachments, send or fall back: ADR-061
       about-panel.ts      version, what's new, privacy
       rating-panel.ts     the ask, built once per pane, never a modal: ADR-036

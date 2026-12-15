@@ -3,16 +3,24 @@
 | Field | Value |
 |---|---|
 | Version | 1.3 |
-| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row; updated 2026-12-14T21:25:05+00:00: lane 4 of the Sessions redesign, T-724 to T-726, Settings, Support, About, the naming card and the popup's sync section; updated 2026-12-15T02:51:46+00:00: Sessions audit fixes, choices that stay with their tab, the steady feedback bar and its error chip, already open tabs, the device on Recent and Saved rows, export title and focus, 40 px switch and window box; updated 2026-12-15T04:02:42+00:00: owner review, T-722 and T-723: parked tabs shown as their page, Copy address, browser marks, Copy to grouped and wider, 40 px rename fields, phone names that wrap) |
+| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row; updated 2026-12-14T21:25:05+00:00: lane 4 of the Sessions redesign, T-724 to T-726, Settings, Support, About, the naming card and the popup's sync section; updated 2026-12-15T02:51:46+00:00: Sessions audit fixes, choices that stay with their tab, the steady feedback bar and its error chip, already open tabs, the device on Recent and Saved rows, export title and focus, 40 px switch and window box; updated 2026-12-15T04:02:42+00:00: owner review, T-722 and T-723: parked tabs shown as their page, Copy address, browser marks, Copy to grouped and wider, 40 px rename fields, phone names that wrap; updated 2026-12-15T04:38:13+00:00: T-727, the popup as a sync hub and the two-line sign in, ADR-062) |
 | Owns | Visual tokens, component behaviour, layout, interaction states, accessibility rules for every TabsPack surface |
-| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign, T-722 Sessions page, T-724 to T-726 Settings, Support, About and the naming card |
+| Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign, T-722 Sessions page, T-724 to T-726 Settings, Support, About and the naming card, T-727 the popup as a sync hub and the two-line sign in |
 
 Read this before writing a line of CSS or markup. A surface that does not follow it is a defect.
 
 What is verified rather than asserted: `npm run smoke` drives the built
-extension in a real Chromium and checks the popup's live counts, the primary
-button label carrying the count, the segmented control responding to arrow keys
-as a radio group, the report wording after an export, and on the Sessions page
+extension in a real Chromium and checks the popup as a sync hub (T-727):
+signed in against a stand-in sync server that serves real envelopes, the
+status line, the device rows with browser marks and tab counts, the first
+device open by itself, a parked tab shown as its page, a tab click opening it
+here and a second click saying it is already open, Show all, Save open tabs,
+the compact join banner and Approve, the signed out hero with one primary
+button, every target 40 px and no sideways scroll at 360 px and wider; the
+two-line sign in with its inline errors, the code box in place of the email,
+no Sign in button and the sixth digit sending the code by itself, Send again
+and Change email; the export download through the downloads API from the
+Sessions page's Export icon, and on the Sessions page
 (T-722): the four item rail, the title row and its theme button, Open now with
 this browser open, the opened time and duration format, choosing with
 Shift-click, the export panel and every export setting in it, the bar's tone and
@@ -40,7 +48,7 @@ segment states were read from the running browser, not eyeballed.
 
 ## 1. Design principles
 
-1. **The popup is a launcher, not an application.** One primary action, reachable in one click with zero configuration. Anything that needs thought belongs on the manager page.
+1. **The popup is a launcher, not an application.** One primary action, reachable in one click with zero configuration. Anything that needs thought belongs on the manager page. Since T-727 (ADR-062) the popup is the sync hub: the other devices' tabs are what it launches.
 2. **Progressive disclosure.** Default path first, secondary controls next to it, everything else one click away. A first time user should not see a filter.
 3. **Every action states its outcome.** Not "done", but "saved 37 tabs to tabspack-20260924-0930.tabspack.json". A count the user can check against reality is the whole trust model of this product.
 4. **Nothing silent.** Filtered, skipped and deduplicated tabs are named in the report. A product about not losing tabs cannot be vague about tabs it dropped.
@@ -100,63 +108,69 @@ All motion sits inside `@media (prefers-reduced-motion: no-preference)`. With re
 
 ## 3. Popup
 
-360 px wide, height driven by content, never scrolls in the default state.
+360 px wide, height driven by content. A sync hub since T-727 (ADR-062), built
+from the owner-approved preview
+[plans/sessions-redesign-preview-v5.html](plans/sessions-redesign-preview-v5.html).
+
+Signed in, top to bottom:
 
 ```
 ┌────────────────────────────────────────────┐
-│ ▣  TabsPack                   [◐]  [⚙]     │  48px  wordmark, theme, settings
+│ (P) you@example.com              [◐]  [⚙]  │  account, status line, theme, settings
+│     ● Synced just now · 4 devices          │
 ├────────────────────────────────────────────┤
-│                                            │
-│  2 windows · 37 tabs · 3 groups            │  12px muted, live
-│                                            │
-│  ┌──────────┬──────────────┬────────────┐  │
-│  │ All      │ This window  │ Selection  │  │  segmented, 32px
-│  └──────────┴──────────────┴────────────┘  │
-│                                            │
-│  ┌───────────────────────────┐ ┌────────┐  │
-│  │      Export 37 tabs       │ │ Import │  │  primary 40px, secondary 40px
-│  └───────────────────────────┘ └────────┘  │
-│                                            │
-│  Saves as TabsPack file ⌄           Copy   │  12px sentence, quiet copy
-│                                            │
-│  ✓ Saved 37 tabs to                        │  aria-live polite
-│    tabspack-20260924-0930.tabspack.json    │
+│ ┌────────────────────────────────────────┐ │  only while a browser waits to join
+│ │ [05] Add a new browser?                │ │
+│ │      Approve if it shows 05            │ │
+│ │ (   Approve   ) (   Not me   )         │ │  two evenly split 40px buttons
+│ └────────────────────────────────────────┘ │
+│ ( ▯ Save open tabs ) ( ▭ Open TabsPack )   │  evenly split, Save primary
+│ ✓ Saved 31 tabs. Find them on Sessions ... │  aria-live polite
+│ Tabs from other devices                    │
+│ ▭ Office laptop                     (e) ⌄  │  44px row: computer, name, mark
+│   Edge · Work · 6 tabs · 2 minutes ago     │
+│     [QP] Quarterly plan   docs.example.com │  40px tab rows, real page's icon
+│     [PP] Parked page           example.com │  a parked tab as its page
+│     Show all 6 tabs                        │  opens Sessions at that device
+│ ▭ Home PC                           (f) ›  │
 ├────────────────────────────────────────────┤
-│ Nothing leaves your device                 │  11px muted footer
+│ ⤓ Export or import a file            Help  │  40px quiet footer
 └────────────────────────────────────────────┘
 ```
 
-The intake card is drawn folded, which is how it looks once a pack is loaded:
-the drop target is the whole card until there is something to drop, and a
-summary line with one way back afterwards. The callout above it is the shape
-every pane uses for something to act on before acting.
+Signed out, the same header with the TabsPack mark and "Sync is off", then a
+hero: the computer and browser marks, "Your tabs on all your computers", one
+line of pitch and **Turn on sync**, the one primary button; then Save open
+tabs and Open TabsPack, both secondary, and the footer.
 
 Decisions behind that layout:
 
-- **Export and import sit in the same row.** They are the two reasons the popup is opened, so both are one click from the browser toolbar. Export takes the width, because it is the action that happens here; import is sized to its word, because it is a handoff. A popup cannot host a file picker at all, ADR-009, so import opens the manager page on Sessions with the Import icon focused (T-722). What the popup must never do is hide import behind an icon and let a first time user conclude the product only exports.
-- **The theme button steps System, Light, Dark.** A 40 px icon button beside the gear, its icon showing the theme in force and its name saying it: "Theme: Light. Change theme". System is the half filled circle the manager uses, not a monitor, because a monitor means a computer in the sync section.
-- **Other devices names every device by its computer, then its browser and profile** ("Office laptop", "Edge, Work profile · Updated 3 minutes ago"), with one line above for this browser ("This browser: Chrome, Personal profile on Home PC"). The naming card shows here when the key arrived while the popup was the page open. Manage devices and Allow access open Settings; Turn on sync opens Settings with the sign in already open; a device's Open all opens it on Sessions. No link points at a retired pane. The popup has no room for three labelled choices, and the theme is one press away on every surface rather than two pages deep: ADR-054.
-- **The gear is settings, and only settings.** An icon in that corner is read as settings before it is read as anything else, so it opens the manager on its Settings pane rather than on Export. The rest of the page is one click away on the rail from there.
-- **Segmented scope control rather than a split button.** The scope changes the primary button's label, so the user reads what will happen before clicking. A split button hides the second half of its own behaviour behind a caret.
-- **The primary button carries the count.** "Export 37 tabs" is the confirmation and the action in one place, and it makes a filtered count visible before the click rather than after.
-- **The format is a sentence, not a field.** "Saves as TabsPack file ⌄" sits under the actions in caption size: the format name has a dotted underline and a chevron, and on hover it turns accent with an `--accent-soft` wash and a solid underline, so it reads as a link that opens a menu. The format is a setting chosen once and remembered, so it should say what Export will produce without competing with Export and Import for attention. A full width select beside a bordered Copy button made four equal looking choices out of two. Changed 2026-09-28 on the maintainer's review.
-- **It is still a native `<select>`**, restyled. A custom menu would cost keyboard and screen reader work and buy nothing. It is as wide as the chosen name, through `field-sizing: content`, or measured where that is not supported.
-- **Copy is a quiet word**, not a bordered button, because it is the other way out of the same action.
-- **One way formats are labelled in the option text**, so nobody discovers the limitation after trusting a file as a backup.
-- **The report is a live region below the action**, so a screen reader announces the outcome without moving focus.
-- **The trust line is permanent furniture**, not a toast.
+- **The status line is honest.** hub-model.ts decides it: "Syncing" while the list is fetched, "Synced just now · 4 devices" or "Synced 5 minutes ago" from the later of the last fetch and the last upload, "Offline · As of 10:42" with the cached list still shown, "Sync needs attention" with the error's own sentence under the header, "Sync is paused" with Allow access when the host permission was taken away, "Waiting for approval" with this browser's two digit number while it joins, "Signed out" with Sign in again after a 401. The dot is `--success`, `--accent`, `--warn` or the muted border colour; the words carry the meaning, never the colour alone.
+- **Approval is one compact banner on top, and nothing else moves.** The number to compare is a 18px badge at the left and is repeated in the line, "Approve if it shows 05". The join request carries no browser or system name, because the server may not know one (docs/SYNC.md section 7), so the title is "Add a new browser?" rather than the preview's "Add Chrome on Windows?". Settings keeps the full banner.
+- **Tabs from other devices reads like the browser's own history menu.** One row per browser profile: a laptop or monitor icon by its computer's name (ADR-059), the computer name, then "Edge · Work · 6 tabs · 2 minutes ago", the browser's mark and a chevron. Every other device's record is fetched in parallel when the popup opens, for the counts; the first device with tabs opens by itself, and any row opens and closes in place. A row shows its first 4 tabs and "Show all 6 tabs", which opens Sessions at that device.
+- **A tab click opens that page here.** Into this window, through the restore engine's `intoWindow`, asleep and behind the tab in front (ADR-024, ADR-058), unpinned, with the line under the buttons saying so: "Opened Quarterly plan in this window, asleep. It loads when you click its tab." A page already open is not opened twice, and says so. ADR-062.
+- **A parked tab is its page.** Title, icon and address come from `realAddress` in sessions-model.ts, so a suspender's page never shows; the icon is the browser's local favicon for the real page, else the title's initials on a tint, as on Sessions.
+- **Save open tabs** saves every open tab of this browser, private windows aside, as one Saved session named by the time, as Sessions' Save does, and says where to find it. The button keeps its width while it works.
+- **Files are a footer link.** "Export or import a file" opens Sessions with the Import icon focused and Export beside it: a popup closes when a file picker takes focus, ADR-009. The scope control, the format sentence and the popup's own Export and Copy are gone with it; export lives on Sessions and the keyboard commands.
+- **The theme button steps System, Light, Dark.** A 40 px icon button beside settings, its icon showing the theme in force and its name saying it: "Theme: Light. Change theme". System is the half filled circle the manager uses, not a monitor, because a monitor means a computer in the device list. Settings is the sliders icon, as on the manager's rail.
+- **The naming card shows here** when the key arrived while the popup was the page open, and the recovery line (B-102) above everything when a start lost tabs.
+- **The report is a live region below the actions**, so a screen reader announces the outcome without moving focus.
 
 ### Table DS3: Popup states
 
 | State | Appearance | Why |
 |---|---|---|
-| Loading counts | Summary shows a skeleton dash, primary button disabled and labelled "Export" | Counts arrive in milliseconds, so a spinner would flash |
-| Ready | As drawn above | |
-| Working | Primary button keeps its width, label becomes "Working…", `aria-busy="true"` | Fixed width prevents layout jump |
-| Success | Report line with a check in `--success`, filename on a second line, filename is selectable text | The filename is the thing a user needs to find the file |
-| Filtered something | Report adds a muted second line, "3 duplicates and 2 pinned tabs skipped" | Rule 4, nothing silent |
-| Nothing to export | Primary button and copy disabled, report explains which filter emptied the set. Import and the gear stay enabled | A disabled control without a reason is a dead end, and nothing about an empty window makes importing a pack any less possible |
-| Failure | Report line in `--danger` with the actionable message from the core layer | |
+| Signed out | Hero with Turn on sync as the one primary button; Save and Open secondary; no device list | One reason to sign in, one button |
+| Signed out after a 401 | "Signed out" in the status line, the reason under the header, the hero's button reads Sign in again | The person did not choose this, so it says why |
+| Joining | "Waiting for approval", this browser's number large, Ask again when refused, Start fresh folded | ADR-053 |
+| Paused | "Sync is paused", the reason and Allow access, which opens Settings | The permission can only be granted from a click on a page that stays open |
+| Syncing | The cached rows at once, the line says "Syncing" | The popup is open for seconds; a spinner would be all it showed |
+| Synced | As drawn above | |
+| Offline | "Offline · As of 10:42", the cached rows, a row opened says what is wrong | Rule 4, nothing silent |
+| A browser waits to join | The compact banner on top, everything else unchanged | |
+| No other devices | One muted line saying how to add one | An empty state says what to do next |
+| Working | Save keeps its width, its label becomes "Working", `aria-busy="true"` | Fixed width prevents layout jump |
+| Failure | The line under the buttons in `--danger`, with the reason | |
 
 ## 4. Manager page
 
@@ -164,7 +178,7 @@ The whole of TabsPack outside the popup. T-722 (ADR-056) replaced the seven pane
 
 **The shell.** A 176 px side column on the left holds the wordmark and the rail; the page sits on the right, capped at 1120 px with 40 px between. The rail is the ARIA tab pattern turned vertical (up and down move, Home and End jump, selection follows focus), four 40 px pill rows, the current one in `--accent-soft` with `--accent` text. The trust line sits at the foot of the page. Every page opens with a title row: the page's name at `--text-display`, its actions, and at the end of the row the **theme button**, one 40 px icon that steps System, Light, Dark, with "Theme: Light. Change theme" as its name and tooltip. There is one button in the markup, and the shell moves it into the title row of whichever page shows. The System icon is a half filled circle, not a monitor, because a monitor on this page means a computer.
 
-The address follows the page. The retired addresses (`#export`, `#import`, `#snapshots`, `#devices`) land on Sessions and are cleaned. `#import` from the popup focuses the Import icon, `#devices=<id>` opens that browser profile in Open now and scrolls to it, and `#export=<scope>` still exports on arrival for the keyboard command. Nothing opens because of an address.
+The address follows the page. The retired addresses (`#export`, `#import`, `#snapshots`, `#devices`) land on Sessions and are cleaned. `#import` from the popup's Export or import a file focuses the Import icon, `#devices=<id>` opens that browser profile in Open now and scrolls to it, and `#export=<scope>` still exports on arrival for the keyboard command. Nothing opens because of an address.
 
 ### Sessions
 
@@ -308,7 +322,17 @@ way one on Sessions does.
 ```
 
 **Sync** is one switch. Off and pressed, the sign in opens under it, where it
-is: the email, the code, then the key made here or the two digit number and
+is, in two lines (T-727): the email box and **Email me a code** on one line,
+an email that does not look right said under the box in `--danger` when the
+button is pressed and cleared as soon as the person types; the button shows a
+spinner and "Sending" at the width it had. Then, in the same place, a 6 digit
+box (`inputmode="numeric"`, `autocomplete="one-time-code"`) beside "Code sent
+to you@example.com. It signs you in on the sixth digit, within 10 minutes.",
+and under it two small links, **Send again** and **Change email**, each still
+40 px to press. There is no Sign in button: the sixth digit, typed, pasted
+with spaces or filled in by the browser, sends the code, and the line becomes
+a spinner and "Signing in". A wrong code is said under the box, which empties
+and keeps focus. Then the key made here or the two digit number and
 "Waiting for approval" (ADR-053), with "No other device to hand?" folded
 under it. Pressed again during the sign in, it closes. Sessions' and the
 popup's "Turn on sync" arrive here with the sign in already open and the email
@@ -370,7 +394,7 @@ button stores both through `setDeviceNames`, and closes the card only when
 they were stored: a refusal or a failure keeps the card open with what was
 typed, an error under the button, and the button reads Retry; the close button and Escape keep
 the defaults through `setNamesConfirmed`. Every target is 40 px, the group has
-a legend, and focus returns to the rail or the popup's Manage devices when the
+a legend, and focus returns to the rail, or to the popup's Save open tabs, when the
 card closes.
 
 **Support** is a form on the left and a smaller card on the right, stacked

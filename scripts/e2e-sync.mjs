@@ -389,7 +389,7 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
   const popupA = await a.context.newPage();
   await popupA.goto(`chrome-extension://${extensionId}/popup.html`);
   await popupA.waitForSelector("#sync-requests .sync-request", { timeout: 15_000 });
-  check("A: the popup shows the same banner above everything else", (await popupA.textContent("#sync-requests .sync-number"))?.trim() === numberB);
+  check("A: the popup shows the same number in a compact banner above everything else", (await popupA.textContent("#sync-requests .sync-number"))?.trim() === numberB && (await popupA.$("#sync-requests .sync-request.compact")) !== null);
   await popupA.close();
   await pageA.click("#sync-requests .btn-primary");
   await pageA.waitForFunction(() => document.querySelector("#sync-requests")?.hidden === true, null, { timeout: 15_000 });
@@ -434,10 +434,14 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
   const popup = await b.context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup.waitForFunction(() => /Profile A/.test(document.querySelector("#sync-list")?.textContent ?? ""), null, { timeout: 15_000 });
-  check("B: the popup lists Profile A under Other devices", true);
-  await popup.click("#sync-list .sync-device");
-  await popup.waitForFunction(() => /from-a-one/.test(document.querySelector("#sync-list")?.textContent ?? ""), null, { timeout: 15_000 });
-  check("B: expanding the row shows A's tabs", true);
+  check("B: the popup lists Profile A under Tabs from other devices", true);
+  // T-727: the first device with tabs opens by itself, like the browser's own history menu.
+  if ((await popup.getAttribute("#sync-list .hub-dev", "aria-expanded")) !== "true") await popup.click("#sync-list .hub-dev");
+  // Each tab's tooltip carries its address, the first four tabs show.
+  const hubAddresses = () => popup.$$eval("#sync-list .hub-tab", (nodes) => nodes.map((node) => node.getAttribute("title") ?? "").join(" | "));
+  await popup.waitForFunction(() => /from-a-(one|two)/.test([...document.querySelectorAll("#sync-list .hub-tab")].map((node) => node.title).join(" ")), null, { timeout: 15_000 }).catch(() => undefined);
+  check("B: the row shows A's tabs, decrypted", /from-a-(one|two)/.test(await hubAddresses()), `${await hubAddresses()} / ${(await popup.textContent("#sync-list")) ?? ""}`);
+  check("B: the status line says synced", /^Synced /.test((await popup.textContent("#who-status")) ?? ""), (await popup.textContent("#who-status")) ?? "");
   await popup.screenshot({ path: path.join(work, "b-popup.png") });
 
   /* Copy and move between the two, T-723 --------------------------------------------- */

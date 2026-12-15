@@ -3,8 +3,10 @@
  * Sync on the Settings page, tasks T-719, T-720 and T-724, rebuilt by lane 4
  * of the Sessions redesign (ADR-056, ADR-059).
  *
- * One switch. Off and pressed, it opens the sign in where it is: an email, the
- * code sent to it, then the first device makes the key by itself and every
+ * One switch. Off and pressed, it opens the sign in where it is, in two lines
+ * (T-727): an email and "Email me a code", then in the same place a 6 digit
+ * box that signs in on the sixth digit, with Send again and Change email
+ * under it. Then the first device makes the key by itself and every
  * later one shows a two digit number and waits to be approved on a device that
  * already syncs (ADR-053). On, it is the list of devices, grouped by computer:
  * each computer with its icon and name, each browser profile beneath it with
@@ -94,14 +96,15 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
     toggle: must<HTMLButtonElement>("#sync-switch"),
     line: must<HTMLSpanElement>("#sync-line"),
     flow: must<HTMLDivElement>("#sync-flow"),
-    step: must<HTMLParagraphElement>("#sync-step"),
     emailForm: must<HTMLFormElement>("#sync-email-form"),
     email: must<HTMLInputElement>("#sync-email"),
     emailSend: must<HTMLButtonElement>("#sync-email-send"),
+    emailSendLabel: must<HTMLSpanElement>("#sync-email-send-label"),
+    emailError: must<HTMLParagraphElement>("#sync-email-error"),
     codeForm: must<HTMLFormElement>("#sync-code-form"),
     codeSent: must<HTMLParagraphElement>("#sync-code-sent"),
+    codeError: must<HTMLParagraphElement>("#sync-code-error"),
     code: must<HTMLInputElement>("#sync-code"),
-    codeSubmit: must<HTMLButtonElement>("#sync-code-submit"),
     codeResend: must<HTMLButtonElement>("#sync-code-resend"),
     codeBack: must<HTMLButtonElement>("#sync-code-back"),
     join: must<HTMLDivElement>("#sync-join"),
@@ -209,18 +212,26 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
 
   /* Sign in ------------------------------------------------------------------------ */
 
-  ui.email.addEventListener("input", () => paintEmail());
+  // A mistake is said next to the field once the person asks to send, and
+  // goes away as soon as they type again.
+  ui.email.addEventListener("input", () => fieldError(ui.email, ui.emailError, null));
   ui.emailForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (busy || !emailLooksUsable(ui.email.value)) return;
+    if (busy) return;
+    if (!emailLooksUsable(ui.email.value)) {
+      fieldError(ui.email, ui.emailError, t("syncErrEmailShape"));
+      ui.email.focus();
+      return;
+    }
     // First, synchronously, inside the click: see the header.
     const permitted = adapter.requestOrigins([SYNC_PERMISSION], SYNC_DATA_COLLECTION).catch(() => false);
     void sendCode(permitted);
   });
 
+  // No Sign in button: the sixth digit signs in.
   wireCodeInput(
     ui.code,
-    (ready) => (ui.codeSubmit.disabled = busy || !ready),
+    () => fieldError(ui.code, ui.codeError, null),
     () => {
       if (!busy) void checkCode();
     },
@@ -235,6 +246,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
     void sendCode(permitted, true);
   });
   ui.codeBack.addEventListener("click", () => {
+    if (busy) return;
     clearReport(ui.signinReport);
     pendingEmail = "";
     pendingDevice = "";
@@ -330,7 +342,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
           : t("syncLineOn", status && status.kind !== "signed_out" ? status.state.email : "");
 
     ui.flow.hidden = !(signingIn || (kind === "needs_key" && !leaving));
-    if (signingIn) {
+    if (signingIn && !busy) {
       showStep(pendingEmail && pendingDevice ? "code" : "email");
       if (status?.kind === "signed_out" && status.reason === "unauthorized") renderNote(ui.signinReport, t("syncErrUnauthorized"));
     }
@@ -449,48 +461,93 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
     });
   }
 
+  /**
+   * The two lines of the sign in share one place: the email form, then the
+   * code form in its stead. Neither carries a step count any more (T-727).
+   */
   function showStep(step: Step): void {
-    const entering = step === "email" || step === "code";
+    const wasCode = !ui.codeForm.hidden;
     ui.emailForm.hidden = step !== "email";
     ui.codeForm.hidden = step !== "code";
     ui.join.hidden = step !== "join";
-    ui.step.hidden = !entering;
-    ui.step.textContent = entering ? t("syncStep", String(step === "email" ? 1 : 2)) : "";
-    if (step === "email") paintEmail();
-    if (step === "code") ui.codeSent.textContent = t("syncCodeSentTo", pendingEmail);
+    if (step === "code" && !wasCode) {
+      ui.codeSent.textContent = t("syncCodeSentTo", pendingEmail);
+      fieldError(ui.code, ui.codeError, null);
+    }
   }
 
-  function paintEmail(): void {
-    ui.emailSend.disabled = busy || !emailLooksUsable(ui.email.value);
+  /** An inline error under its field, tied to it for a screen reader; null clears it. */
+  function fieldError(input: HTMLInputElement, holder: HTMLParagraphElement, text: string | null): void {
+    holder.textContent = text ?? "";
+    holder.hidden = text === null;
+    if (text === null) input.removeAttribute("aria-invalid");
+    else input.setAttribute("aria-invalid", "true");
+  }
+
+  /** The send button's busy look: a spinner and "Sending", at the width it had. */
+  function sending(on: boolean): void {
+    ui.emailSend.style.minWidth = on ? `${ui.emailSend.offsetWidth}px` : "";
+    ui.emailSend.disabled = on;
+    if (on) ui.emailSend.setAttribute("aria-busy", "true");
+    else ui.emailSend.removeAttribute("aria-busy");
+    (ui.emailSend.querySelector(".sync-spinner") as HTMLElement).hidden = !on;
+    ui.emailSendLabel.textContent = t(on ? "syncSending" : "syncEmailSend");
   }
 
   async function sendCode(permitted: Promise<boolean>, again = false): Promise<void> {
+    if (busy) return;
+    busy = true;
     const email = again ? pendingEmail : ui.email.value.trim();
-    const button = again ? ui.codeResend : ui.emailSend;
-    await working(button, async () => {
-      clearReport(ui.signinReport);
+    const where = again ? { input: ui.code, holder: ui.codeError } : { input: ui.email, holder: ui.emailError };
+    if (again) ui.codeResend.disabled = true;
+    else sending(true);
+    clearReport(ui.signinReport);
+    fieldError(where.input, where.holder, null);
+    try {
       if (!(await permitted)) {
-        renderError(ui.signinReport, t("syncErrPermission"));
+        fieldError(where.input, where.holder, t("syncErrPermission"));
         return;
       }
       const sent = await requestCode(transport, email);
       if (!sent.ok) {
-        renderError(ui.signinReport, errorText(sent.error));
+        fieldError(where.input, where.holder, errorText(sent.error));
         return;
       }
       pendingEmail = email;
       pendingDevice = pendingDevice || randomId();
       showStep("code");
-      if (again) renderSuccess(ui.signinReport, t("syncCodeSent", email));
+      if (again) ui.codeSent.textContent = t("syncCodeSent", email);
       ui.code.value = "";
-      ui.codeSubmit.disabled = true;
+      ui.code.readOnly = false;
       ui.code.focus();
-    });
+    } catch (error) {
+      fieldError(where.input, where.holder, error instanceof Error ? error.message : String(error));
+    } finally {
+      busy = false;
+      if (again) ui.codeResend.disabled = false;
+      else sending(false);
+    }
   }
 
+  /** The sixth digit landed: sign in, saying so where the code was sent. */
   async function checkCode(): Promise<void> {
-    await working(ui.codeSubmit, async () => {
-      clearReport(ui.signinReport);
+    if (busy) return;
+    busy = true;
+    const sentLine = ui.codeSent.textContent ?? "";
+    clearReport(ui.signinReport);
+    ui.code.readOnly = true;
+    ui.code.setAttribute("aria-busy", "true");
+    ui.codeResend.disabled = true;
+    ui.codeBack.disabled = true;
+    ui.codeSent.replaceChildren(el("span", { class: "sync-spinner", attrs: { "aria-hidden": "true" } }), document.createTextNode(t("syncSigningIn")));
+    const settle = (): void => {
+      busy = false;
+      ui.code.readOnly = false;
+      ui.code.removeAttribute("aria-busy");
+      ui.codeResend.disabled = false;
+      ui.codeBack.disabled = false;
+    };
+    try {
       const verified = await verifyCode(adapter, transport, {
         email: pendingEmail,
         code: ui.code.value,
@@ -498,11 +555,18 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
         deviceName: "",
       });
       if (!verified.ok) {
-        renderError(ui.signinReport, errorText(verified.error));
+        settle();
+        ui.codeSent.textContent = sentLine;
         if (verified.error.code === "device_cap") {
           pendingDevice = "";
           showStep("email");
+          fieldError(ui.email, ui.emailError, errorText(verified.error));
+          ui.email.focus();
+          return;
         }
+        fieldError(ui.code, ui.codeError, errorText(verified.error));
+        ui.code.value = "";
+        ui.code.focus();
         return;
       }
       pendingEmail = "";
@@ -511,12 +575,18 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       ui.code.value = "";
       ui.fresh.open = false;
       ui.freshCodeRow.hidden = true;
+      settle();
+      ui.codeSent.textContent = sentLine;
       status = await syncStatus(adapter);
       paint();
       showStep("join");
       paintWaiting(false, t("syncJoinPreparing"));
       paintKeyStep(await setUpKey(adapter, transport));
-    });
+    } catch (error) {
+      settle();
+      ui.codeSent.textContent = sentLine;
+      fieldError(ui.code, ui.codeError, error instanceof Error ? error.message : String(error));
+    }
   }
 
   /* Approving other browsers --------------------------------------------------------- */
@@ -820,8 +890,6 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       if (button.textContent === t("working")) button.textContent = label;
       button.style.minWidth = "";
       button.disabled = false;
-      paintEmail();
-      ui.codeSubmit.disabled = !codeLooksUsable(ui.code.value);
       ui.resetConfirm.disabled = !codeLooksUsable(ui.resetCode.value);
     }
   }

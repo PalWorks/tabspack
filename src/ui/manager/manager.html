@@ -181,23 +181,23 @@
                 </div>
 
                 <div id="sync-flow" class="sync-flow" hidden>
-                  <p id="sync-step" class="summary"></p>
-                  <form id="sync-email-form" class="sync-form" novalidate>
-                    <label class="control-label" for="sync-email" data-i18n="syncEmailLabel">Email</label>
-                    <input id="sync-email" class="search sync-input" type="email" inputmode="email" autocomplete="email" spellcheck="false" required aria-describedby="sync-email-hint" />
-                    <span id="sync-email-hint" class="hint" data-i18n="syncEmailHint">We send a 6 digit code.</span>
-                    <button id="sync-email-send" class="btn btn-primary action sync-submit" type="submit" data-i18n="syncEmailSend">Email me a code</button>
+                  <form id="sync-email-form" class="sync-inline" novalidate>
+                    <input id="sync-email" class="search sync-input" type="email" inputmode="email" autocomplete="email" spellcheck="false" required aria-describedby="sync-email-error" data-i18n-attr="aria-label:syncEmailLabel,placeholder:syncEmailPlaceholder" />
+                    <button id="sync-email-send" class="btn btn-primary sync-send" type="submit">
+                      <span class="sync-spinner" aria-hidden="true" hidden></span>
+                      <span id="sync-email-send-label" data-i18n="syncEmailSend">Email me a code</span>
+                    </button>
+                    <p id="sync-email-error" class="sync-error" hidden></p>
                   </form>
 
-                  <form id="sync-code-form" class="sync-form" novalidate hidden>
-                    <p id="sync-code-sent" class="hint"></p>
-                    <label class="control-label" for="sync-code" data-i18n="syncCodeLabel">Code</label>
-                    <input id="sync-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" required aria-describedby="sync-code-hint" />
-                    <span id="sync-code-hint" class="hint" data-i18n="syncCodeHint">Type or paste the 6 digits.</span>
-                    <button id="sync-code-submit" class="btn btn-primary action sync-submit" type="submit" disabled data-i18n="syncSignIn">Sign in</button>
-                    <div class="sync-row">
-                      <button id="sync-code-resend" class="btn btn-secondary" type="button" data-i18n="syncResendCode">Send a new code</button>
-                      <button id="sync-code-back" class="btn btn-secondary" type="button" data-i18n="syncDifferentEmail">Use a different email</button>
+                  <form id="sync-code-form" class="sync-inline" novalidate hidden>
+                    <input id="sync-code" class="search sync-input sync-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="16" spellcheck="false" placeholder="······" aria-describedby="sync-code-sent sync-code-error" data-i18n-attr="aria-label:syncCodeLabel" />
+                    <p id="sync-code-sent" class="sync-sent" aria-live="polite"></p>
+                    <p id="sync-code-error" class="sync-error" hidden></p>
+                    <div class="sync-links">
+                      <button id="sync-code-resend" class="btn btn-text sync-link" type="button" data-i18n="syncResendCode">Send again</button>
+                      <span class="sync-links-dot" aria-hidden="true">·</span>
+                      <button id="sync-code-back" class="btn btn-text sync-link" type="button" data-i18n="syncDifferentEmail">Change email</button>
                     </div>
                   </form>
 

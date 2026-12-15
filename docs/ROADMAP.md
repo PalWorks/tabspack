@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Version | 1.7 |
-| Date | 2026-12-13 (updated 2026-12-13T19:16:19+00:00: T-720 sync without a passphrase, ADR-053; per-tab details on the Devices pane, ADR-055; T-721 extension pages redesign, ADR-054) |
+| Date | 2026-12-13 (updated 2026-12-15T07:22:11+00:00: T-727 the popup as a sync hub and the two-line sign in, ADR-062; updated 2026-12-13T19:16:19+00:00: T-720 sync without a passphrase, ADR-053; per-tab details on the Devices pane, ADR-055; T-721 extension pages redesign, ADR-054) |
 | Scope and requirement ids | [../PLAN.md](../PLAN.md) |
 | Decisions behind these choices | [DECISIONS.md](DECISIONS.md) |
 | Procedures for doing the work | [PLAYBOOK.md](PLAYBOOK.md) |
@@ -121,6 +121,7 @@ them and stays readable without scrolling.
 | 17 | T-723 | 2026-12-14 | Copy and move tabs between devices | M12 | Sync | Large | Medium | for a person | Another device's tabs could be seen, not acted on; B-605 asked for send to device | ADR-060. An encrypted per-device inbox, polled every 5 minutes, and `transferTabs` for the four cases. Done when a move between two real browsers never loses a tab, a stale close never closes the wrong one, and the worker tests cover every route and cap. Lane 2 |
 | 18 | T-724 | 2026-12-14 | Computer and profile names | M12 | Sync | Small | Medium | for a person | Four browser profiles on one computer looked like four unrelated devices | ADR-059. Two names inside the encrypted label, asked once per browser profile, grouped on Sessions and in Settings. Lanes 2 and 4 |
 | 19 | T-725 | 2026-12-14 | Support with a subject, a required email and attachments | M12 | Support | Medium | Medium | for a person | A report we cannot answer, or without a screenshot, is half a report | ADR-061. Type by magic bytes on both ends, metadata stripped from JPEG and PNG, nothing stored by the relay. PRIVACY 1.8. Lanes 3 and 4 |
+| 21 | T-727 | 2026-12-15 | The popup as a sync hub, and a two-line sign in | M12 | Sync | Medium | High | for a person | The popup was an export tool while the product became a sync provider, and the sign in took three steps and a Sign in button | ADR-062. The owner-approved preview v5: account and status line, compact join banner, Save open tabs, Tabs from other devices opened here asleep, signed out hero; the sign in in two lines with auto-submit on the sixth digit. Done when smoke covers signed in, approval, signed out and the sign in at 360 px and wide, e2e-sync passes, and MANUAL-CHECKS row 13 is done. Branch `feat/popup-sync-hub` (2026-12-15T07:22:03+00:00) |
 | 20 | T-726 | 2026-12-14 | Saving and waking always on | M12 | Durability | Small | High | for a person | Switches that only ever let a person turn off their own protection | ADR-058. Recovery copy, suspender recovery and opening asleep always on, restore speed fixed, automatic saving always on every 30 minutes by default with 5 minutes to a week or custom. Lanes 3 and 4 |
 
 ### Table R1b: Closed

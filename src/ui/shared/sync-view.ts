@@ -92,20 +92,24 @@ export interface JoinRequestView {
 /**
  * One banner per browser waiting to join, with the number it should be
  * showing: Approve is the primary action, Not me the other. The same banner in
- * the popup and in the Devices pane.
+ * the popup and on Settings; the popup's is the compact one of T-727, which
+ * puts the number in its one line ("Approve if it shows 05"). The request
+ * carries no browser or system name, because the server is not allowed to
+ * know them (docs/SYNC.md section 7), so neither banner can say which browser.
  */
 export function renderJoinRequests(
   container: HTMLElement,
   requests: JoinRequestView[],
   act: (request: JoinRequestView, approve: boolean, button: HTMLButtonElement) => void,
+  options: { compact?: boolean } = {},
 ): void {
   container.replaceChildren();
   container.hidden = requests.length === 0;
   for (const request of requests) {
-    const banner = el("div", { class: "sync-request", attrs: { role: "group", "aria-labelledby": `sync-request-${request.joinId}` } });
+    const banner = el("div", { class: options.compact ? "sync-request compact" : "sync-request", attrs: { role: "group", "aria-labelledby": `sync-request-${request.joinId}` } });
     const words = el("div", { class: "sync-request-words" });
-    words.appendChild(el("p", { class: "sync-request-title", text: t("syncRequestTitle"), attrs: { id: `sync-request-${request.joinId}` } }));
-    words.appendChild(el("p", { class: "sync-request-hint", text: t("syncRequestHint") }));
+    words.appendChild(el("p", { class: "sync-request-title", text: t(options.compact ? "popupRequestTitle" : "syncRequestTitle"), attrs: { id: `sync-request-${request.joinId}` } }));
+    words.appendChild(el("p", { class: "sync-request-hint", text: options.compact ? t("popupRequestHint", request.number) : t("syncRequestHint") }));
     const number = el("p", {
       class: "sync-number sync-request-number",
       text: request.number,

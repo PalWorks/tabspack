@@ -1208,3 +1208,18 @@ Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, owner's ch
 **Decision.** The form asks for a subject, a message and an email, all required, and accepts up to 3 files: PNG, JPEG, WebP or GIF up to 10 MB, MP4 or WebM up to 20 MB, 25 MB together. The type is decided by the file's first bytes, never its name, in the extension and again in the relay; SVG and everything else are refused. The relay strips location and camera metadata from JPEG and PNG, renames every file `attachment-N` with the extension of its real type, attaches it to the email and stores nothing. The relay still accepts the 1.3 payload. When the relay is unreachable the mail client fallback carries the text only, and says so.
 
 **Consequence.** PRIVACY.md 1.8 says an email address and any attached files are sent to support when the person presses Send, are kept only in the support mailbox, and are never stored by the relay. Metadata in WebP, GIF and video is not stripped: LIMITATIONS records it.
+
+---
+
+## ADR-062: The popup is a sync hub, and a tab clicked there opens in this window, asleep
+
+Date 2026-12-15 (written 2026-12-15T07:22:03+00:00). Status accepted, from the owner-approved preview [plans/sessions-redesign-preview-v5.html](plans/sessions-redesign-preview-v5.html). Task T-727. Amends ADR-009's popup (one click export) and extends ADR-057.
+
+**Context.** The product is moving from an export and import tool to a sync provider. The popup spent its space on a scope control, a format sentence, Export and Copy, while the other devices' tabs, the reason to sync, were a list that could only hand off to the manager.
+
+**Options.** Keep export in the popup and add the device list under it (rejected: two products in 360 px, two primary actions). Open a clicked tab in a new window through ADR-057's Open (rejected: a window per page for one tab). Open it in this window, loaded and in front, as the browser's own history menu does (rejected: breaks always asleep, ADR-058). Open it in this window, asleep, behind the tab in front (chosen).
+
+**Decision.** The popup shows the account and an honest status line, a compact banner per browser waiting to join, Save open tabs and Open TabsPack, then one row per other browser profile opening to its first four tabs. A tab click goes through the restore engine with `intoWindow` set to the current window, unloaded, unpinned, duplicates skipped, no placeholder page, and the popup says what happened. Signed out, the popup is a hero with Turn on sync. Export, import and Help are footer links to the manager; export stays on Sessions and the keyboard commands. The join banner cannot name the joining browser, because the request carries no label and adding one would tell the server a browser name (docs/SYNC.md section 7).
+
+**Consequence.** The popup no longer exports, so its toolbar badge after an export is gone (the keyboard commands keep theirs) and the smoke run checks the download from the Sessions page. Every other device's record is fetched once when the popup opens, for the tab counts, which is the same read the Sessions page makes.
+

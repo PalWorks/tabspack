@@ -19,6 +19,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { quietDesktop } from "./lib/no-mail-client.mjs";
+import { runHubChecks } from "./lib/smoke-hub.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const shotsArg = process.argv.find((a) => a.startsWith("--shots="));
@@ -204,14 +205,10 @@ try {
     if (message.type() === "error") errors.push(message.text());
   });
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await popup.waitForFunction(() => !document.querySelector("#export")?.hasAttribute("disabled"), {
-    timeout: 10_000,
-  });
-
-  const summary = await popup.textContent("#summary");
-  const exportLabel = await popup.textContent("#export");
-  check("popup reports a tab count", /\d+ tabs?/.test(summary ?? ""), summary ?? "");
-  check("primary button names the action and the count", /^Export \d+ tabs?$/.test(exportLabel ?? ""), exportLabel ?? "");
+  // T-727: the popup is a sync hub. A fresh install is signed out: one reason, one button.
+  await popup.waitForSelector("#hero:not([hidden])", { timeout: 10_000 });
+  check("signed out, the popup offers Turn on sync", ((await popup.textContent("#turn-on")) ?? "") === "Turn on sync");
+  check("with Save open tabs and Open TabsPack beside each other", (await popup.isVisible("#save")) && (await popup.isVisible("#open-manager")));
   check("popup loads without a console error", errors.length === 0, errors[0]);
 
   await popup.screenshot({ path: path.join(shots, "popup-light.png") });
@@ -221,7 +218,7 @@ try {
   // A page can go dark while a control does not: the tokens are on :root, but a
   // button's own colour and border are separate declarations that read them.
   const darkInk = await popup.evaluate(() => {
-    const style = getComputedStyle(document.querySelector("#import"));
+    const style = getComputedStyle(document.querySelector("#open-manager"));
     return `${style.color} on ${style.borderColor}`;
   });
   check("dark reaches a button's own ink and border, not only the page", darkInk === "rgb(232, 234, 237) on rgb(118, 125, 138)", darkInk);
@@ -251,24 +248,22 @@ try {
   );
   check("both header buttons are 40px targets", popupTargets.every((size) => size === "40x40"), popupTargets.join(", "));
 
-  // Keyboard path: the segmented control must behave like a radio group.
-  await popup.focus("#scope button[aria-checked='true']");
-  await popup.keyboard.press("ArrowRight");
-  const checked = await popup.getAttribute("#scope button[data-value='current_window']", "aria-checked");
-  check("arrow keys move the segmented selection", checked === "true", `aria-checked=${checked}`);
-
-  const download = popup.waitForEvent("download", { timeout: 15_000 });
-  await popup.click("#export");
-  const file = await download;
-
-  /**
-   * The on disk name cannot be observed here: Playwright intercepts downloads
-   * and renames them into its own artifacts directory, and the blob URL's
-   * suggested name is a UUID either way. What this check can prove is that the
-   * download was started by this extension through the downloads API rather
-   * than by an anchor fallback. The filename itself is covered deterministically
-   * by the naming unit tests.
+  /*
+   * Export, from the Sessions page's Export icon now that the popup no longer
+   * exports (T-727). The on disk name cannot be observed here: Playwright
+   * intercepts downloads and renames them into its own artifacts directory,
+   * and the blob URL's suggested name is a UUID either way. What this check can
+   * prove is that the download was started by this extension through the
+   * downloads API rather than by an anchor fallback. The filename itself is
+   * covered deterministically by the naming unit tests.
    */
+  const exporter = await context.newPage();
+  await exporter.goto(`chrome-extension://${extensionId}/manager.html`);
+  await exporter.click("#export-toggle");
+  await exporter.waitForSelector("#export-panel:not([hidden])");
+  const download = exporter.waitForEvent("download", { timeout: 15_000 });
+  await exporter.click("#export-run");
+  const file = await download;
   let record = null;
   if (worker) {
     for (let attempt = 0; attempt < 40 && !record; attempt += 1) {
@@ -277,7 +272,7 @@ try {
         const item = items[0];
         return item ? { byExtensionId: item.byExtensionId ?? null, state: item.state } : null;
       });
-      if (!record) await popup.waitForTimeout(250);
+      if (!record) await exporter.waitForTimeout(250);
     }
   }
   check(
@@ -297,67 +292,34 @@ try {
     typeof parsed.source?.browser === "string" && parsed.source.browser.length > 0,
     JSON.stringify(parsed.source),
   );
-
-  await popup.waitForSelector("#report .headline");
-  const report = await popup.textContent("#report");
-  check("the report states the outcome", /Saved \d+ tabs?/.test(report ?? ""), report ?? "");
-  check(
-    "a successful export is reported as a success, not a warning",
-    (await popup.getAttribute("#report", "data-tone")) === "success",
-    (await popup.getAttribute("#report", "data-tone")) ?? "",
-  );
-  await popup.screenshot({ path: path.join(shots, "popup-after-export.png") });
-
-  /*
-   * The toolbar, which is the only surface a user sees when the page that did
-   * the work is behind another window: ADR-033.
-   */
-  const toolbar = await worker.evaluate(async () => ({
-    text: await chrome.action.getBadgeText({}),
-    colour: await chrome.action.getBadgeBackgroundColor({}),
-    title: await chrome.action.getTitle({}),
-  }));
-  check(
-    "the toolbar badge carries the count in the success colour",
-    /^\d+$/.test(toolbar.text) && JSON.stringify(toolbar.colour) === JSON.stringify([21, 128, 61, 255]),
-    `${toolbar.text} ${JSON.stringify(toolbar.colour)}`,
-  );
-  check(
-    "the toolbar tooltip says what happened, with the file name",
-    /^Exported \d+ tabs? to .+\.tabspack\.json$/.test(toolbar.title),
-    toolbar.title,
-  );
+  await exporter.close();
 
   /**
-   * The popup's two ways out. Import cannot happen in a popup at all, so the
-   * button lands on Sessions with the Import icon focused; the gear has to
-   * reach the settings page. Both are one click from the launcher.
+   * The popup's ways out. Files cannot be picked in a popup at all, so Export
+   * or import a file lands on Sessions with the Import icon focused; the
+   * settings button has to reach the settings page.
    */
   const arriving = context.waitForEvent("page", { timeout: 15_000 });
-  await popup.click("#import");
+  await popup.click("#files");
   const handoff = await arriving;
   await handoff.waitForLoadState("domcontentloaded");
   await handoff
     .waitForFunction(() => document.activeElement?.id === "import-file", { timeout: 10_000 })
     .catch(() => undefined);
   const onSessions = await handoff.getAttribute("#tab-sessions", "aria-selected");
-  check("import in the popup opens the manager on Sessions", onSessions === "true", `aria-selected=${onSessions}`);
+  check("Export or import a file opens the manager on Sessions", onSessions === "true", `aria-selected=${onSessions}`);
   const landedOn = await handoff.evaluate(() => document.activeElement?.id ?? "");
   check("and arrives with the Import icon focused, one key from the file picker", landedOn === "import-file", landedOn);
   check("the address is cleaned, so a reload does not repeat the hand-off", !handoff.url().includes("#import"), handoff.url());
   await handoff.close();
 
-  /* T-719: Other devices, as a fresh install shows them: signed out --------- */
-  await popup.waitForFunction(() => !document.querySelector("#sync-action")?.hidden, { timeout: 10_000 }).catch(() => undefined);
-  check("the popup shows an Other devices section", await popup.isVisible("#sync"));
-  const syncAction = (await popup.textContent("#sync-action")) ?? "";
-  check("signed out, it offers to turn sync on, with a label", syncAction === "Turn on sync", syncAction);
-  const actionHeight = await popup.evaluate(() => document.querySelector("#sync-action")?.getBoundingClientRect().height ?? 0);
-  check("that button is at least a 40px target", actionHeight >= 40, String(actionHeight));
-  check("and no device rows are shown", (await popup.$$("#sync-list li")).length === 0);
+  /* T-719, T-727: as a fresh install shows sync: signed out, no device list --------- */
+  check("signed out, there is no device list", await popup.isHidden("#sync"));
+  const actionHeight = await popup.evaluate(() => document.querySelector("#turn-on")?.getBoundingClientRect().height ?? 0);
+  check("Turn on sync is at least a 40px target", actionHeight >= 40, String(actionHeight));
 
   const syncArriving = context.waitForEvent("page", { timeout: 15_000 });
-  await popup.click("#sync-action");
+  await popup.click("#turn-on");
   const syncPage = await syncArriving;
   await syncPage.waitForLoadState("domcontentloaded");
   await syncPage
@@ -371,16 +333,23 @@ try {
     syncPage.url(),
   );
   await syncPage.waitForSelector("#sync-flow:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
-  check("Turn on sync arrives with the sign in open, step 1 of 2", (await syncPage.textContent("#sync-step")) === "Step 1 of 2");
+  check(
+    "Turn on sync arrives with the two-line sign in open and the email focused",
+    (await syncPage.isVisible("#sync-email-form")) && (await syncPage.evaluate(() => document.activeElement?.id)) === "sync-email",
+  );
   check(
     "the device list and Start fresh wait for a sign in",
     (await syncPage.isHidden("#sync-device-list")) && (await syncPage.isHidden("#sync-reset")),
   );
-  check("Email me a code waits for an address", await syncPage.isDisabled("#sync-email-send"));
   await syncPage.fill("#sync-email", "not-an-address");
-  check("a malformed address keeps it waiting", await syncPage.isDisabled("#sync-email-send"));
+  await syncPage.click("#sync-email-send");
+  check(
+    "a malformed address is said next to the field, and nothing is asked",
+    (await syncPage.isVisible("#sync-email-error")) && (await syncPage.isHidden("#sync-code-form")),
+    (await syncPage.textContent("#sync-email-error")) ?? "",
+  );
   await syncPage.fill("#sync-email", "someone@example.com");
-  check("a real address enables it", !(await syncPage.isDisabled("#sync-email-send")));
+  check("typing again clears it", await syncPage.isHidden("#sync-email-error"));
   await syncPage.screenshot({ path: path.join(shots, "settings-sync-signed-out.png"), fullPage: true });
   const codeBox = await syncPage.evaluate(() => {
     const form = document.querySelector("#sync-code-form");
@@ -389,11 +358,12 @@ try {
     form.hidden = true;
     return { width: Math.round(box.width), height: Math.round(box.height) };
   });
-  check("the code field is 200 wide and 52 tall", codeBox.width === 200 && codeBox.height === 52, JSON.stringify(codeBox));
+  check("the code box sits on one 40px line", codeBox.width === 160 && codeBox.height === 40, JSON.stringify(codeBox));
   /*
-   * Email me a code is deliberately not pressed: with no host permission Chrome
-   * puts up its own bubble, which no script can answer, and a smoke run must
-   * not ask a real server to send mail. scripts/e2e-sync.mjs covers sign in.
+   * Email me a code is deliberately not pressed with a good address here: with
+   * no host permission Chrome puts up its own bubble, which no script can
+   * answer. The hub block at the end presses it against a stand-in server, and
+   * scripts/e2e-sync.mjs signs in for real.
    */
   const syncHost = await syncPage.evaluate(() =>
     chrome.permissions.contains({ origins: ["https://tabspack-sync.palworks.ai/*"] }).catch(() => false),
@@ -411,7 +381,7 @@ try {
     })
     .catch(() => undefined);
   check(
-    "the gear opens the manager on the settings pane",
+    "the settings button opens the manager on the settings pane",
     settingsPage.url().endsWith("/manager.html#settings") &&
       (await settingsPage.getAttribute("#tab-settings", "aria-selected")) === "true",
     settingsPage.url(),
@@ -1180,10 +1150,8 @@ try {
   check("and the sign in waits for it", await options.isHidden("#sync-flow"));
   await options.click("#sync-switch");
   check(
-    "pressing it opens the sign in inline, step 1 of 2, with the email field focused",
-    (await options.isVisible("#sync-email-form")) &&
-      (await options.textContent("#sync-step")) === "Step 1 of 2" &&
-      (await options.evaluate(() => document.activeElement?.id)) === "sync-email",
+    "pressing it opens the sign in inline, with the email field focused",
+    (await options.isVisible("#sync-email-form")) && (await options.evaluate(() => document.activeElement?.id)) === "sync-email",
   );
   check("the switch reads on while signing in", (await options.getAttribute("#sync-switch", "aria-checked")) === "true");
   await options.click("#sync-switch");
@@ -1725,20 +1693,12 @@ try {
     await popup2.waitForSelector("#naming-card", { state: "hidden", timeout: 5_000 }).catch(() => undefined);
     const dismissed = await popup2.evaluate(async () => (await chrome.storage.local.get("syncState")).syncState);
     check("Escape closes it, keeps the defaults and is not asked again", dismissed?.namesConfirmed === true && dismissed?.computer === "", JSON.stringify(dismissed?.namesConfirmed));
-    const self = (await popup2.textContent("#sync-self")) ?? "";
-    check("the popup names this browser by its profile and computer", /Default profile on Linux computer/.test(self), self);
-    const rowsText = await popup2.$$eval("#sync-list .sync-device", (nodes) => nodes.map((node) => node.textContent));
-    check("and every other device by computer, browser and profile", rowsText.some((text) => /Office laptop/.test(text) && /Edge, Work profile/.test(text)), rowsText.join(" | "));
-    for (const theme of ["light", "dark"]) {
-      await popup2.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
-      await settle(popup2);
-      await popup2.screenshot({ path: path.join(shots, `popup-signed-in-${theme}.png`), fullPage: true });
-    }
-    const manageArriving = context2.waitForEvent("page", { timeout: 10_000 }).catch(() => null);
-    await popup2.click("#sync-manage");
-    const managed = await manageArriving;
-    await managed?.waitForLoadState("domcontentloaded").catch(() => undefined);
-    check("Manage devices opens Settings, where the device list is", (managed?.url() ?? "").endsWith("/manager.html#settings"), managed?.url() ?? "none");
+    // The sync host is refused in this context: the cached list stays, and the line says offline.
+    await popup2.waitForFunction(() => /^Offline/.test(document.querySelector("#who-status")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => undefined);
+    const offlineLine = (await popup2.textContent("#who-status")) ?? "";
+    check("offline, the popup says so and keeps the cached devices", /^Offline · As of /.test(offlineLine) && (await popup2.$$(".hub-dev")).length === 2, offlineLine);
+    const rowsText = await popup2.$$eval(".hub-dev", (nodes) => nodes.map((node) => node.textContent));
+    check("and every other device by computer, browser and profile", rowsText.some((text) => /Office laptop/.test(text) && /Edge · Work/.test(text)), rowsText.join(" | "));
 
     // T-722 audit: with sync on, a Recent row says which computer it came from.
     await page.evaluate(async () => {
@@ -1756,6 +1716,19 @@ try {
     await rm(granted, { recursive: true, force: true });
   }
 }
+
+/* The popup as a sync hub, and the two-line sign in, T-727 ------------------ */
+console.log("smoke: the popup as a sync hub and the two-line sign in");
+await runHubChecks({
+  chromium,
+  launch: { ...(executablePath ? { executablePath } : { channel: "chrome" }), headless: !headed, env: desktop.env },
+  extension,
+  root,
+  shots,
+  check,
+  settle,
+  unpackedExtensionId,
+});
 
 if (failures.length > 0) {
   console.error(`\nsmoke: ${failures.length} check${failures.length === 1 ? "" : "s"} failed`);

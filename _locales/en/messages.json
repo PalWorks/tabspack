@@ -32,9 +32,6 @@
   "working": {
     "message": "Working"
   },
-  "readingTabs": {
-    "message": "Reading tabs"
-  },
   "tabsUnavailable": {
     "message": "Tabs unavailable"
   },
@@ -94,53 +91,14 @@
       }
     }
   },
-  "scopeGroupLabel": {
-    "message": "What to export"
-  },
-  "scopeAllWindows": {
-    "message": "All windows"
-  },
-  "scopeThisWindow": {
-    "message": "This window"
-  },
-  "scopeSelectionShort": {
-    "message": "Selection"
-  },
-  "savesAs": {
-    "message": "Saves as",
-    "description": "Popup, before the chosen export format, which reads as a sentence: \"Saves as TabsPack file\"."
-  },
-  "formatPack": {
-    "message": "TabsPack file"
-  },
-  "formatUrls": {
-    "message": "URL list, one way"
-  },
-  "formatFlat": {
-    "message": "Flat JSON, one way"
-  },
-  "taskImport": {
-    "message": "Import"
-  },
   "tasksLabel": {
     "message": "Sections"
   },
   "exportButton": {
     "message": "Export"
   },
-  "exportButtonCount": {
-    "message": "Export $tabs$",
-    "placeholders": {
-      "tabs": {
-        "content": "$1"
-      }
-    }
-  },
   "copyButton": {
     "message": "Copy"
-  },
-  "importHint": {
-    "message": "Opens the TabsPack window, where a file is previewed before anything opens"
   },
   "includeLabel": {
     "message": "Include"
@@ -932,12 +890,6 @@
   "cancelButton": {
     "message": "Cancel"
   },
-  "syncOtherDevices": {
-    "message": "Other devices"
-  },
-  "syncManageDevices": {
-    "message": "Manage devices"
-  },
   "syncPopupSignedOut": {
     "message": "See the open tabs of your other browsers here, end to end encrypted."
   },
@@ -953,14 +905,6 @@
   "syncNoOtherDevices": {
     "message": "No other devices yet. Turn on sync in TabsPack on another browser with the same email."
   },
-  "syncUpdatedAgo": {
-    "message": "Updated $when$",
-    "placeholders": {
-      "when": {
-        "content": "$1"
-      }
-    }
-  },
   "syncNeverUpdated": {
     "message": "Nothing sent yet"
   },
@@ -975,17 +919,6 @@
   },
   "syncRolledBack": {
     "message": "These tabs are older than the ones this browser last saw from that device, so they are not shown. They come back when that device sends again."
-  },
-  "syncShowMore": {
-    "message": "Show $count$ more",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "syncOpenAll": {
-    "message": "Open all"
   },
   "syncAsOf": {
     "message": "As of $time$",
@@ -1007,42 +940,28 @@
   "syncDevicesLegend": {
     "message": "Your devices"
   },
-  "syncStep": {
-    "message": "Step $step$ of 2",
-    "placeholders": {
-      "step": {
-        "content": "$1"
-      }
-    }
-  },
   "syncEmailLabel": {
     "message": "Email"
   },
   "syncEmailSend": {
     "message": "Email me a code"
   },
-  "syncEmailHint": {
-    "message": "We send a 6 digit code. The first time, your browser asks you to let TabsPack reach its sync server."
-  },
   "syncCodeLabel": {
-    "message": "Code"
+    "message": "6 digit code"
   },
   "syncCodeSentTo": {
-    "message": "We sent a code to $email$. It works for 10 minutes.",
+    "message": "Code sent to $email$. It signs you in on the sixth digit, within 10 minutes.",
     "placeholders": {
       "email": {
         "content": "$1"
       }
     }
   },
-  "syncSignIn": {
-    "message": "Sign in"
-  },
   "syncResendCode": {
-    "message": "Send a new code"
+    "message": "Send again"
   },
   "syncDifferentEmail": {
-    "message": "Use a different email"
+    "message": "Change email"
   },
   "syncResetSummary": {
     "message": "Start fresh"
@@ -1057,7 +976,7 @@
     "message": "Started fresh. When your other devices ask to be approved again, approve them here."
   },
   "syncCodeSent": {
-    "message": "Code sent to $email$.",
+    "message": "A new code is on its way to $email$.",
     "placeholders": {
       "email": {
         "content": "$1"
@@ -1132,9 +1051,6 @@
   },
   "syncErrNotFound": {
     "message": "That device has not sent its tabs yet."
-  },
-  "syncCodeHint": {
-    "message": "Type or paste the 6 digits. You are signed in as soon as all six are there."
   },
   "syncFinishSetUp": {
     "message": "Finish setting up"
@@ -2584,7 +2500,7 @@
     "message": "Off. Only this browser shows on Sessions."
   },
   "syncLineSigningIn": {
-    "message": "Sign in with your email to turn it on."
+    "message": "Sign in with your email. The first time, your browser asks you to let TabsPack reach its sync server."
   },
   "syncLineJoining": {
     "message": "Almost on. Approve this browser on a device that already syncs."
@@ -3091,33 +3007,136 @@
   "deviceRenameFailed": {
     "message": "That name was not saved because this browser is signed out of sync. Turn sync on again, then rename it."
   },
-  "syncThisBrowserNamed": {
-    "message": "This browser: $browser$, $profile$ profile on $computer$",
+  "syncEmailPlaceholder": {
+    "message": "you@example.com",
+    "description": "Placeholder in the sign in email box."
+  },
+  "syncErrEmailShape": {
+    "message": "Enter an email like you@example.com.",
+    "description": "Inline error under the sign in email box."
+  },
+  "syncSending": {
+    "message": "Sending",
+    "description": "The Email me a code button while the code is being sent."
+  },
+  "syncSigningIn": {
+    "message": "Signing in",
+    "description": "Shown where the code was sent while the sixth digit signs in."
+  },
+  "popupSaveOpenTabs": {
+    "message": "Save open tabs"
+  },
+  "popupOpenManager": {
+    "message": "Open TabsPack"
+  },
+  "popupFiles": {
+    "message": "Export or import a file"
+  },
+  "popupHelp": {
+    "message": "Help"
+  },
+  "popupOtherDevicesTitle": {
+    "message": "Tabs from other devices"
+  },
+  "popupHeroTitle": {
+    "message": "Your tabs on all your computers"
+  },
+  "popupSyncOff": {
+    "message": "Sync is off"
+  },
+  "popupSignedOut": {
+    "message": "Signed out"
+  },
+  "popupSyncPaused": {
+    "message": "Sync is paused"
+  },
+  "popupSyncing": {
+    "message": "Syncing"
+  },
+  "popupOffline": {
+    "message": "Offline"
+  },
+  "popupSyncProblem": {
+    "message": "Sync needs attention"
+  },
+  "popupSyncedJustNow": {
+    "message": "Synced just now"
+  },
+  "popupSyncedAgo": {
+    "message": "Synced $when$",
     "placeholders": {
-      "browser": {
-        "content": "$1",
-        "example": "Chrome"
-      },
-      "profile": {
-        "content": "$2",
-        "example": "Personal"
-      },
-      "computer": {
-        "content": "$3",
-        "example": "Home PC"
+      "when": {
+        "content": "$1"
       }
     }
   },
-  "browserProfile": {
-    "message": "$browser$, $profile$ profile",
+  "unit_devices_one": {
+    "message": "$count$ device",
     "placeholders": {
-      "browser": {
-        "content": "$1",
-        "example": "Edge"
-      },
-      "profile": {
-        "content": "$2",
-        "example": "Work"
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "unit_devices_other": {
+    "message": "$count$ devices",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupRequestTitle": {
+    "message": "Add a new browser?"
+  },
+  "popupRequestHint": {
+    "message": "Approve if it shows $number$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupSaved": {
+    "message": "Saved $tabs$. Find them on Sessions, under Saved.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupShowAll": {
+    "message": "Show all $tabs$",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupOpenTab": {
+    "message": "Open $title$ here, asleep",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupOpenedHere": {
+    "message": "Opened $title$ in this window, asleep. It loads when you click its tab.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupAlreadyOpen": {
+    "message": "That page is already open in this browser."
+  },
+  "popupOpenFailed": {
+    "message": "Could not open it: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
       }
     }
   }

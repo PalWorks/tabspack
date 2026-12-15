@@ -654,3 +654,43 @@ label:has(+ input:disabled),
     align-self: stretch;
   }
 }
+
+/* Shared by the Sessions page and the popup since T-727. */
+/* A browser's mark (sessions-icons.ts browserMark): 20 px, in the --mark-* tokens. */
+.bmark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.bmark-globe {
+  color: var(--text-muted);
+}
+
+.bmark .m-red { fill: var(--mark-red); }
+.bmark .m-yellow { fill: var(--mark-yellow); }
+.bmark .m-green { fill: var(--mark-green); }
+.bmark .m-blue { fill: var(--mark-blue); }
+.bmark .m-teal { fill: var(--mark-teal); }
+.bmark .m-orange { fill: var(--mark-orange); }
+.bmark .m-purple { fill: var(--mark-purple); }
+.bmark .m-grey { fill: var(--mark-grey); }
+.bmark .m-white { fill: var(--mark-white); }
+
+.tab-avatar[data-tint] {
+  border-radius: 5px;
+  color: var(--tint-text);
+}
+
+.tab-avatar[data-tint="0"] { background: var(--tint-0); }
+.tab-avatar[data-tint="1"] { background: var(--tint-1); }
+.tab-avatar[data-tint="2"] { background: var(--tint-2); }
+.tab-avatar[data-tint="3"] { background: var(--tint-3); }
+.tab-avatar[data-tint="4"] { background: var(--tint-4); }
+.tab-avatar[data-tint="5"] { background: var(--tint-5); }
+.tab-avatar[data-tint="6"] { background: var(--tint-6); }
+.tab-avatar[data-tint="7"] { background: var(--tint-7); }
+
+.tab-avatar.has-icon[data-tint] {
+  background: transparent;
+}

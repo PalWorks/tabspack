@@ -109,7 +109,9 @@ import { read, write, validate } from "tabspack";
 One source tree, two manifests, no server, no network, one runtime dependency.
 
 ```
-popup            launcher: counts, one click export, import hands off to the manager
+popup            sync hub: account and sync status, approve a joining browser,
+                 save open tabs, other devices' tabs to open here; files hand
+                 off to the manager
 manager page     everything else, on one rail: Sessions (open now on every
                  device, recent, saved, export, import, copy and move),
                  settings, support, about. All file work

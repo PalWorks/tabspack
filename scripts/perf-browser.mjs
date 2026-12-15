@@ -131,7 +131,8 @@ try {
     const started = Date.now();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
     await popup.waitForFunction(
-      () => /\d/.test(document.querySelector("#export")?.textContent ?? ""),
+      // T-727: interactive once the hub has painted its sync state, signed in or out.
+      () => (document.querySelector("#who-status")?.textContent ?? "") !== "",
       { timeout: 10_000 },
     );
     samples.push(Date.now() - started);

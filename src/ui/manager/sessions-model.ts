@@ -498,3 +498,8 @@ export function pickFromSession(session: Session | null, picks: TabView[], now: 
   }
   return { windows, source: session?.source ?? {}, capturedAt: now };
 }
+
+/** The name a session saved by hand gets: the moment it was saved, as the reader writes a date. Shared with the popup's Save. */
+export function stampOf(when: Date): string {
+  return when.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}

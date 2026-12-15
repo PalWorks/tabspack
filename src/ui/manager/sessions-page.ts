@@ -78,6 +78,7 @@ import {
   recovered,
   reconcileChosen,
   sessionWindows,
+  stampOf,
   tabKey,
   tintOf,
   withoutDuplicates,
@@ -2160,5 +2161,5 @@ function longTime(epoch: number): string {
 
 /** "Mon 15 Dec, 01:30": the name a save gets when the person did not type one. */
 function stamp(): string {
-  return new Date().toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return stampOf(new Date());
 }

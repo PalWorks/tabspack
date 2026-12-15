@@ -447,45 +447,6 @@ hr.div {
   }
 }
 
-/* A browser's mark (sessions-icons.ts browserMark): 20 px, in the --mark-* tokens. */
-.bmark {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-
-.bmark-globe {
-  color: var(--text-muted);
-}
-
-.bmark .m-red { fill: var(--mark-red); }
-.bmark .m-yellow { fill: var(--mark-yellow); }
-.bmark .m-green { fill: var(--mark-green); }
-.bmark .m-blue { fill: var(--mark-blue); }
-.bmark .m-teal { fill: var(--mark-teal); }
-.bmark .m-orange { fill: var(--mark-orange); }
-.bmark .m-purple { fill: var(--mark-purple); }
-.bmark .m-grey { fill: var(--mark-grey); }
-.bmark .m-white { fill: var(--mark-white); }
-
-.tab-avatar[data-tint] {
-  border-radius: 5px;
-  color: var(--tint-text);
-}
-
-.tab-avatar[data-tint="0"] { background: var(--tint-0); }
-.tab-avatar[data-tint="1"] { background: var(--tint-1); }
-.tab-avatar[data-tint="2"] { background: var(--tint-2); }
-.tab-avatar[data-tint="3"] { background: var(--tint-3); }
-.tab-avatar[data-tint="4"] { background: var(--tint-4); }
-.tab-avatar[data-tint="5"] { background: var(--tint-5); }
-.tab-avatar[data-tint="6"] { background: var(--tint-6); }
-.tab-avatar[data-tint="7"] { background: var(--tint-7); }
-
-.tab-avatar.has-icon[data-tint] {
-  background: transparent;
-}
-
 .sessions .tab-avatar {
   width: 18px;
   height: 18px;
@@ -1942,26 +1903,95 @@ hr.div {
 }
 
 /*
- * T-719, T-720. The Devices pane. Signed out: a short form, one step at a
- * time, then the number to match while this browser waits to be approved.
- * Signed in: a banner per browser waiting to join, then the devices on the
- * left and the chosen one's tabs on the right, stacking below 720px. Every
- * target is at least 40px.
+ * T-719, T-720, T-727. Sync on Settings. Signed out: the sign in in two lines,
+ * an email and its button, then in the same place the 6 digit box that signs
+ * in on the sixth digit, with two small links; then the number to match while
+ * this browser waits to be approved. Signed in: a banner per browser waiting
+ * to join, then the devices. Every target is at least 40px.
  */
-.sync-form {
+.sync-inline {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  max-width: 440px;
+  max-width: 560px;
 }
 
-.sync-form[hidden],
+.sync-inline[hidden],
 .sync-field[hidden],
 .sync-join[hidden],
 .sync-requests[hidden],
 .sync-wait[hidden],
-.sync-number[hidden] {
+.sync-number[hidden],
+.sync-error[hidden],
+.sync-spinner[hidden] {
   display: none;
+}
+
+.sync-inline > .sync-input:not(.sync-code) {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+/* The busy look keeps the width it had: see `sending` in sync-panel.ts. */
+.sync-send {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+}
+
+.sync-send[aria-busy="true"] {
+  opacity: 1;
+}
+
+.sync-send .sync-spinner,
+.sync-sent .sync-spinner {
+  width: 14px;
+  height: 14px;
+  border-color: currentColor;
+  border-right-color: transparent;
+}
+
+.sync-error,
+.sync-sent {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-caption);
+}
+
+.sync-error {
+  color: var(--danger);
+}
+
+.sync-sent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.sync-inline > .sync-code + .sync-sent {
+  flex: 1 1 200px;
+}
+
+.sync-links {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  margin-top: calc(var(--space-2) * -1);
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+/* Small words, still 40px to press. */
+.btn-text.sync-link {
+  height: 40px;
+  padding: 0 var(--space-1);
+  font-size: var(--text-caption);
 }
 
 .sync-field {
@@ -1979,8 +2009,8 @@ hr.div {
 }
 
 /*
- * The code field. Its size is set outright: inside the column form a flex
- * basis is a height, which is what once made it a 180px square.
+ * The code field. Its size is set outright: inside a column a flex basis is a
+ * height, which is what once made it a 180px square.
  */
 .sync-input.sync-code {
   flex: 0 0 auto;
@@ -1994,10 +2024,13 @@ hr.div {
   text-align: center;
 }
 
-.sync-form .sync-submit {
-  width: 100%;
-  min-height: 40px;
-  margin-top: var(--space-2);
+/* In the sign in it sits on the line beside its message, 40px like the email. */
+.sync-inline > .sync-input.sync-code {
+  align-self: center;
+  width: 160px;
+  height: 40px;
+  font-size: 18px;
+  letter-spacing: 0.3em;
 }
 
 .sync-row {

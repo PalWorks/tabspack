@@ -54,6 +54,7 @@ const PAIRS = [
   ["--text-muted", "--surface", 3, "the info glyph on a neutral message"],
   ["--bg", "--text", 4.5, "the selection bar's words"],
   ["--text", "--accent-soft", 4.5, "a row tinted where tabs just arrived"],
+  ["--text-muted", "--accent-soft", 4.5, "the popup's join banner, its second line, T-727"],
   ["--tint-text", "--tint-0", 4.5, "a letter avatar, tint 0"],
   ["--tint-text", "--tint-1", 4.5, "a letter avatar, tint 1"],
   ["--tint-text", "--tint-2", 4.5, "a letter avatar, tint 2"],
