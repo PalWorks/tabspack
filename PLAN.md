@@ -47,8 +47,8 @@ A browser migration tool, a session exchange tool, a workspace packaging tool.
 
 ## 4. Design principles
 
-1. Offline first. Every core function works with no network. The extension makes no network call except the two optional ones the user starts: a support message (ADR-039) and, after sign-in, encrypted sync (ADR-051).
-2. Privacy first. No cookies, no tokens, no form data, no telemetry.
+1. Offline first. Every core function works with no network. The extension makes no network call except the two optional ones the user starts, a support message (ADR-039) and, after sign-in, encrypted sync (ADR-051), and anonymous usage counts while their switch is on (ADR-063).
+2. Privacy first. No cookies, no tokens, no form data in anything that leaves; usage counts carry no URL, title, host, email or name (ADR-063).
 3. Open specification, versioned and published.
 4. Human readable files. A person with a text editor can read and hand edit an export.
 5. Zero vendor lock in. Import from competitors, export to a format competitors can read.
@@ -220,10 +220,10 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | NFR-003 | A 1000 tab file stays under 400 KB with favicons stripped | Byte size of the fixture export |
 | NFR-004 | Restore 200 tabs with no single UI block longer than 200 ms | Long task observation during restore, throttled creation plus discard enabled |
 | NFR-005 | The manager page opens a 5000 tab file without crashing | Fixture load and preview render |
-| NFR-006 | Zero network requests from the extension, except the two optional ones the user starts (support Send, ADR-039; sync after sign-in, ADR-051) | `scripts/lint.mjs` allows `fetch` in exactly `src/core/relay.ts` and `src/core/sync/transport.ts` and no other transport or remote resource anywhere, plus manual devtools verification |
+| NFR-006 | Zero network requests from the extension, except the two optional ones the user starts (support Send, ADR-039; sync after sign-in, ADR-051) and anonymous usage counts to the relay while their switch is on (ADR-063) | `scripts/lint.mjs` allows `fetch` in exactly `src/core/relay.ts` and `src/core/sync/transport.ts` and no other transport or remote resource anywhere, plus manual devtools verification |
 | NFR-007 | Zero host permissions at install, four required permissions on Firefox and five on Chrome and Edge (`alarms` added in M9, ADR-048; `favicon` on Chromium only, ADR-055), and exactly two optional hosts, the relay and the sync origin (ADR-051) | Manifest assertion in CI |
 | NFR-008 | Works fully offline | Airplane mode run of the full export and import path |
-| NFR-009 | No telemetry, no analytics, no remote logging | Code review gate, stated in `PRIVACY.md` |
+| NFR-009 | No remote logging and no analytics SDK. Usage counts only from the allow list in `src/core/analytics.ts`, mirrored in the relay, with no URL, title, host, email, account, device name or free text; on by default in Chrome and Edge, off by default in Firefox; nothing queued or sent while off (ADR-063, superseding the earlier "no analytics" form of this requirement) | Unit tests of both allow lists and the forwarded bodies, a smoke check that nothing is sent while off, stated in `PRIVACY.md` |
 | NFR-010 | Sync keys come only from WebCrypto: a random AES-GCM 256 data key, handed to a new device wrapped with ECDH P-256, HKDF-SHA256 and AES-GCM. No passphrase, no crypto library, no WebAssembly | Unit tests of the crypto module, and review of the manifest CSP, which stays `script-src 'self'` with no `'wasm-unsafe-eval'` |
 | NFR-011 | The server holds only ciphertext for tabs and device names | A unit test that the uploaded body and label contain no URL or title of the captured session |
 | NFR-012 | Every sync request uses `credentials: "omit"`, `referrerPolicy: "no-referrer"`, `cache: "no-store"` and a timeout | Unit tests of `src/core/sync/transport.ts` |
@@ -244,6 +244,7 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | `offscreen` | Never | Not needed. The background writes a file through a data URL on Chromium and a blob URL on Gecko, and the clipboard is only ever written from a page: ADR-021 supersedes ADR-015 |
 | `https://tabspack-support.palworks.ai/*` | Optional host, requested when the user presses Send in the Support pane, since 1.0.0 | Delivers a support message the user wrote and read. ADR-039 |
 | `https://tabspack-sync.palworks.ai/*` | Optional host, requested when the user presses Sign in for sync, since 1.3.0 | Signs in by emailed code and stores this device's encrypted copy of its open tabs, and reads the other devices' encrypted copies. Nothing readable leaves the machine. ADR-051 |
+| Firefox data collection `technicalAndInteraction` | Optional, asked when the person turns on usage counts in Settings, since T-728 | Anonymous usage counts. Off by default on Firefox; declining leaves counts off. No host permission is involved: the relay answers CORS. ADR-063 |
 | Firefox data collection `browsingActivity` | Optional, asked in the same click as the sync host, since 1.3.0 | The encrypted tab copy counts as browsing activity under Mozilla's categories, even though the server cannot read it. Firefox 115 to 139 do not know the key and the request is retried without it. ADR-051 |
 | Required host permissions | None | Never needed. Export Tabs asking for `<all_urls>` is a review risk we will not repeat |
 
@@ -281,7 +282,7 @@ Full rationale in [docs/DECISIONS.md](docs/DECISIONS.md), now ADR-001 to ADR-022
 
 ## 16. Success metrics
 
-Constrained by the no telemetry decision, so every metric is either public or opt in.
+Since ADR-063 (2026-12-15), anonymous usage counts in PostHog and GA4 add feature use, retention by install and the sync funnel, on Chrome and Edge by default and on Firefox for those who opt in. The metrics below stay the primary ones.
 
 - Store installs, weekly active users and ratings, from store dashboards.
 - Issue reports of failed imports, by source format. Treated as the primary quality signal.

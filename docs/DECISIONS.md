@@ -64,7 +64,7 @@ Date 2026-09-24. Status accepted.
 
 ## ADR-005: No telemetry in v1, so no funnel metrics
 
-Date 2026-09-24. Status accepted.
+Date 2026-09-24. Status superseded by ADR-063 (2026-12-15T07:48:23+00:00).
 
 **Context.** v0.9 listed restore completion rate and crash free sessions as success metrics while also promising no telemetry by default. The two cannot both hold.
 
@@ -660,7 +660,7 @@ Found by reading the adapter while auditing the phase, not by a test. Written do
 
 ## ADR-039: One request, to one address, that the user grants and can refuse
 
-Date 2026-09-26. Status accepted. Supersedes ADR-035 in part. Scopes T-715.
+Date 2026-09-26. Status accepted. Supersedes ADR-035 in part. Scopes T-715. Amended by ADR-063 (2026-12-15T07:48:23+00:00): the same origin also takes anonymous usage counts at `/v1/events`, without a host permission.
 
 **Context.** ADR-035 shipped a support form that made no network request: it composed the message and handed it to the user's own mail client. That was the right first move and it kept `PRIVACY.md` true as written. It also assumed a configured mail client, and the person who asked for the form came back with the reason it is not enough: **a lot of people do not have one.** On those machines the Send button opened nothing. The message was still on the clipboard and the page still said so, but a support channel whose happy path is "paste this into webmail yourself" is not a support channel.
 
@@ -704,7 +704,7 @@ One measured surprise worth recording: Cloudflare's rate limiting binding is **a
 
 ## ADR-040: The site is committed HTML, rendered by a script, and loads nothing from anyone else
 
-Date 2026-09-26. Status accepted. Scopes T-716.
+Date 2026-09-26. Status accepted. Scopes T-716. Amended by ADR-063 (2026-12-15T07:48:23+00:00): the site loads Google Analytics, and only after a visitor presses Accept.
 
 **Context.** TabsPack needed a public site: something to link from a store listing, somewhere to host the privacy policy and the terms at a stable address, and a page that makes the case for the product to someone who has never heard of it. Ten pages, one of them long.
 
@@ -941,7 +941,7 @@ Date 2026-09-28. Status accepted. Revises decision D2 of [proposals/next-six.md]
 
 ## ADR-050: A painted door for cross-device tabs, counted by links rather than by the extension
 
-Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry), ADR-039 (one request, to one address) and ADR-040 (the site loads nothing from anyone else). B-604 stays declined while the test runs.
+Date 2026-11-30. Status accepted. Implements T-718. Amends ADR-005 (no telemetry), ADR-039 (one request, to one address) and ADR-040 (the site loads nothing from anyone else). B-604 stays declined while the test runs. Amended by ADR-063 (2026-12-15T07:48:23+00:00): "no analytics in the extension" no longer holds; the counted links themselves are unchanged and still retired.
 
 **Context.** Cross-device sync was declined by design in B-604: the file is the sync mechanism. The maintainer wants to know whether anyone would pay for a way to see and open tabs left on another machine before anything is built, because building it means accounts, a backend and encryption, and sync on its own has a poor record as a product people pay for. The cheapest honest evidence is a priced offer that people can say yes to, plus their own words about when they needed it. TabsPack has no analytics and must not grow any in the extension.
 
@@ -1223,3 +1223,38 @@ Date 2026-12-15 (written 2026-12-15T07:22:03+00:00). Status accepted, from the o
 
 **Consequence.** The popup no longer exports, so its toolbar badge after an export is gone (the keyboard commands keep theirs) and the smoke run checks the download from the Sessions page. Every other device's record is fetched once when the popup opens, for the tab counts, which is the same read the Sessions page makes.
 
+---
+
+## ADR-063: Anonymous usage counts through our relay, and site analytics after consent
+
+Date 2026-12-15 (written 2026-12-15T07:48:23+00:00). Status accepted, owner's decision of 2026-12-15. Task T-728. Supersedes ADR-005. Amends ADR-039 (a second path on the relay origin), ADR-040 (the site loads one thing from another server, after consent) and ADR-050 (the extension now has analytics, of a constrained kind).
+
+**Context.** ADR-005 chose no telemetry, accepting that quality and use would be judged from issue reports and store dashboards. Since then the product has grown from an exporter into a sync provider with a Sessions page, a popup hub, copy and move between devices and a support form, and nobody knows which of these people use, where sign in is abandoned, or whether the popup or the manager is where the work happens. The owner decided on 2026-12-15 to add product analytics in PostHog and GA4, on by default in Chrome and Edge with a clear switch, off in Firefox until the person opts in, and to change the privacy policy to say so. Sync stays end to end encrypted.
+
+**Options considered.**
+
+| | Cost |
+|---|---|
+| Keep no telemetry (ADR-005) | No new disclosure, no new path. Leaves every product question to guesswork, which the owner has decided is the larger cost |
+| Bundle the PostHog and GA4 SDKs in the extension | Not an option. MV3 forbids remote code, both SDKs fetch configuration and scripts, the keys would ship in the package, and every event would carry the person's IP to both vendors |
+| Call PostHog and GA4 directly from the extension with `fetch` | No SDK, but the PostHog token and the GA4 API secret would ship, both vendors would see the person's IP, and two new origins would need host permissions or would be refused by CORS |
+| **Send events to our own relay, which validates and forwards** | **Chosen.** One more path on an origin the extension already knows, no key in the package, the IP stripped before anything leaves Cloudflare, and one place where the allow list is enforced for every client version |
+
+**Decisions.**
+
+1. **What is collected.** An event name from a fixed list (installed, updated, daily_active, popup_opened, manager_opened, session_saved, session_restored, export_done, import_done, sync_signin_started, sync_signed_in, device_approved, tabs_copied, tabs_moved, support_sent, settings_changed, error_shown), each with at most a few properties whose values come from fixed lists: tab counts only as buckets (0, 1, 2-5, 6-20, 21-100, 100+), export and import formats, this browser or another, the support route, a setting's key and an error code. Each batch adds a random install id (`crypto.randomUUID`, kept locally, deleted when the switch goes off and replaced when it goes on), the extension version, the browser family (chrome, edge, firefox, other) and the interface language. The list lives in `src/core/analytics.ts` and, identically, in `server/support-worker/worker.js`; a unit test fails the build if they differ.
+2. **What never is.** No URL, title, host, email, sync account id, device or profile name, file name, exact count, free text or IP address. The extension drops unknown names, keys and values before storing; the relay refuses a whole batch containing any of them.
+3. **Defaults.** On by default where the build declares no data consent system (Chrome and Edge), off by default where the manifest declares Firefox's `data_collection_permissions` (decided from our own manifest, not a browser name, per AGENTS.md hard rule 2). In Firefox, turning the switch on calls `permissions.request({ data_collection: ["technicalAndInteraction"] })` through the adapter inside the click; declining leaves it off, and revoking it in Firefox stops sending. The switch is on Settings under Privacy, with one line of explanation and a link to the policy. It is not part of `Settings`, so Reset leaves the person's choice alone.
+4. **Transport.** Events are queued in `storage.local` (at most 50), a one shot alarm flushes them after 5 minutes, and `sendEvents` in `src/core/relay.ts` posts one batch to `RELAY_ORIGIN/v1/events`. The queue is deleted before the request, so a failure drops the batch with no retry. Nothing is queued while the switch is off. A daily alarm queues `daily_active` at most once per UTC day.
+5. **No new permission and no new install warning.** The relay origin stays an optional host permission. The route answers CORS for any origin, so a plain `fetch` from the service worker or a page succeeds without host access. Verified in Chromium by the smoke run, where the request is intercepted from the service worker. [Inference] Edge behaves as Chromium, and Firefox MV3 applies CORS the same way to extension requests without host permission; MANUAL-CHECKS row 14 confirms both against the deployed relay. The extension CSP has no `connect-src`, so nothing there needed to change. Lint is unchanged: the request is from `src/core/relay.ts` to `RELAY_ORIGIN`, the file and origin it already allows.
+6. **The relay.** `POST /v1/events`: JSON only, 12 KB cap, strict validation, its own rate limit binding `EVENTS_BURST` keyed `ev:<ip>`, then a 204 and, through `ctx.waitUntil`, a forward to PostHog's batch API (`https://us.i.posthog.com/batch/`, token from the secret `POSTHOG_PROJECT_TOKEN`, `distinct_id` the install id, `$process_person_profile: false`, `$geoip_disable: true`, `$lib: "tabspack-relay"`, no `$ip`) and to the GA4 Measurement Protocol (`G-7X7J3LR59W` as a plain variable, `api_secret` from the secret `GA4_API_SECRET`, `client_id` the install id, 25 events a request). Either destination is skipped when its secret is unset.
+7. **The website.** GA4 `G-DYV9JWXYMP`, with Consent Mode v2 defaulting every storage type to denied, an Accept or Reject card of equal weight, remembered in `localStorage`, and the tag requested only after Accept. Ads storage, ads user data and ads personalisation stay denied. `scripts/check-site.mjs` now fails on any remote load in a page and on any remote address in `site.js` other than Google's tag, and checks the denied default.
+
+**What was given up.**
+
+- "No analytics" and "no telemetry", in the extension and on the site. PRIVACY.md 1.9 says what replaced them, in its own section, and the store listings disclose User activity on Chrome and technical and interaction data on Firefox.
+- "Out of the box TabsPack cannot reach any address." It still holds no host permission at install and can read no site, but on Chrome and Edge it now sends counts to our relay by default.
+- Precision. Bucketed counts and no free text mean the counts say which features are used, not why. That is the point.
+- Integrity of the counts. Anyone can post well formed fake events to a public endpoint; the rate limit bounds the volume, and the counts are read as trends, never as an audit.
+
+**Consequence.** New `src/core/analytics.ts`, `src/background/analytics.ts`, five adapter methods (`dataConsentDeclared`, `hasDataCollection`, `requestDataCollection`, `removeDataCollection`, `uiLocale`), the route and its tests in the support worker, a smoke check with the switch on and off, MANUAL-CHECKS row 14, PRIVACY.md 1.9 with the site's privacy and cookie pages, the store listing's privacy answers, SECURITY.md rows for the route, and the lint i18n rule now skipping the browser's own `@@` messages. AGENTS.md hard rule 3, PLAN.md NFR-006 and NFR-009, and Table P8 change with it. Deploying needs the two secrets and `npm run relay:deploy`, documented in `server/support-worker/README.md`.

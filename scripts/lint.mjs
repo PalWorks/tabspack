@@ -158,6 +158,9 @@ async function ruleI18n() {
   const used = new Set();
 
   const note = (file, line, key) => {
+    // `@@ui_locale` and the other `@@` names are the browser's own predefined
+    // messages, never entries of ours: ADR-063 reads the interface language.
+    if (key.startsWith("@@")) return;
     used.add(key);
     if (!known.has(key)) fail(file, line, "i18n-missing-key", `${key} has no entry in _locales/en/messages.json`);
   };

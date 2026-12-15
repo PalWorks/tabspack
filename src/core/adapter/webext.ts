@@ -76,8 +76,9 @@ export interface WebExtApi {
     };
   };
   permissions: {
-    contains(permissions: { permissions?: string[]; origins?: string[] }): Promise<boolean>;
+    contains(permissions: { permissions?: string[]; origins?: string[]; data_collection?: string[] }): Promise<boolean>;
     request(permissions: { permissions?: string[]; origins?: string[]; data_collection?: string[] }): Promise<boolean>;
+    remove?(permissions: { permissions?: string[]; origins?: string[]; data_collection?: string[] }): Promise<boolean>;
   };
   downloads?: {
     download(options: Record<string, unknown>): Promise<number>;

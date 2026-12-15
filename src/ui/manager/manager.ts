@@ -11,6 +11,7 @@
  * Support is `support-panel.ts`; About is `about-panel.ts`.
  */
 import { realAdapter } from "../../core/adapter/index.js";
+import { track } from "../../core/analytics.js";
 import { loadSettings, saveSettings, type Settings } from "../../core/settings.js";
 import type { Scope } from "../../types/session.js";
 import { must } from "../shared/dom.js";
@@ -43,6 +44,7 @@ let settings: Settings;
 let sessions: SessionsPage | null = null;
 let syncPanel: SyncPanel | null = null;
 let naming: NamingCard | null = null;
+let shownPane = "";
 
 void start().catch((error: unknown) => {
   document.body.prepend(Object.assign(document.createElement("p"), { className: "startup-error", textContent: t("startupFailed", describe(error)) }));
@@ -58,6 +60,7 @@ async function start(): Promise<void> {
   const themeSwitch = initThemeSwitch({ cycle }, settings.theme, (theme) => {
     settings.theme = theme;
     void saveSettings(adapter, { theme });
+    void track(adapter, "settings_changed", { key: "theme" });
   });
 
   const tabs = initTabs(
@@ -74,6 +77,9 @@ async function start(): Promise<void> {
       placeTheme(id);
       placeNaming(id);
       revealTab(id);
+      // Once per page shown, not per click on the page already showing.
+      if (id !== shownPane) void track(adapter, "manager_opened", { page: id as (typeof PANES)[number] });
+      shownPane = id;
       // The device list and any browser waiting to join are fetched when Settings shows.
       if (id === "settings") void syncPanel?.render();
     },

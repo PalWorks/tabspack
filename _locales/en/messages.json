@@ -649,7 +649,7 @@
     "message": "not set"
   },
   "optionsPrivacy": {
-    "message": "No tracking. Your tabs leave this browser only when you export them or turn on sync, which encrypts them first. The only other thing sent is a support message you send."
+    "message": "Your tabs leave this browser only when you export them or turn on sync, which encrypts them first. Also sent: a support message you send, and anonymous usage counts while that switch in Settings is on."
   },
   "optionsReset": {
     "message": "Reset"
@@ -3139,5 +3139,23 @@
         "content": "$1"
       }
     }
+  },
+  "usageSwitchLabel": {
+    "message": "Share anonymous usage counts"
+  },
+  "usageSwitchHint": {
+    "message": "Which features get used. Never your tabs, sites or email."
+  },
+  "usagePolicyLink": {
+    "message": "Privacy policy"
+  },
+  "usageOn": {
+    "message": "Usage counts on. Thank you."
+  },
+  "usageOff": {
+    "message": "Usage counts off. Nothing more is sent."
+  },
+  "usageDeclined": {
+    "message": "Your browser did not allow it, so usage counts stay off."
   }
 }

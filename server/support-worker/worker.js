@@ -26,6 +26,11 @@
  *   do to the sending reputation and to the bill, and past it the extension
  *   falls back to the mail client with no data lost.
  *
+ * Since T-728 (ADR-063) a second route, `POST /v1/events`, takes anonymous
+ * usage counts from the extension, checks every field against a fixed allow
+ * list, and forwards them to PostHog and Google Analytics without the
+ * sender's IP address. See "Usage counts" below.
+ *
  * Deploy: see README.md in this directory.
  */
 
@@ -154,6 +159,7 @@ export default {
       return go(request, env, ctx);
     }
     if (request.method !== "POST") return refuse(405, "method");
+    if (new URL(request.url).pathname === EVENTS_PATH) return events(request, env, ctx);
     // One path, so the root stays free for something a person can read and a
     // scanner walking the host finds nothing else to talk to.
     if (new URL(request.url).pathname !== ENDPOINT_PATH) return refuse(404, "no such endpoint");
@@ -487,6 +493,191 @@ async function go(request, env, ctx) {
     status: 302,
     headers: { location: target.location, "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
+}
+
+/* Usage counts, T-728 and ADR-063 ----------------------------------------- */
+
+/** The path `src/core/relay.ts` posts a batch to. */
+const EVENTS_PATH = "/v1/events";
+
+const BUCKETS = ["0", "1", "2-5", "6-20", "21-100", "100+"];
+const TARGETS = ["same", "other"];
+/**
+ * The allow list, the same table as `EVENTS` in `src/core/analytics.ts`. A
+ * unit test fails the build if the two differ. A batch that names anything
+ * not here, an event, a property or a value, is refused whole.
+ */
+export const EVENT_SCHEMA = {
+  installed: {},
+  updated: {},
+  daily_active: {},
+  popup_opened: {},
+  manager_opened: { page: ["sessions", "settings", "support", "about"] },
+  session_saved: { from: ["popup", "manager"], tabs: BUCKETS },
+  session_restored: { tabs: BUCKETS },
+  export_done: { format: ["tabspack", "urls", "flatjson"], to: ["file", "clipboard"], tabs: BUCKETS },
+  import_done: {
+    format: ["tabspack", "urls", "markdown", "csv", "flat-json", "onetab", "netscape", "session-buddy-json", "tab-session-manager", "other"],
+    tabs: BUCKETS,
+  },
+  sync_signin_started: {},
+  sync_signed_in: {},
+  device_approved: {},
+  tabs_copied: { tabs: BUCKETS, target: TARGETS },
+  tabs_moved: { tabs: BUCKETS, target: TARGETS },
+  support_sent: { route: ["relay", "mail_client", "clipboard"] },
+  settings_changed: { key: ["autosave_interval", "autosave_keep", "theme", "reset"] },
+  error_shown: {
+    code: [
+      "export_failed", "import_refused", "import_failed", "open_failed", "save_failed", "transfer_failed", "support_failed",
+      "sync_offline", "sync_unexpected", "sync_unauthorized", "sync_bad_email", "sync_rate_limited", "sync_mail_unavailable",
+      "sync_bad_request", "sync_invalid_code", "sync_device_cap", "sync_no_key", "sync_reauth_required", "sync_key_mismatch",
+      "sync_not_your_device", "sync_stale_counter", "sync_too_large", "sync_account_quota", "sync_storage_unavailable",
+      "sync_not_found", "sync_too_many_requests", "sync_same_device", "sync_permission", "other",
+    ],
+  },
+};
+
+/** A full batch of 50 events with every property is about 6 KB. Twice that is plenty. */
+export const EVENT_LIMITS = { maxBytes: 12_000, maxEvents: 50 };
+export const BATCH_KEYS = ["v", "id", "ver", "browser", "locale", "events"];
+export const BROWSERS = ["chrome", "edge", "firefox", "other"];
+export const POSTHOG_ENDPOINT = "https://us.i.posthog.com/batch/";
+export const GA4_ENDPOINT = "https://www.google-analytics.com/mp/collect";
+/** The Measurement Protocol takes at most 25 events per request. */
+const GA4_MAX_EVENTS = 25;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const LOCALE = /^([a-z]{2,3}(-[A-Z]{2})?|other)$/;
+
+const exactKeys = (value, allowed) =>
+  value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every((key) => allowed.includes(key));
+
+/**
+ * The batch, checked field by field, or a refusal naming the first problem.
+ * Nothing that is not on the list survives this: no unknown key at any level,
+ * no value outside its list, no free text, so no address, title, host, email
+ * or name can ride along in an extra field.
+ */
+export function validateBatch(payload) {
+  if (!exactKeys(payload, BATCH_KEYS)) return { ok: false, reason: "unknown key" };
+  if (payload.v !== 1) return { ok: false, reason: "version" };
+  if (typeof payload.id !== "string" || !UUID.test(payload.id)) return { ok: false, reason: "id" };
+  if (typeof payload.ver !== "string" || !VERSION.test(payload.ver)) return { ok: false, reason: "ver" };
+  if (!BROWSERS.includes(payload.browser)) return { ok: false, reason: "browser" };
+  if (typeof payload.locale !== "string" || !LOCALE.test(payload.locale)) return { ok: false, reason: "locale" };
+  if (!Array.isArray(payload.events) || payload.events.length === 0 || payload.events.length > EVENT_LIMITS.maxEvents) {
+    return { ok: false, reason: "events" };
+  }
+  const events = [];
+  for (const event of payload.events) {
+    if (!exactKeys(event, ["name", "props"])) return { ok: false, reason: "unknown key" };
+    if (typeof event.name !== "string" || !Object.hasOwn(EVENT_SCHEMA, event.name)) return { ok: false, reason: "event" };
+    const allowed = EVENT_SCHEMA[event.name];
+    const props = event.props ?? {};
+    if (!exactKeys(props, Object.keys(allowed))) return { ok: false, reason: "unknown key" };
+    for (const [key, value] of Object.entries(props)) {
+      if (!allowed[key].includes(value)) return { ok: false, reason: "value" };
+    }
+    events.push({ name: event.name, props: { ...props } });
+  }
+  return { ok: true, batch: { id: payload.id, ver: payload.ver, browser: payload.browser, locale: payload.locale, events } };
+}
+
+/**
+ * PostHog's batch body. No person profile, no IP: `$ip` is never set and the
+ * request comes from this worker, so PostHog sees Cloudflare's address, never
+ * the person's, and GeoIP is turned off so it does not locate a data centre.
+ */
+export function posthogBody(batch, token, now = new Date()) {
+  const timestamp = now.toISOString();
+  return {
+    api_key: token,
+    batch: batch.events.map((event) => ({
+      event: event.name,
+      distinct_id: batch.id,
+      timestamp,
+      properties: {
+        ...event.props,
+        ext_version: batch.ver,
+        browser: batch.browser,
+        locale: batch.locale,
+        $process_person_profile: false,
+        $geoip_disable: true,
+        $lib: "tabspack-relay",
+      },
+    })),
+  };
+}
+
+/** Measurement Protocol bodies, 25 events each. `client_id` is the install id; no IP override is ever sent. */
+export function ga4Bodies(batch) {
+  const bodies = [];
+  for (let start = 0; start < batch.events.length; start += GA4_MAX_EVENTS) {
+    bodies.push({
+      client_id: batch.id,
+      non_personalized_ads: true,
+      events: batch.events.slice(start, start + GA4_MAX_EVENTS).map((event) => ({
+        name: event.name,
+        params: { ...event.props, ext_version: batch.ver, browser: batch.browser, locale: batch.locale, engagement_time_msec: 1 },
+      })),
+    });
+  }
+  return bodies;
+}
+
+/**
+ * The forward, after the answer. Each destination is optional: without its
+ * secret it is skipped, and a failure at one does not stop the other. Nothing
+ * is retried and nothing is stored.
+ */
+async function forwardEvents(env, batch) {
+  const sends = [];
+  if (env.POSTHOG_PROJECT_TOKEN) {
+    sends.push(
+      fetch(POSTHOG_ENDPOINT, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(posthogBody(batch, env.POSTHOG_PROJECT_TOKEN)),
+      }),
+    );
+  }
+  if (env.GA4_API_SECRET && env.GA4_MEASUREMENT_ID) {
+    const url = `${GA4_ENDPOINT}?measurement_id=${encodeURIComponent(env.GA4_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA4_API_SECRET)}`;
+    for (const body of ga4Bodies(batch)) {
+      sends.push(fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+    }
+  }
+  await Promise.allSettled(sends);
+}
+
+/**
+ * `POST /v1/events`. Answers 204 as soon as the batch is checked, then
+ * forwards through `waitUntil`, so the extension never waits on PostHog or
+ * Google. The sender's IP is read once, for the burst key, and goes no further.
+ */
+async function events(request, env, ctx) {
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.toLowerCase().includes("application/json")) return refuse(415, "content-type");
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > EVENT_LIMITS.maxBytes) return refuse(413, "too long");
+  let payload;
+  try {
+    const raw = await request.arrayBuffer();
+    if (raw.byteLength > EVENT_LIMITS.maxBytes) return refuse(413, "too long");
+    payload = JSON.parse(new TextDecoder().decode(raw));
+  } catch {
+    return refuse(400, "not JSON");
+  }
+  const checked = validateBatch(payload);
+  if (!checked.ok) return refuse(400, checked.reason);
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  // Its own binding and its own key, so counts can never use up a support message's allowance.
+  if (await burstExceeded({ BURST: env.EVENTS_BURST }, `ev:${ip}`)) return refuse(429, "slow down");
+  const forward = forwardEvents(env, checked.batch).catch(() => undefined);
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(forward);
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store", ...cors() } });
 }
 
 /* Caps ------------------------------------------------------------------- */

@@ -17,6 +17,7 @@
  * so "Export all 6 open tabs" never writes 5.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
+import { bucket, track } from "../../core/analytics.js";
 import { renderExport } from "../../core/export.js";
 import { applyFilters } from "../../core/filters.js";
 import { buildExportReport, totalRemoved } from "../../core/report.js";
@@ -241,6 +242,7 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
       if (outcome.error) {
         hooks.say({ tone: "error", text: t("barExportFailed", outcome.error) });
         hooks.failed();
+        void track(adapter, "error_shown", { code: "export_failed" });
         return;
       }
       const report = buildExportReport({ ...payload, saved: outcome.saved });
@@ -256,9 +258,11 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
           : {}),
       });
       hooks.exported(report.tabs, report.filename, outcome.saved);
+      void track(adapter, "export_done", { format: settings.format, to: outcome.saved ? "file" : "clipboard", tabs: bucket(report.tabs) });
     } catch (error) {
       hooks.say({ tone: "error", text: t("barExportFailed", error instanceof Error ? error.message : String(error)) });
       hooks.failed();
+      void track(adapter, "error_shown", { code: "export_failed" });
     } finally {
       button.removeAttribute("aria-busy");
       button.textContent = label;

@@ -15,7 +15,7 @@ TabsPack is a browser extension with no runtime dependencies beyond one polyfill
 | Manager page (extension page) | `src/ui/manager/` | Until the user closes the tab | Four pages on one rail, ADR-056: Sessions (open tabs on every synced device, recent and saved sessions, choosing, copy and move, export, import, open asleep), Settings, Support, About. All file input and output |
 | Settings and About | `src/ui/manager/settings-panel.ts`, `sync-panel.ts`, `about-panel.ts` | While open | Two pages of the manager: Settings holds sync (sign in, approvals, devices by computer and profile), automatic saving and the shortcut; nothing that turns protection off (ADR-058) |
 | Sessions | `src/ui/manager/sessions-page.ts` with `sessions-model.ts`, `sessions-dialogs.ts`, `export-panel.ts`, `feedback-bar.ts` | While open | The page of ADR-056. Reads this browser through the adapter and other devices through `openDevice`; moves tabs through `core/transfer.ts`; reports every action in one feedback bar |
-| Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that can make a request, and only after the browser has granted the relay's host: ADR-035, ADR-039 |
+| Support | `src/ui/manager/support-panel.ts` | While open | A pane of the manager page. Composes a message in `core/support.ts`, shows it in full, and sends it through `core/relay.ts` or hands it to the user's own mail client. The only surface that sends a message, and only after the browser has granted the relay's host: ADR-035, ADR-039. Usage counts go to the same relay from the worker, without a host permission: ADR-063 |
 | Placeholder page | `src/ui/placeholder/` | Until the user closes the tab | Lists the addresses a restore could not open, as inert text. Opened by a restore, never by the user |
 
 The single most important placement decision: **import and export do not live in the popup**. A popup closes when the file picker takes focus, which is the most common cause of broken import in the extensions we studied. The popup is a launcher.
@@ -33,6 +33,7 @@ src/
     commands.ts           what each keyboard command does
     save-file.ts          writing a file from the background: blob, data URL, page
     durability.ts         tab, start and alarm listeners for M9: ADR-048
+    analytics.ts          install, update and daily events, and the flush alarm: ADR-063
   core/
     adapter/              the only code allowed to touch browser.*
       types.ts            BrowserAdapter interface, Raw* shapes, Capabilities
@@ -62,7 +63,8 @@ src/
     urls.ts               which addresses an extension may open, and why not
     rating.ts             when to ask for a rating, and when to stop: ADR-036
     restore.ts            Session to browser state, throttle and discard policy
-    relay.ts              one of the two files permitted to make a request: ADR-039
+    relay.ts              one of the two files permitted to make a request: support (ADR-039) and usage counts (ADR-063)
+    analytics.ts          usage counts: the allow list, buckets, the queue and the switch, no request of its own: ADR-063
     sync/                 optional encrypted sync, contract in docs/SYNC.md: ADR-051
       transport.ts        the other file permitted to make a request, to SYNC_ORIGIN only
       names.ts            computer and profile names inside the label: ADR-059
@@ -292,7 +294,7 @@ Why TypeScript: the published JSON Schema is generated from `src/types/tabspack.
 
 ## 10. What is deliberately absent
 
-Two servers. `server/support-worker/` exists to hold a mail key the extension must not ship, receives only what a user typed into the Support pane, and stores nothing. `server/sync-worker/` exists only for people who sign in to sync, and stores opaque encrypted records it cannot read (section 11). No analytics. No message passing to other extensions. No content scripts, because nothing needs to run inside a page. No `<all_urls>`, and no host permission at all until a user grants one. No remote code, which is also a hard store policy requirement.
+Two servers. `server/support-worker/` exists to hold a mail key the extension must not ship, receives only what a user typed into the Support pane, and stores nothing; since T-728 it also takes anonymous usage counts at `/v1/events`, checks them against the allow list, and forwards them without the IP address to PostHog and GA4 (ADR-063). `server/sync-worker/` exists only for people who sign in to sync, and stores opaque encrypted records it cannot read (section 11). No analytics SDK in the package: usage counts are built in `src/core/analytics.ts`, queued in local storage, flushed by the worker's alarm through `src/core/relay.ts`, and only the relay talks to PostHog and Google (ADR-063). No message passing to other extensions. No content scripts, because nothing needs to run inside a page. No `<all_urls>`, and no host permission at all until a user grants one. No remote code, which is also a hard store policy requirement.
 
 Exactly two files in `src/` may make a request, `src/core/relay.ts` and `src/core/sync/transport.ts`, each only with `fetch` and each only to its own origin. `scripts/lint.mjs` fails the build on any transport anywhere else, and on `XMLHttpRequest`, `EventSource`, `WebSocket` or `importScripts` even there. Each address is written in four places (its source constant, both manifests and its worker's route), and a lint rule fails the build if they disagree.
 

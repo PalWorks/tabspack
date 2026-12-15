@@ -2339,6 +2339,18 @@ hr.div {
   color: var(--text-muted);
 }
 
+/* A link inside a setting's line, such as the privacy policy under usage counts. 40px to press, words still small. */
+.btn-text.set-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  margin-left: calc(var(--space-1) * -1);
+  font-size: var(--text-caption);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .set-wide {
   flex-basis: 100%;
 }

@@ -297,6 +297,8 @@ globalThis.__tabspack = { realAdapter, transferTabs, localWindows, pollInboxOnOp
         await route.abort();
       }
     });
+    // T-728: usage counts never leave a test run.
+    await context.route("https://tabspack-support.palworks.ai/**", (route) => route.abort());
     // Every example page, including a tab the extension creates on its own.
     await context.route(/^https:\/\/example\.(com|org)\//, (route) =>
       route.fulfill({ status: 200, contentType: "text/html", body: `<title>${route.request().url()}</title>ok` }),

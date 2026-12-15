@@ -20,7 +20,7 @@ Where knowledge lives, so nothing is inferred twice. Read the file that owns a q
 | How do I load, build, release, roll back, add an adapter, change the format | [PLAYBOOK.md](PLAYBOOK.md) | |
 | What is tested, how, and what must be green before a release | [TESTING.md](TESTING.md) | |
 | How should an agent behave in this repository | [../AGENTS.md](../AGENTS.md) | |
-| What data leaves the machine | [../PRIVACY.md](../PRIVACY.md) | Short answer: nothing about your tabs unless you sign in to sync, and then only encrypted |
+| What data leaves the machine | [../PRIVACY.md](../PRIVACY.md) | Short answer: nothing about your tabs unless you sign in to sync, and then only encrypted; anonymous usage counts while their switch is on (ADR-063) |
 | Where does a user facing string live | `_locales/en/messages.json`. Nothing in `src/ui/` spells an English sentence: ADR-022 |
 | What goes to the stores, and what do I answer a reviewer | [store/listing.md](store/listing.md) and [store/submission.md](store/submission.md) | An improvised justification. PLAN.md Table P8 is the source |
 | What exactly do I paste into each dashboard field | [../store_listing.md](../store_listing.md), the name, summary, description, permission justifications, privacy answers and artwork, in dashboard order | Writing it again in the dashboard |

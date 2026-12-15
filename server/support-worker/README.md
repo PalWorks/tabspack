@@ -28,6 +28,7 @@ nowhere. A support message is never lost to a failure here.
 | Secret | `RESEND_API_KEY`, a Resend **sending_access** key scoped to the `palworks.ai` domain alone. It cannot read logs, list contacts or mint other keys |
 | KV | `tabspack-support-counters`, id in `wrangler.toml`. Its own namespace rather than the shared `palworks-resend-quota`, whose key scheme belongs to another product |
 | Rate limit | Cloudflare's own binding, roughly five a minute per IP |
+| Usage counts, T-728 | `POST /v1/events`. Secrets `POSTHOG_PROJECT_TOKEN` and `GA4_API_SECRET`, each optional; the variable `GA4_MEASUREMENT_ID = "G-7X7J3LR59W"` in `wrangler.toml`; its own rate limit binding `EVENTS_BURST`, about 60 a minute per IP. See "Usage counts" below |
 
 The key is dedicated to TabsPack, not shared with the other palworks products.
 If it ever has to be revoked, nothing else stops working.
@@ -211,6 +212,58 @@ Every cap is optional at runtime. A worker deployed without the rate limit
 binding or without KV still sends; it is simply less defended. Failing open is
 deliberate: a KV hiccup must not swallow a bug report.
 
+## Usage counts (T-728, ADR-063)
+
+Added 2026-12-15T07:48:23+00:00. **Not deployed yet**: the route ships with the next `npm run relay:deploy`, and forwards nothing until at least one of the two secrets is set.
+
+The extension posts one batch at a time to `POST /v1/events`. The worker checks it against `EVENT_SCHEMA` (the same table as `EVENTS` in `src/core/analytics.ts`, tied by a unit test), answers 204 at once, and forwards through `ctx.waitUntil`:
+
+### Table W5: The batch
+
+| Field | Rule |
+|---|---|
+| `v` | `1` |
+| `id` | A UUID, the install id |
+| `ver` | `N.N.N` |
+| `browser` | `chrome`, `edge`, `firefox` or `other` |
+| `locale` | A language tag such as `en` or `pt-BR`, or `other` |
+| `events` | 1 to 50 of `{ "name": <allowed>, "props": { <allowed key>: <allowed value> } }` |
+
+Any other key at any level, an unknown event, property or value, a body over 12 KB or a content type other than JSON is refused whole (400, 413 or 415) and forwards nothing.
+
+### Table W6: Where it goes
+
+| Destination | Request | Never sent |
+|---|---|---|
+| PostHog, US | `POST https://us.i.posthog.com/batch/` with `api_key` from `POSTHOG_PROJECT_TOKEN`; per event `distinct_id` the install id, the props, `ext_version`, `browser`, `locale`, `$process_person_profile: false`, `$geoip_disable: true`, `$lib: "tabspack-relay"` | `$ip` or any header of the sender's; the request comes from Cloudflare |
+| GA4 Measurement Protocol | `POST https://www.google-analytics.com/mp/collect?measurement_id=G-7X7J3LR59W&api_secret=…`, 25 events a request, `client_id` the install id, `non_personalized_ads: true` | `ip_override`, `user_id` |
+
+Without `POSTHOG_PROJECT_TOKEN` PostHog is skipped; without `GA4_API_SECRET` Google is skipped. Either way the extension still gets its 204. Nothing is stored and nothing is retried.
+
+### Deploying it
+
+From the repository root, where there is no `wrangler.toml` to read placeholders from. Each command asks for the value at a prompt, so it never lands in shell history; pipe it from Bitwarden Secrets Manager instead if you prefer. [Unverified] These exact invocations were written for this change and have not been run.
+
+```
+export CLOUDFLARE_ACCOUNT_ID=<the id in server/support-worker/.env>
+npx wrangler secret put POSTHOG_PROJECT_TOKEN --name tabspack-support   # the PostHog project API key, phc_…
+npx wrangler secret put GA4_API_SECRET --name tabspack-support          # GA4 Admin, Data streams, G-7X7J3LR59W, Measurement Protocol API secrets
+npm run relay:check                                                     # dry run: shows EVENTS_BURST and GA4_MEASUREMENT_ID
+npm run relay:deploy
+```
+
+In PostHog, also turn on **Discard client IP data** in the project settings, as a second line behind the worker never sending one. In GA4, set data retention to the period the privacy policy states (at most 14 months).
+
+### Check it after deploying
+
+```
+curl -i https://tabspack-support.palworks.ai/v1/events \
+  -H 'content-type: application/json' \
+  -d '{"v":1,"id":"00000000-0000-4000-8000-000000000000","ver":"1.3.0","browser":"chrome","locale":"en","events":[{"name":"popup_opened","props":{}}]}'
+```
+
+`204` with no body, then within a minute a `popup_opened` event in PostHog's activity view and in GA4 Realtime. A `400` names the field it refused. Add `"url":"x"` to the body to see the refusal.
+
 ## Counted links (T-718, ADR-050)
 
 Besides `POST /v1/support`, the worker answers one more kind of request:
@@ -232,6 +285,7 @@ to the TabsPack site with a `302`. The redirect never depends on the count.
 ## What it does not do
 
 It does not log the message or its attachments, store them, or forward them
-anywhere but the one inbox. It has no database. Nothing about anybody's tabs can reach it, because
+anywhere but the one inbox. It does not store usage counts or the sender's IP
+address, and it forwards counts only to PostHog and GA4. It has no database. Nothing about anybody's tabs can reach it, because
 nothing about them is in the payload, which `test/unit/relay.test.ts` and
 `test/unit/support.test.ts` both check.

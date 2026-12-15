@@ -2,8 +2,9 @@
 /**
  * Sending a support message from inside TabsPack, task T-715.
  *
- * This is the one place in the whole extension that makes a network request,
- * and it is confined to this file so that the claim stays checkable: the
+ * This is one of the two files in the extension that may make a network
+ * request (the other is the sync transport), confined so that the claim stays
+ * checkable: the
  * `no-network` rule in `scripts/lint.mjs` still fails the build on a `fetch`
  * anywhere else in `src/`.
  *
@@ -31,6 +32,10 @@
  *      counter, no tab.
  *   3. **A failure loses nothing.** Every outcome other than `sent` is a signal
  *      to fall back, never a dead end.
+ *
+ * Since T-728 (ADR-063) the same origin also takes anonymous usage counts at
+ * `/v1/events`, built and checked in `core/analytics.ts`. That path asks for
+ * no host permission: see `sendEvents`.
  */
 
 /**
@@ -41,6 +46,7 @@
  * three chances to ship a Send button that reaches nothing.
  */
 import type { BrowserAdapter } from "./adapter/types.js";
+import type { EventBatch } from "./analytics.js";
 import {
   SNIFF_BYTES,
   checkAttachments,
@@ -209,6 +215,47 @@ export async function sendViaRelay(payload: RelayPayload, options: RelayOptions 
     // Offline, DNS gone, blocked by a proxy, or the timeout above fired. From
     // here they are the same thing: it did not arrive, so use the mail client.
     return "unreachable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Anonymous usage counts, T-728 and ADR-063 ------------------------------ */
+
+/**
+ * The second path on the same relay. Same origin, same file, so the lint rule
+ * that names this file and this origin still holds as written. No host
+ * permission is asked for: the relay answers CORS for any origin, so a plain
+ * request from an extension page or the background works without one, and
+ * no install warning or prompt changes.
+ */
+export const EVENTS_ENDPOINT = `${RELAY_ORIGIN}/v1/events`;
+
+/** Counts are never worth a long wait. */
+export const EVENTS_TIMEOUT_MS = 10_000;
+
+/**
+ * Posts one batch built by `core/analytics.ts`. True only on the relay's 204.
+ * Any other answer, a timeout or no network at all is false, and the caller
+ * drops the batch: there is no retry, by design.
+ */
+export async function sendEvents(batch: EventBatch, options: RelayOptions = {}): Promise<boolean> {
+  const send = options.fetch ?? (globalThis.fetch.bind(globalThis) as Fetcher);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? EVENTS_TIMEOUT_MS);
+  try {
+    const response = await send(EVENTS_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(batch),
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return response.status === 204;
+  } catch {
+    return false;
   } finally {
     clearTimeout(timer);
   }

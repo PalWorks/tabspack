@@ -52,7 +52,7 @@ segment states were read from the running browser, not eyeballed.
 2. **Progressive disclosure.** Default path first, secondary controls next to it, everything else one click away. A first time user should not see a filter.
 3. **Every action states its outcome.** Not "done", but "saved 37 tabs to tabspack-20260924-0930.tabspack.json". A count the user can check against reality is the whole trust model of this product.
 4. **Nothing silent.** Filtered, skipped and deduplicated tabs are named in the report. A product about not losing tabs cannot be vague about tabs it dropped.
-5. **Trust is a visible feature.** The offline, no account, no telemetry promise appears in the interface, not only in the store listing.
+5. **Trust is a visible feature.** The offline and no account promise appears in the interface, not only in the store listing, and so does the usage counts switch, on Settings under Privacy with a link to the policy (ADR-063).
 6. **Density with air.** This is a power tool used with 200 tabs open. Compact rows, but a 4 px grid and real breathing room, never a wall of controls.
 7. **Accessible by construction.** Keyboard first, 4.5 to 1 contrast minimum, visible focus, live regions for outcomes, reduced motion respected. Retrofitting accessibility at T-506 should find nothing.
 8. **No remote anything.** No web font, no icon CDN, no image host. System font stack and inline SVG only. This is a hard rule from NFR-006, and it also happens to make the UI instant.

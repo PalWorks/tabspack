@@ -174,6 +174,22 @@ context.on("request", (request) => {
   if (request.url().startsWith("https://tabspack-sync.palworks.ai")) syncRequests.push(request.url());
 });
 
+/*
+ * T-728: anonymous usage counts. Every batch is caught here and answered as
+ * the relay would, so nothing leaves the machine, and its body is kept for the
+ * checks near the end of this context.
+ */
+const eventRequests = [];
+await context.route("https://tabspack-support.palworks.ai/v1/events", async (route) => {
+  const request = route.request();
+  if (request.method() === "OPTIONS") {
+    await route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" } });
+    return;
+  }
+  eventRequests.push({ method: request.method(), body: request.postData() ?? "" });
+  await route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
+});
+
 try {
   // An unpacked extension's id is derived from its absolute path, so it can be
   // computed rather than waited for: in headless Chrome the service worker may
@@ -1409,6 +1425,47 @@ try {
   );
   await options.click("#theme-cycle");
 
+  /* Anonymous usage counts, T-728 and ADR-063 ----------------------------- */
+  console.log("smoke: anonymous usage counts");
+  const usageSwitch = () => options.getAttribute("#usage-switch", "aria-checked");
+  await options.waitForFunction(() => document.querySelector("#usage-switch")?.getAttribute("aria-checked") === "true", null, { timeout: 5_000 }).catch(() => undefined);
+  check("on Chrome, usage counts are on by default, with a switch in Settings", (await usageSwitch()) === "true", await usageSwitch());
+  const usageBox = await options.locator("#usage-switch").boundingBox();
+  check("the switch is at least 40px to press", (usageBox?.height ?? 0) >= 40 || (usageBox?.width ?? 0) >= 40, JSON.stringify(usageBox));
+  const queued = await worker.evaluate(async () => (await chrome.storage.local.get("analyticsQueue")).analyticsQueue ?? []);
+  check("using TabsPack queued events locally, and sent nothing yet", queued.length > 0 && eventRequests.length === 0, `${queued.length} queued, ${eventRequests.length} sent`);
+  const fireFlush = () => worker.evaluate(() => chrome.alarms.create("analytics-flush", { when: Date.now() + 200 }));
+  await fireFlush();
+  for (let waited = 0; waited < 10_000 && eventRequests.length === 0; waited += 200) await new Promise((resolve) => setTimeout(resolve, 200));
+  check("the flush sends one batched request to /v1/events", eventRequests.length === 1, String(eventRequests.length));
+  const sentBatch = JSON.parse(eventRequests[0]?.body || "{}");
+  const allowedEvent = /^(installed|updated|daily_active|popup_opened|manager_opened|session_saved|session_restored|export_done|import_done|sync_signin_started|sync_signed_in|device_approved|tabs_copied|tabs_moved|support_sent|settings_changed|error_shown)$/;
+  check(
+    "it carries only the allowed keys",
+    JSON.stringify(Object.keys(sentBatch).sort()) === JSON.stringify(["browser", "events", "id", "locale", "v", "ver"]) &&
+      (sentBatch.events ?? []).every((event) => allowedEvent.test(event.name) && Object.keys(event).sort().join() === "name,props" && Object.values(event.props).every((value) => /^[a-z0-9_+-]+$/.test(value))),
+    eventRequests[0]?.body,
+  );
+  check("and no address, title or host from any tab", !/example\.(com|org)|https?:|chrome-extension:/i.test(eventRequests[0]?.body ?? ""), eventRequests[0]?.body);
+  check("the queue is gone once sent", (await worker.evaluate(async () => (await chrome.storage.local.get("analyticsQueue")).analyticsQueue ?? null)) === null);
+
+  await options.click("#usage-switch");
+  await options.waitForFunction(() => document.querySelector("#usage-switch")?.getAttribute("aria-checked") === "false", null, { timeout: 5_000 }).catch(() => undefined);
+  const offState = await worker.evaluate(async () => (await chrome.storage.local.get(["analytics", "analyticsQueue"])));
+  check("turned off, the install id and the queue are deleted at once", JSON.stringify(offState) === JSON.stringify({ analytics: { enabled: false } }), JSON.stringify(offState));
+  const popupAgain = await context.newPage();
+  await popupAgain.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popupAgain.waitForSelector("#hero:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
+  await options.click("#tab-about");
+  await options.click("#tab-settings");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const stillQueued = await worker.evaluate(async () => (await chrome.storage.local.get("analyticsQueue")).analyticsQueue ?? null);
+  check("while off, using TabsPack queues nothing", stillQueued === null, JSON.stringify(stillQueued));
+  await fireFlush();
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  check("and no request reaches /v1/events", eventRequests.length === 1, String(eventRequests.length));
+  await popupAgain.close();
+
   check("a fresh install made no request to the sync host", syncRequests.length === 0, syncRequests.join(", "));
 
   console.log(`smoke: screenshots in ${path.relative(root, shots)}`);
@@ -1455,7 +1512,9 @@ try {
   /** Every request the page made to the relay, and what the relay answered. */
   const seen = [];
   let answer = 200;
-  await context2.route("https://tabspack-support.palworks.ai/**", async (route) => {
+  // Usage counts are answered and kept out of the support checks below: T-728.
+  await context2.route("https://tabspack-support.palworks.ai/v1/events", (route) => route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } }));
+  await context2.route("https://tabspack-support.palworks.ai/v1/support", async (route) => {
     seen.push({ url: route.request().url(), body: route.request().postData() });
     await route.fulfill({
       status: answer,

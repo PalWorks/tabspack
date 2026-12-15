@@ -25,6 +25,7 @@
  * inside the gesture that caused it.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
+import { syncErrorCode, track } from "../../core/analytics.js";
 import {
   approveJoinRequest,
   askToJoin,
@@ -506,13 +507,16 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
     try {
       if (!(await permitted)) {
         fieldError(where.input, where.holder, t("syncErrPermission"));
+        void track(adapter, "error_shown", { code: "sync_permission" });
         return;
       }
       const sent = await requestCode(transport, email);
       if (!sent.ok) {
         fieldError(where.input, where.holder, errorText(sent.error));
+        void track(adapter, "error_shown", { code: syncErrorCode(sent.error.code) });
         return;
       }
+      if (!again) void track(adapter, "sync_signin_started");
       pendingEmail = email;
       pendingDevice = pendingDevice || randomId();
       showStep("code");
@@ -555,6 +559,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
         deviceName: "",
       });
       if (!verified.ok) {
+        void track(adapter, "error_shown", { code: syncErrorCode(verified.error.code) });
         settle();
         ui.codeSent.textContent = sentLine;
         if (verified.error.code === "device_cap") {
@@ -572,6 +577,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       pendingEmail = "";
       pendingDevice = "";
       signingIn = false;
+      void track(adapter, "sync_signed_in");
       ui.code.value = "";
       ui.fresh.open = false;
       ui.freshCodeRow.hidden = true;
@@ -600,8 +606,13 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
         const result = approve
           ? await approveJoinRequest(adapter, transport, pending)
           : await denyJoinRequest(adapter, transport, pending.joinId);
-        if (!result.ok) bar.say({ tone: "error", text: errorText(result.error) });
-        else bar.say({ tone: "success", text: t(approve ? "syncRequestApproved" : "syncRequestDenied") });
+        if (!result.ok) {
+          bar.say({ tone: "error", text: errorText(result.error) });
+          void track(adapter, "error_shown", { code: syncErrorCode(result.error.code) });
+        } else {
+          bar.say({ tone: "success", text: t(approve ? "syncRequestApproved" : "syncRequestDenied") });
+          if (approve) void track(adapter, "device_approved");
+        }
         await paintRequests();
       });
     });

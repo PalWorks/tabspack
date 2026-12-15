@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Version | 1.7 |
-| Date | 2026-12-13 (updated 2026-12-15T07:22:11+00:00: T-727 the popup as a sync hub and the two-line sign in, ADR-062; updated 2026-12-13T19:16:19+00:00: T-720 sync without a passphrase, ADR-053; per-tab details on the Devices pane, ADR-055; T-721 extension pages redesign, ADR-054) |
+| Date | 2026-12-13 (updated 2026-12-15T07:48:23+00:00: T-728 anonymous usage counts and site analytics after consent, ADR-063; updated 2026-12-15T07:22:11+00:00: T-727 the popup as a sync hub and the two-line sign in, ADR-062; updated 2026-12-13T19:16:19+00:00: T-720 sync without a passphrase, ADR-053; per-tab details on the Devices pane, ADR-055; T-721 extension pages redesign, ADR-054) |
 | Scope and requirement ids | [../PLAN.md](../PLAN.md) |
 | Decisions behind these choices | [DECISIONS.md](DECISIONS.md) |
 | Procedures for doing the work | [PLAYBOOK.md](PLAYBOOK.md) |
@@ -60,7 +60,7 @@ goes up, which is the argument rather than the number. ADR-042.
 
 ### Table R1: Open work
 
-18 rows. Status values: `next` the immediate work, `todo` agreed
+19 rows. Status values: `next` the immediate work, `todo` agreed
 and queued, `doing` in progress, `for a person` blocked on a human rather than
 on effort, `parked` deliberately not now.
 
@@ -123,6 +123,7 @@ them and stays readable without scrolling.
 | 19 | T-725 | 2026-12-14 | Support with a subject, a required email and attachments | M12 | Support | Medium | Medium | for a person | A report we cannot answer, or without a screenshot, is half a report | ADR-061. Type by magic bytes on both ends, metadata stripped from JPEG and PNG, nothing stored by the relay. PRIVACY 1.8. Lanes 3 and 4 |
 | 21 | T-727 | 2026-12-15 | The popup as a sync hub, and a two-line sign in | M12 | Sync | Medium | High | for a person | The popup was an export tool while the product became a sync provider, and the sign in took three steps and a Sign in button | ADR-062. The owner-approved preview v5: account and status line, compact join banner, Save open tabs, Tabs from other devices opened here asleep, signed out hero; the sign in in two lines with auto-submit on the sixth digit. Done when smoke covers signed in, approval, signed out and the sign in at 360 px and wide, e2e-sync passes, and MANUAL-CHECKS row 13 is done. Branch `feat/popup-sync-hub` (2026-12-15T07:22:03+00:00) |
 | 20 | T-726 | 2026-12-14 | Saving and waking always on | M12 | Durability | Small | High | for a person | Switches that only ever let a person turn off their own protection | ADR-058. Recovery copy, suspender recovery and opening asleep always on, restore speed fixed, automatic saving always on every 30 minutes by default with 5 minutes to a week or custom. Lanes 3 and 4 |
+| 22 | T-728 | 2026-12-15 | Anonymous usage counts, and site analytics after consent | M12 | Product | Medium | High | for a person | Nothing told us which features people use, so work went by guesswork; the owner decided on 2026-12-15 to add PostHog and GA4 | ADR-063, superseding ADR-005. Extension events from a fixed allow list, batched to the relay's `POST /v1/events`, validated and forwarded to PostHog and GA4 without the IP; on by default in Chrome and Edge, off and consent-gated in Firefox; switch in Settings; no new host permission. Site: GA4 behind a Consent Mode v2 banner. Done when verify, smoke and e2e-sync pass, the secrets are set and the relay deployed, the site deployed, and MANUAL-CHECKS row 14 is done. Branch `feat/analytics` (2026-12-15T07:48:23+00:00) |
 
 ### Table R1b: Closed
 

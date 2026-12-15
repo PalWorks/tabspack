@@ -17,7 +17,7 @@ const MAKER_URL = "https://palworks.ai";
 /** The change log, the same file the release notes come from. */
 const CHANGES_URL = "https://github.com/PalWorks/tabspack/blob/main/CHANGELOG.md";
 /** The privacy policy as the site publishes it. */
-const PRIVACY_URL = "https://palworks.github.io/tabspack/privacy/";
+export const PRIVACY_URL = "https://palworks.github.io/tabspack/privacy/";
 
 export function initAboutPanel(adapter: BrowserAdapter): void {
   const version = must<HTMLSpanElement>("#version");

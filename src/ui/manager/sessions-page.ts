@@ -22,6 +22,7 @@
  * a key, so a rebuild never strands a keyboard user.
  */
 import type { BrowserAdapter, RawWindow } from "../../core/adapter/types.js";
+import { EVENTS, bucket, track } from "../../core/analytics.js";
 import { collectSession } from "../../core/collect.js";
 import { combine, signature, tidyCandidates } from "../../core/compare.js";
 import { RECENT_KEY, deleteRecent, isAuto, keepRecent, readRecent, recordSession, type RecoveryRecord } from "../../core/durability.js";
@@ -1397,6 +1398,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       result = await transferTabs(adapter, picks, destination, move);
     } catch (error) {
       say({ tone: "error", text: t("transferFailed", tabsPhrase(picks.length), describe(error)) });
+      void track(adapter, "error_shown", { code: "transfer_failed" });
       return;
     }
     // A choice that went nowhere is kept, so Retry or another target needs no re-ticking.
@@ -1441,6 +1443,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     render();
     pendingMoves = await loadMoves(adapter).catch(() => pendingMoves);
     render();
+    const landed = picks.length - result.failed.length;
+    if (landed > 0) void track(adapter, move ? "tabs_moved" : "tabs_copied", { tabs: bucket(landed), target: here ? "same" : "other" });
     reportTransfer(result, picks.length, move, destinationName, () => void transfer(keys, destination, move), here);
   }
 
@@ -1530,6 +1534,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     } catch (error) {
       notify.failed("import", t("badgeImportFailed"));
       say({ tone: "error", text: t("openFailed", describe(error)) });
+      void track(adapter, "error_shown", { code: "open_failed" });
       return;
     }
     const after = await adapter.getWindows(true).catch(() => [] as RawWindow[]);
@@ -1586,6 +1591,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       return;
     }
     hooks.rating.used("restore");
+    void track(adapter, "session_restored", { tabs: bucket(report.restored) });
     notify.done("import", report.restored, t("badgeRestored", tabsPhrase(report.restored)));
     const opened = skipped > 0 ? t("openPartial", tabsPhrase(report.restored), String(skipped)) : t("openedAsleep", tabsPhrase(report.restored), windowsPhrase(Math.max(1, report.windows)));
     const text = dup > 0 ? t("openedAlsoOpen", opened, plural(dup, "alreadyOpen")) : opened;
@@ -1680,6 +1686,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       await readStored();
       arrive("rows", [`s:${meta.id}`]);
       render();
+      void track(adapter, "session_saved", { from: "manager", tabs: bucket(tabs) });
       say({
         tone: "success",
         text: t("savedAs", tabsPhrase(tabs), meta.name),
@@ -1792,10 +1799,12 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       text = await file.text();
     } catch (error) {
       say({ tone: "error", text: t("importFailed", file.name, describe(error)) });
+      void track(adapter, "error_shown", { code: "import_failed" });
       return;
     }
     const result = loadPack(text, { recoverSuspended: settings.recoverSuspended });
     if (!result.ok || !result.session) {
+      void track(adapter, "error_shown", { code: "import_refused" });
       const headline = t(result.source === null ? "fileUnrecognised" : "packNotImportable");
       say({
         tone: "error",
@@ -1818,6 +1827,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       arrive("rows", [`s:${meta.id}`]);
       render();
       const noted = warnings(result.issues);
+      void track(adapter, "import_done", { format: importFormat(result.source?.id ?? ""), tabs: bucket(countSession(session).tabs) });
       say({
         tone: "success",
         text: t("importAdded", meta.name, tabsPhrase(countSession(session).tabs)),
@@ -1839,6 +1849,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       });
     } catch (error) {
       say({ tone: "error", text: t("importFailed", file.name, describe(error)) });
+      void track(adapter, "error_shown", { code: "import_failed" });
     }
   }
 
@@ -2162,4 +2173,9 @@ function longTime(epoch: number): string {
 /** "Mon 15 Dec, 01:30": the name a save gets when the person did not type one. */
 function stamp(): string {
   return stampOf(new Date());
+}
+
+/** The format an import was read as, as one of the counted names, or `other`. */
+function importFormat(id: string): (typeof EVENTS.import_done.format)[number] {
+  return (EVENTS.import_done.format as readonly string[]).includes(id) ? (id as (typeof EVENTS.import_done.format)[number]) : "other";
 }

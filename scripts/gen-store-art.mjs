@@ -10,8 +10,8 @@
  * Two stages, and the split is the point.
  *
  * **Capture** runs the real, built extension in a real Chromium and photographs
- * its real pages: the popup, the export pane, the import preview, a restore and
- * the snapshots pane. The session in them is the demo one in
+ * its real pages: the popup (a sync hub since T-727, ADR-062), the export pane,
+ * the import preview, a restore and the snapshots pane. The session in them is the demo one in
  * assets/promo/demo-session.mjs. Every page request is answered here with a page
  * carrying the demo title, so a capture run never reaches the internet, and the
  * browser is given no way to start a desktop application
@@ -258,15 +258,17 @@ async function capture() {
     await manager.waitForTimeout(2500);
     for (const p of context.pages()) if (p !== manager && p.url() === "about:blank") await p.close().catch(() => {});
 
-    // 3. The popup.
+    // 3. The popup, a sync hub since T-727 (ADR-062): signed out in a capture
+    // run, so it shows one reason to turn sync on, Turn on sync, and Save open
+    // tabs beside Open TabsPack. It no longer exports.
     const popup = await context.newPage();
     await popup.setViewportSize({ width: 360, height: 320 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
-    await popup.waitForFunction(() => /\d+ tabs/.test(document.querySelector("#summary")?.textContent ?? ""), null, { timeout: 15_000 });
+    await popup.waitForSelector("#hero:not([hidden])", { timeout: 15_000 });
     await popup.waitForTimeout(400);
     const popupHeight = await popup.evaluate(() => Math.ceil(document.body.scrollHeight));
     await popup.screenshot({ path: path.join(captures, "popup.png"), clip: { x: 0, y: 0, width: 360, height: popupHeight } });
-    meta.popup = { summary: await popup.textContent("#summary"), button: await popup.textContent("#export") };
+    meta.popup = { primary: await popup.textContent("#turn-on"), save: await popup.textContent("#save") };
     await popup.close();
 
     // 4. The export pane, with the age line and the age filter on.

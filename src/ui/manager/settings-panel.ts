@@ -15,8 +15,15 @@
  * it, and the setting in force stays what it was until the value is fixed.
  * Reset is the one control that changes more than one thing, so it is the one
  * with Undo, in the page's bar.
+ *
+ * Privacy holds one switch, anonymous usage counts (T-728, ADR-063). It is
+ * not a setting in `Settings`, so Reset leaves it as the person chose. Where
+ * the build declares Firefox's data consent, turning it on asks the browser
+ * first, inside the click, and a refusal leaves it off. Turning it off deletes
+ * the queue and the install id at once.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
+import { ANALYTICS_KEY, DATA_COLLECTION, analyticsOn, setAnalytics, track } from "../../core/analytics.js";
 import {
   AUTO_SNAPSHOT_KEEP_MAX,
   AUTO_SNAPSHOT_KEEP_MIN,
@@ -32,6 +39,7 @@ import { el, must } from "../shared/dom.js";
 import { plural, t } from "../shared/i18n.js";
 import { applyTheme } from "../shared/theme.js";
 import type { FeedbackBar } from "./feedback-bar.js";
+import { PRIVACY_URL } from "./about-panel.js";
 
 export interface SettingsPanel {
   /** Repaints when a setting changes somewhere else, through `storage.onChanged`. */
@@ -69,6 +77,8 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
     shortcuts: must<HTMLUListElement>("#shortcuts"),
     shortcutsChange: must<HTMLButtonElement>("#shortcuts-change"),
     shortcutsFallback: must<HTMLParagraphElement>("#shortcuts-fallback"),
+    usage: must<HTMLButtonElement>("#usage-switch"),
+    usagePolicy: must<HTMLButtonElement>("#usage-policy"),
   };
 
   let current = settings;
@@ -77,6 +87,36 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
 
   paint(current);
   void fillShortcuts();
+  void paintUsage();
+  adapter.onStorageChanged((keys) => {
+    if (keys.includes(ANALYTICS_KEY)) void paintUsage();
+  });
+
+  ui.usagePolicy.addEventListener("click", () => void adapter.openExternal(PRIVACY_URL).catch(() => undefined));
+  ui.usage.addEventListener("click", () => {
+    const turningOn = ui.usage.getAttribute("aria-checked") !== "true";
+    if (!turningOn) {
+      showUsage(false);
+      void (async () => {
+        await setAnalytics(adapter, false);
+        await adapter.removeDataCollection(DATA_COLLECTION);
+        bar.say({ tone: "success", text: t("usageOff") });
+      })();
+      return;
+    }
+    // Inside the click, before any await: Firefox honours the request only here.
+    const allowed = adapter.requestDataCollection(DATA_COLLECTION).catch(() => false);
+    void (async () => {
+      if (!(await allowed)) {
+        showUsage(false);
+        bar.say({ tone: "error", text: t("usageDeclined") });
+        return;
+      }
+      await setAnalytics(adapter, true);
+      showUsage(true);
+      bar.say({ tone: "success", text: t("usageOn") });
+    })();
+  });
 
   ui.interval.addEventListener("change", () => {
     if (ui.interval.value === "custom") {
@@ -113,6 +153,7 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
     if (keep === null || keep === current.autoSnapshotKeep) return;
     void (async () => {
       current = await saveSettings(adapter, { autoSnapshotKeep: keep });
+      void track(adapter, "settings_changed", { key: "autosave_keep" });
       bar.say({ tone: "success", text: plural(current.autoSnapshotKeep, "keepSaves") });
     })();
   });
@@ -134,6 +175,7 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
       current = await saveSettings(adapter, { ...DEFAULT_SETTINGS });
       applyTheme(current.theme);
       paint(current);
+      void track(adapter, "settings_changed", { key: "reset" });
       bar.say({
         tone: "success",
         text: t("optionsResetDone"),
@@ -160,6 +202,7 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
 
   async function storeInterval(minutes: number): Promise<void> {
     current = await saveSettings(adapter, { autoSnapshotMinutes: minutes });
+    void track(adapter, "settings_changed", { key: "autosave_interval" });
     bar.say({ tone: "success", text: t("autosaveSaved", every(current.autoSnapshotMinutes)) });
   }
 
@@ -199,6 +242,15 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
       ui.keep.value = String(latest.autoSnapshotKeep);
       showError(ui.keepError, ui.keep, null);
     }
+  }
+
+  function showUsage(on: boolean): void {
+    ui.usage.setAttribute("aria-checked", on ? "true" : "false");
+  }
+
+  /** The switch as it stands: stored or default, and the browser's own consent where it has one. */
+  async function paintUsage(): Promise<void> {
+    showUsage(await analyticsOn(adapter).catch(() => false));
   }
 
   /** The keys the browser says it accepted. It owns them, and the user may have changed them. */

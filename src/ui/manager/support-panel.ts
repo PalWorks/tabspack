@@ -21,6 +21,7 @@
  * was actually sent clears the form, so the same report cannot go twice.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
+import { track } from "../../core/analytics.js";
 import {
   ATTACHMENT_LIMITS,
   SNIFF_BYTES,
@@ -185,13 +186,16 @@ export function initSupportPanel(adapter: BrowserAdapter, bar: FeedbackBar): voi
         showProblems(result.problems, result.attachments);
         return;
       case "sent":
+        void track(adapter, "support_sent", { route: "relay" });
         bar.say({ tone: "success", text: t("supportSentReply", ui.email.value.trim()) });
         clearSent();
         return;
       case "mail_client":
+        void track(adapter, "support_sent", { route: "mail_client" });
         bar.say({ tone: "neutral", text: joinSentences(why(result.why), t("supportHandedOff", SUPPORT_ADDRESS), leftOut(result.attachmentsLeftOut)) });
         return;
       case "clipboard":
+        void track(adapter, "support_sent", { route: "clipboard" });
         bar.say({
           tone: "neutral",
           text: joinSentences(
@@ -203,6 +207,7 @@ export function initSupportPanel(adapter: BrowserAdapter, bar: FeedbackBar): voi
         });
         return;
       case "failed":
+        void track(adapter, "error_shown", { code: "support_failed" });
         bar.say({
           tone: "error",
           text: t("supportFailedRetry", SUPPORT_ADDRESS),

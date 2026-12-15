@@ -71,6 +71,14 @@ export interface FakeState {
    * interface has to work that way round: ADR-039.
    */
   grantOrigins?: boolean;
+  /**
+   * A build that declares Firefox's data consent, ADR-063. `dataConsent` is
+   * whether that consent is held, and what a request for it answers.
+   */
+  consentDeclared?: boolean;
+  dataConsent?: boolean;
+  /** The browser's interface language. Default `en-US`. */
+  locale?: string;
   /** The browser's recently closed list. Absent means the permission was never granted. */
   recentlyClosed?: import("../../src/core/adapter/types.js").ClosedItem[];
 }
@@ -462,6 +470,22 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
       adapter.originsAsked.push(...origins);
       adapter.dataCollectionAsked.push(...dataCollection);
       return state.grantOrigins ?? false;
+    },
+    dataConsentDeclared() {
+      return state.consentDeclared ?? false;
+    },
+    async hasDataCollection() {
+      return state.consentDeclared ? (state.dataConsent ?? false) : true;
+    },
+    async requestDataCollection(categories: string[]) {
+      adapter.dataCollectionAsked.push(...categories);
+      return state.consentDeclared ? (state.dataConsent ?? false) : true;
+    },
+    async removeDataCollection() {
+      if (state.consentDeclared) state.dataConsent = false;
+    },
+    uiLocale() {
+      return state.locale ?? "en-US";
     },
     async isAllowedIncognitoAccess() {
       return state.incognitoAllowed ?? false;

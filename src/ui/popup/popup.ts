@@ -8,6 +8,7 @@
  * section 1.
  */
 import { realAdapter } from "../../core/adapter/index.js";
+import { bucket, track } from "../../core/analytics.js";
 import { collectSession } from "../../core/collect.js";
 import { readOffer } from "../../core/durability.js";
 import { loadSettings, saveSettings, type Settings } from "../../core/settings.js";
@@ -51,7 +52,9 @@ async function start(): Promise<void> {
   const paintTheme = initThemeSwitch({ cycle: must<HTMLButtonElement>("#theme-cycle") }, settings.theme, (theme) => {
     settings.theme = theme;
     void saveSettings(adapter, { theme });
+    void track(adapter, "settings_changed", { key: "theme" });
   });
+  void track(adapter, "popup_opened");
 
   ui.save.addEventListener("click", () => void saveOpenTabs());
   ui.open.addEventListener("click", () => void adapter.openExtensionPage("manager.html"));
@@ -121,8 +124,10 @@ async function saveOpenTabs(): Promise<void> {
     if (status.kind === "ready" && names?.computer) session.source = { ...session.source, deviceName: names.computer, profile: names.profile };
     await saveSnapshot(adapter, session, { name: stampOf(new Date()) });
     renderSuccess(ui.report, t("popupSaved", tabsPhrase(count)));
+    void track(adapter, "session_saved", { from: "popup", tabs: bucket(count) });
   } catch (error) {
     renderError(ui.report, t("saveFailed", describe(error)));
+    void track(adapter, "error_shown", { code: "save_failed" });
   } finally {
     saving = false;
     ui.saveLabel.textContent = label;

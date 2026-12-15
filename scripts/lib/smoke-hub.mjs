@@ -86,6 +86,8 @@ export async function runHubChecks({ chromium, launch, extension, root, shots, c
     ],
   });
   await context.route("https://tabspack-sync.palworks.ai/**", (route) => server.handle(route));
+  // T-728: usage counts never leave a test run.
+  await context.route("https://tabspack-support.palworks.ai/**", (route) => route.abort());
   await context.route(/^https:\/\/[a-z]+\.example\.(com|org)\//, (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: `<title>${route.request().url()}</title>ok` }),
   );

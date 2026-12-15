@@ -24,6 +24,7 @@
  * shown, looked up and opened as the page it stands for (sessions-model.ts).
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
+import { syncErrorCode, track } from "../../core/analytics.js";
 import { DEFAULT_RESTORE_POLICY, restoreSession } from "../../core/restore.js";
 import {
   approveJoinRequest,
@@ -247,8 +248,13 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
             ? await approveJoinRequest(adapter, transport, pending)
             : await denyJoinRequest(adapter, transport, pending.joinId);
           button.disabled = false;
-          if (!result.ok) hooks.say("error", errorText(result.error));
-          else hooks.say("success", t(approve ? "syncRequestApproved" : "syncRequestDenied"));
+          if (!result.ok) {
+            hooks.say("error", errorText(result.error));
+            void track(adapter, "error_shown", { code: syncErrorCode(result.error.code) });
+          } else {
+            hooks.say("success", t(approve ? "syncRequestApproved" : "syncRequestDenied"));
+            if (approve) void track(adapter, "device_approved");
+          }
           await paintRequests();
         })();
       },
