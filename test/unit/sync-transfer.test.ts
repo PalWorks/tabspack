@@ -854,12 +854,17 @@ function fakeLocks(): { held: Set<string>; request: (name: string, options: { if
 }
 
 async function withLocks<T>(locks: ReturnType<typeof fakeLocks>, run: () => Promise<T>): Promise<T> {
-  const nav = globalThis.navigator as unknown as Record<string, unknown>;
+  // Node 20 has no navigator at all; node 22 has one without locks.
+  const g = globalThis as unknown as Record<string, unknown>;
+  const hadNavigator = g["navigator"] !== undefined;
+  if (!hadNavigator) Object.defineProperty(g, "navigator", { value: {}, configurable: true, writable: true });
+  const nav = g["navigator"] as Record<string, unknown>;
   Object.defineProperty(nav, "locks", { value: locks, configurable: true });
   try {
     return await run();
   } finally {
     delete nav["locks"];
+    if (!hadNavigator) delete g["navigator"];
   }
 }
 
