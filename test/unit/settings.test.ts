@@ -130,11 +130,12 @@ test("migration: the first save writes minutes and drops the hours key", async (
   assert.equal("autoSnapshotHours" in stored, false);
 });
 
-test("keep is 1 to 50; a 1.3 value above 50 becomes 50, anything else invalid becomes 10", () => {
+test("keep: the page offers 1 to 50, a stored 1.3 value up to 100 is kept as it is, anything else invalid becomes 10", () => {
   assert.equal(mergeSettings({ autoSnapshotKeep: 1 }).autoSnapshotKeep, 1);
   assert.equal(mergeSettings({ autoSnapshotKeep: 50 }).autoSnapshotKeep, 50);
-  assert.equal(mergeSettings({ autoSnapshotKeep: 80 }).autoSnapshotKeep, 50);
-  assert.equal(mergeSettings({ autoSnapshotKeep: 100 }).autoSnapshotKeep, 50);
+  // Lowering a stored 80 to 50 would delete 30 automatic snapshots on the next run.
+  assert.equal(mergeSettings({ autoSnapshotKeep: 80 }).autoSnapshotKeep, 80);
+  assert.equal(mergeSettings({ autoSnapshotKeep: 100 }).autoSnapshotKeep, 100);
   assert.equal(mergeSettings({ autoSnapshotKeep: 101 }).autoSnapshotKeep, 10);
   assert.equal(mergeSettings({ autoSnapshotKeep: 0 }).autoSnapshotKeep, 10);
 });

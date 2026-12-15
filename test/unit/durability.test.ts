@@ -29,7 +29,7 @@ import {
   scheduleRecovery,
   writeRecovery,
 } from "../../src/core/durability.js";
-import { DEFAULT_SETTINGS, type Settings } from "../../src/core/settings.js";
+import { DEFAULT_SETTINGS, loadSettings, type Settings } from "../../src/core/settings.js";
 import { listSnapshots, renameSnapshot, saveSnapshot } from "../../src/core/snapshots.js";
 import { onAlarm, onSettingsChanged, onStartup, onTabsChanged } from "../../src/background/durability.js";
 import { createFakeAdapter, tab, window_, type FakeAdapter } from "../tools/fake-adapter.js";
@@ -164,6 +164,20 @@ test("the rolling limit removes the oldest automatic snapshots and never a manua
   assert.ok(list.some((meta) => meta.name === "Mine"), "the manual snapshot survives");
   assert.deepEqual(autos.map((meta) => meta.counts.tabs), [7, 6, 5], "the newest are the ones kept");
   assert.equal((await readAutoState(adapter)).removed, 2);
+});
+
+test("a stored keep count above the page's 50 deletes no automatic snapshot on the next run", async () => {
+  // Kept from before ADR-058, when up to 100 could be kept.
+  const adapter = browserWith(2, "a", { settings: { ...ON, autoSnapshotKeep: 60 } });
+  const settings = await loadSettings(adapter);
+  assert.equal(settings.autoSnapshotKeep, 60);
+  for (let run = 0; run < 55; run += 1) {
+    setTabs(adapter, 3 + run);
+    await runAutoSnapshot(adapter, settings, 1000 * (run + 1));
+  }
+  const autos = (await listSnapshots(adapter)).filter((meta) => meta.tags.includes(AUTO_TAG));
+  assert.equal(autos.length, 55, "all 55 kept under a stored 60");
+  assert.equal((await readAutoState(adapter)).removed, 0);
 });
 
 test("naming an automatic snapshot takes it out of the series", async () => {
