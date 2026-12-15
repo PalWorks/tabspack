@@ -34,7 +34,9 @@ import {
   openedClock,
   pickFromSession,
   rangeKeys,
+  realAddress,
   reconcileChosen,
+  recovered,
   sessionWindows,
   shortUrl,
   tabKey,
@@ -133,6 +135,13 @@ test("an icon falls back to the title's first two initials, then the host's firs
   assert.equal(initialsOf("Recipe: lentil soup", "https://cooking.example.org/x"), "RL");
   assert.equal(initialsOf("Inbox", "https://mail.example.com/"), "M");
   assert.equal(initialsOf("", "https://www.example.com/"), "E");
+});
+
+test("initials skip punctuation and digits: (32) WhatsApp is one word, never 3W", () => {
+  assert.equal(initialsOf("(32) WhatsApp", "https://web.whatsapp.com/"), "W");
+  assert.equal(initialsOf("(32) WhatsApp Web", "https://web.whatsapp.com/"), "WW");
+  assert.equal(initialsOf("2024 - 10 results", "https://www.example.com/"), "E");
+  assert.equal(initialsOf("", "https://192.168.1.1/"), "1");
 });
 
 test("faces are distinct sites, first met first, three at most", () => {
@@ -271,4 +280,48 @@ test("Open knows which tabs it would skip as already open: open ones and repeats
   );
   const skipped = alreadyOpenTabs(session, ["https://example.com/a", "https://example.com/b", "chrome://settings/"], (url) => !url.startsWith("chrome:"));
   assert.deepEqual([...skipped].sort(), ["w1:0", "w2:0", "w2:1"]);
+});
+
+/* Tabs parked by a suspender (owner review of T-723) --------------------------------- */
+
+const PARKED = "chrome-extension://ahkbmjhfoplmfkpncgoedjgkajkehcgo/suspended.html#ttl=Lentil%20soup&pos=0&uri=https://cooking.example.org/lentil";
+
+test("a parked tab is shown and acted on as the page it stands for, and keeps the address it has for matching", () => {
+  assert.deepEqual(realAddress(PARKED, "Parked"), { realUrl: "https://cooking.example.org/lentil", parked: true, title: "Lentil soup" });
+  assert.deepEqual(realAddress("https://example.com/", "Example"), { realUrl: "https://example.com/", parked: false, title: "Example" });
+  const raw: RawWindow[] = [{ id: 1, tabs: [{ id: 10, index: 0, url: PARKED, title: "Parked" }, { id: 11, index: 1, url: "https://example.com/" }] }];
+  const [win] = localWindows(raw, {}, { deviceId: "this", includeIncognito: false });
+  const [parked, plain] = win?.tabs ?? [];
+  assert.equal(parked?.url, PARKED, "choosing and closing still match the address the browser has");
+  assert.equal(parked?.realUrl, "https://cooking.example.org/lentil");
+  assert.equal(parked?.parked, true);
+  assert.equal(parked?.asleep, true, "and it keeps its moon");
+  assert.equal(parked?.title, "Lentil soup");
+  assert.equal(parked?.key, tabKey("this", 0, 0, PARKED, 10));
+  assert.equal(plain?.realUrl, "https://example.com/");
+  assert.equal(plain?.parked, false);
+});
+
+test("another device's parked tab maps the same way, and its key stays on the raw address", () => {
+  const [win] = sessionWindows(sessionOf([sessionTab(0, PARKED)]), "dev-b");
+  assert.equal(win?.tabs[0]?.realUrl, "https://cooking.example.org/lentil");
+  assert.equal(win?.tabs[0]?.parked, true);
+  assert.equal(win?.tabs[0]?.key, tabKey("dev-b", 0, 0, PARKED));
+});
+
+test("faces and open duplicates count a parked tab as its real site", () => {
+  const [win] = localWindows(
+    [{ id: 1, tabs: [{ id: 10, index: 0, url: PARKED }, { id: 11, index: 1, url: "https://cooking.example.org/lentil" }, { id: 12, index: 2, url: "https://example.com/" }] }],
+    {},
+    { deviceId: "this", includeIncognito: false },
+  );
+  assert.deepEqual(faces(win?.tabs ?? []).map((tab) => tab.realUrl), ["https://cooking.example.org/lentil", "https://example.com/"]);
+  const sets = openDuplicates(win ? [win] : []);
+  assert.equal(sets.length, 1);
+  assert.deepEqual(sets[0]?.copies.map((tab) => tab.tabId), [10, 11]);
+});
+
+test("opening, saving and exporting from the page use the real page: recovered() unwraps every parked tab", () => {
+  const out = recovered(sessionOf([sessionTab(0, PARKED), sessionTab(1, "https://example.com/")]));
+  assert.deepEqual(out.windows[0]?.tabs.map((tab) => tab.url), ["https://cooking.example.org/lentil", "https://example.com/"]);
 });

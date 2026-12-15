@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Version | 1.3 |
-| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row; updated 2026-12-14T21:25:05+00:00: lane 4 of the Sessions redesign, T-724 to T-726, Settings, Support, About, the naming card and the popup's sync section; updated 2026-12-15T02:51:46+00:00: Sessions audit fixes, choices that stay with their tab, the steady feedback bar and its error chip, already open tabs, the device on Recent and Saved rows, export title and focus, 40 px switch and window box) |
+| Date | 2026-09-25 (updated 2026-12-13T19:07:25+00:00: T-721, the header theme switch, settings as rows, restore speed presets, grouped navigation, phone layout; updated 2026-12-14T20:42:53+00:00: T-722, one Sessions page, the feedback bar and arrivals, the theme button in every title row; updated 2026-12-14T21:25:05+00:00: lane 4 of the Sessions redesign, T-724 to T-726, Settings, Support, About, the naming card and the popup's sync section; updated 2026-12-15T02:51:46+00:00: Sessions audit fixes, choices that stay with their tab, the steady feedback bar and its error chip, already open tabs, the device on Recent and Saved rows, export title and focus, 40 px switch and window box; updated 2026-12-15T04:02:42+00:00: owner review, T-722 and T-723: parked tabs shown as their page, Copy address, browser marks, Copy to grouped and wider, 40 px rename fields, phone names that wrap) |
 | Owns | Visual tokens, component behaviour, layout, interaction states, accessibility rules for every TabsPack surface |
 | Implemented by | T-008 tokens, T-005 popup, T-108 and T-109 export UI, T-203 manager page, T-501 options, T-502 polish, T-506 accessibility, T-721 redesign, T-722 Sessions page, T-724 to T-726 Settings, Support, About and the naming card |
 
@@ -28,7 +28,14 @@ refused by its first bytes, the granted send with its attachment and the mail
 fallback that says the attachments were left out, the naming card on the
 manager and in the popup, the device list grouped by computer with deferred
 removal and rename, and a 40 px check over every control of every page at
-360 px. Computed styles for the selected and unselected
+360 px. The owner's review added: a tab parked by a suspender showing its real
+address, title and moon tooltip and copying to a new window as the page
+itself; Copy address on hover with what the adapter wrote checked; the Chrome
+mark on the profile row, the Chrome and Edge marks in Settings, a laptop for a
+computer named a laptop; Copy to titled "Copy to", grouped, "In a new window"
+turning the list into profiles, at most 560 px wide and 70 vh tall, nothing cut
+and no sideways scroll, a sheet at 360 px; and the rename fields one 40 px line
+at 1280 and 360 px with Escape cancelling. Computed styles for the selected and unselected
 segment states were read from the running browser, not eyeballed.
 
 ## 1. Design principles
@@ -166,12 +173,12 @@ The address follows the page. The retired addresses (`#export`, `#import`, `#sna
   ▌recovery offer · groups callout · rating ask (when they apply)
   Open now 94  ● Synced just now
   🖥 This computer  Linux · 2 browser profiles · 41 tabs
-  ⌄ (C) Chrome  Personal profile  [This browser]          RL ⟨⟩ ●
+  ⌄ ◉ Chrome    Personal profile  [This browser]          RL ⟨⟩ ●
         2 windows · 32 tabs
-      ⌄ ☐ Window 1 [Personal profile] [This window]     [save][export]
+      ⌄ ☐ Window 1 [This window]                        [save][export]
           20 tabs · 7 asleep · oldest opened 4w ago
              Opened         Page                  Address        Open for
-          ☐ 15-Dec, 00:12  RL Recipe: lentil soup  cooking.exa…   1h 15m
+          ☐ 15-Dec, 00:12  RL Recipe: lentil soup  cooking.exa… ⧉ 1h 15m
           ☐ 14-Dec, 13:47  ⟨⟩ Pull request #482 ☾  code.exampl…  11h 40m
           Show all 20 tabs
   ─────────────────────────────────────────────────────────────
@@ -183,11 +190,12 @@ The address follows the page. The retired addresses (`#export`, `#import`, `#sna
 
 - **Title row.** Sessions, then Duplicates with a count badge that hides at zero, Combine (a toggle, `aria-pressed`), a divider, Import (icon) and Export (icon), then the theme button. Every icon button has a tooltip and an accessible name.
 - **Open now** groups every browser profile under its computer, then windows, then tabs. This browser comes from the browser itself, read once from `getWindows` with the same filters and order as `collectSession` and the sync record (private windows left out), so window 2 here is window 2 to `transferTabs` and to the other devices. Other devices come from `openDevice`, fetched in parallel when the page opens and kept in memory by device and counter, so a device whose counter has not moved is not fetched again. A device that cannot be read says so on its own row. A computer with one browser profile still shows the profile row, so every window sits at the same depth. This browser's row starts open; everything else starts closed. The heading carries the total and the sync state: "Synced 3 minutes ago", "Sync is off", or "Sync is paused".
-- **Window row.** Chevron, a tri-state box for all its tabs, "Window N", the profile tag, "This window" on the window this page is in, "N tabs · K asleep · oldest opened X ago" (the last part only when some tab knows its opening), up to three site icons (hidden once the window is open), and actions in a fixed width slot that show on hover and focus and always on touch: Save and Export on this browser, Open here and Save on another device.
-- **Tab row.** A box, the opened time as `06-Dec, 14:30` (24 hour, no day name; `06-Dec 14:30` on a phone), the site icon, the title, a moon for a tab that is asleep (discarded, or parked on a suspender's page that `unsuspend.ts` recognises), the address without its scheme, cut with an ellipsis and whole on hover, and how long it has been open (`12m`, `3h 10m`, `8d`, `2w`). A tab with no known opening shows nothing in those two columns and says "Opened time unknown" to assistive technology: unknown is not a value, DOMAIN rule 7. An opening TabsPack only saw rather than witnessed says "at least" in its tooltip. The site icon is the browser's own cached icon on Chromium (ADR-055), else the initials of the title's first two words, else the host's first letter, on one of eight tints picked by host. The first 8 tabs show, then "Show all N tabs".
+- **Window row.** Chevron, a tri-state box for all its tabs, "Window N", "This window" on the window this page is in, "N tabs · K asleep · oldest opened X ago" (the last part only when some tab knows its opening; "oldest opened just now" under a minute; no profile tag, because the browser profile row above says it), up to three site icons (hidden once the window is open), and actions in a fixed width slot that show on hover and focus and always on touch: Save and Export on this browser, Open here and Save on another device.
+- **Browser profile row.** Chevron, the browser's mark (below), the browser, the profile, "This browser" on this one, and "N windows · N tabs". The mark is a small inline SVG of our own drawing per browser (Chrome, Edge, Brave, Firefox, Opera, Vivaldi, Safari), simplified shapes in each browser's own colours from the `--mark-*` tokens, 20 px, with a stroked globe for any other browser. The same marks stand in Copy to and in Settings' device list. A computer heading has a desktop monitor, or a laptop when its name says laptop, notebook or MacBook.
+- **Tab row.** A box, the opened time as `06-Dec, 14:30` (24 hour, no day name; `06-Dec 14:30` on a phone), the site icon, the title, a moon for a tab that is asleep (discarded, or parked on a suspender's page that `unsuspend.ts` recognises; a parked tab's moon says "Asleep, parked by a tab suspender. Opens as the page itself"), the address without its scheme, cut with an ellipsis and whole on hover, with a 40 px **Copy address** button at the end of the cell on hover and keyboard focus (always on touch) that copies that one address through the adapter and says "Address copied" in the bar, and how long it has been open (`12m`, `3h 10m`, `8d`, `2w`). A tab with no known opening shows nothing in those two columns and says "Opened time unknown" to assistive technology: unknown is not a value, DOMAIN rule 7. An opening TabsPack only saw rather than witnessed says "at least" in its tooltip. A tab parked by a suspender is shown everywhere on the page as the page it stands for: its real address, the title the suspender kept, its icon looked up by the real address; opening, Copy to, Save and Export use the real address too, while choosing and closing still match the address the browser holds (ADR-023, docs/SYNC.md section 6). The site icon is the browser's own cached icon on Chromium (ADR-055), else the initials of the title's first two words, else the host's first letter, on one of eight tints picked by host. A word is a run of letters, so punctuation and digits never make an initial: "(32) WhatsApp" reads "W", never "3W". The first 8 tabs show, then "Show all N tabs".
 - **Recent and Saved.** Each row has a chevron, the name, "N windows · N tabs · when · device", three site icons, and Open and More on hover. More on Recent: Save, Export, Delete. More on Saved: Rename (inline; Enter saves, Escape cancels), Export, Delete. A menu is a `role="menu"` list that up and down move through, that Escape closes, and that opens upward near the bar. The device part is shown only while sync is on and the computer is known: the session's own `source.deviceName` first (a save from this page writes the computer and profile it came from into the session's source; a file may carry one), else, for what this browser recorded itself (Recent and the automatic saves), this browser's computer from its sync label; otherwise it is left out, never guessed. Renaming is never interrupted: the list waits while a name is being typed, and only Enter, Escape or leaving the field ends it. The storage note appears above Saved only past 80 percent of the room kept for snapshots. Saved's empty state says what to do.
 - **Choosing.** Every tab on every device has a box. Click toggles; Shift-click chooses everything between in screen order. A choice belongs to its tab, never to a place in the list: this browser's tabs are held by tab id, another device's by window, place and address. Each time the list is read again a choice either still finds its tab, follows its address when that address appears exactly once in the same window, or is dropped; it never passes to the tab that moved into its place. Copy, Move, Save and Export read this browser again first, so they act on the tabs as they are. While any tab is chosen, the selection bar shows in the bar's slot at the bottom (below).
-- **Copy to and dragging.** Copy to lists every window of every browser profile, grouped by computer, and a new window for each, with a "Move instead" box that is for one use: it is unticked again after each transfer and whenever Copy to closes. Tab rows drag; window rows and open window lists take the drop. Dropping copies; holding Shift while dropping moves, because Alt-drag moves the whole window on most Linux desktops and Option-drag means copy on a Mac (ADR-056). A pill by the pointer says "Copy 3 tabs here · hold Shift to move" or "Move 3 tabs here". Both paths call `transferTabs`. Every drag has the Copy to path.
+- **Copy to and dragging.** Copy to is a panel titled "Copy to", centred above the bar, up to 560 px wide and 70 vh tall (a sheet at the bottom on a phone), with a close button. It lists every window as "Window N" with its tab count, under a heading with the browser's mark and "Chrome · Work", under the computer's icon and name; long names wrap, nothing scrolls sideways. Two boxes sit at its foot: "In a new window", which turns the list into one row per browser profile that makes the new window there, and "Move instead of copy". Both are for one use: unticked again after each transfer and whenever Copy to closes. Tab rows drag; window rows and open window lists take the drop. Dropping copies; holding Shift while dropping moves, because Alt-drag moves the whole window on most Linux desktops and Option-drag means copy on a Mac (ADR-056). A pill by the pointer says "Copy 3 tabs here · hold Shift to move" or "Move 3 tabs here". Both paths call `transferTabs`. Every drag has the Copy to path.
 - **Open** opens the session or window at once, asleep, in new windows, through the restore engine and its report (ADR-057). Undo closes the windows it made. What the restore could not open is counted in the bar with Details, which opens the restore report. Tabs already open are skipped, and there is no switch for it, so the bar always says so and offers a way past it: when every tab is already open it says "All 5 tabs are already open" in the neutral tone (not as an error) with **Open anyway**; when some were, it adds "4 were already open" to what opened, with **Open those too**. Either opens exactly the tabs that were skipped, without skipping and without opening the page that lists unopenable addresses a second time.
 - **The export panel** opens under the Export icon from the icon, a window's Export, a session's Export or the bar, and its title says what it exports ("Export 3 chosen tabs", "Export all 32 open tabs", "Export Window 2, 12 tabs"). The count is what the file will hold: shown at once before the filters, then counted again through the same recovery and filters the export runs, and again whenever an option changes. Closing the panel returns focus to what opened it, found again after any repaint: a session's Export returns to that row's More. File type first, then "More options": page titles, site icon addresses, private windows; leave out duplicate tabs, pinned tabs, browser pages, tabs not opened in a chosen time; order and reverse; addresses to leave out. These are the export settings T-721 had on its own pane, kept and moved, each saved the moment it changes. Export writes the file, Copy puts it on the clipboard. On a phone the panel is a sheet at the bottom of the screen.
 - **Import** is the up arrow icon. The file goes through `loadPack` and joins Saved; nothing opens until Open is pressed there. A file that is not a pack is refused in red with Details.
@@ -214,7 +222,7 @@ A timer pauses while the pointer or focus is on the bar. Colour is never the onl
 
 ### Phones
 
-At 760 px and down, checked at 360 and 320 by `npm run smoke`, which fails on any sideways scroll: the rail becomes a row of 40 px buttons that scrolls sideways; the title row shows icons only, with the Duplicates badge on the button's corner; nested rows indent less; window rows drop the profile tag (the browser profile row already says it); tab rows drop the address column and use the short time; the export panel and Copy to become sheets at the bottom; the bar spans the width. Row actions are always visible on touch, and every target is 40 px.
+At 760 px and down, checked at 360 and 320 by `npm run smoke`, which fails on any sideways scroll: the rail becomes a row of 40 px buttons that scrolls sideways; the title row shows icons only, with the Duplicates badge on the button's corner; nested rows indent less; names and their tags wrap rather than being cut, and so do the lines under them; tab rows drop the address column (and with it Copy address) and use the short time; the export panel and Copy to become sheets at the bottom; the bar spans the width. Row actions are always visible on touch, and every target is 40 px.
 
 ## 5. Components
 
@@ -233,6 +241,8 @@ At 760 px and down, checked at 360 and 320 by `npm run smoke`, which fails on an
 | Card | `--surface-raised`, 1 px `--border`, `--radius-card`, 16 px padding, a 13 px weight 600 legend |
 | Report line | Leading 14 px status glyph as inline SVG, text at 13 px, filename on its own line at 12 px in `--text-muted`, container is `aria-live="polite"` |
 | Output preview | Monospace 12 px, `--surface`, 1.5 line height, fixed height with vertical scroll, `readonly`, `spellcheck="false"` |
+| Browser mark | `browserMark()` in `sessions-icons.ts`: 20 px inline SVG, a simplified shape per browser in the `--mark-*` tokens, the same in both themes, `aria-hidden` beside the browser's name as text. Unknown browsers get the stroked globe in `--text-muted` |
+| Inline rename field | One line, `--control-h` tall, the field's own width (240 px for a profile, up to 320 px for a computer, the row's width in Saved), in place of the name it edits. Enter saves, Escape cancels, leaving it saves |
 | Footer trust line | 11 px `--text-muted`, above a 1 px `--border` rule |
 
 ## 6. Accessibility contract
@@ -280,12 +290,12 @@ way one on Sessions does.
   Sync
   ┌──────────────────────────────────────────────────────────────┐
   │ Sync tabs across devices                               (●━)  │
-  │ On as you@example.com. Tabs update by themselves, ...        │
+  │ On as you@example.com. Encrypted before it leaves this ...   │
   │ 🖥 Home PC              Linux · 2 browser profiles        ✎  │
-  │     (C) Chrome  Personal profile [This browser]           ✎  │
-  │     (C) Chrome  Work profile     Synced 2 minutes ago     🗑  │
+  │     ◉ Chrome    Personal profile [This browser]           ✎  │
+  │     ◉ Chrome    Work profile     Synced 2 minutes ago     🗑  │
   │ 🖥 Office laptop        Windows · 1 browser profile          │
-  │     (E) Edge    Work profile     Synced 3 minutes ago     🗑  │
+  │     ◉ Edge      Work profile     Synced 3 minutes ago     🗑  │
   └──────────────────────────────────────────────────────────────┘
   ▸ Start fresh
   Saving
@@ -305,13 +315,14 @@ popup's "Turn on sync" arrive here with the sign in already open and the email
 field focused. On, the row says which email, and under it the device list
 grouped by computer, as Open now on Sessions groups it: a computer icon, its
 name and "Linux · 2 browser profiles", then each browser profile indented with
-its browser badge, its browser and profile name, "This browser" on this one,
+its browser's mark, its browser and profile name, "This browser" on this one,
 and when it last synced. Every computer keeps its profile rows even with one
 profile, as Sessions does, so a profile always sits at the same depth.
 
 - **Rename** is a pencil on this browser's computer and on this browser's
   profile, and nowhere else: a browser profile can only change its own label.
-  The name becomes a field in place; Enter or leaving it saves through
+  The name becomes a one line, 40 px field in place, inside its row at every
+  width; Enter or leaving it saves through
   `setDeviceNames`, Escape cancels. Renaming the computer from a browser that
   shares it with other profiles says plainly that those keep the old name until
   renamed in them.

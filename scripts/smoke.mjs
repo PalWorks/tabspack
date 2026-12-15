@@ -503,6 +503,14 @@ try {
   check("Open now starts with this computer, its system, profiles and tabs", /This computer/.test(computer) && /1 browser profile/.test(computer) && /\d+ tabs/.test(computer), computer);
   const profileRow = (await manager.textContent("#open-now .profile-row")) ?? "";
   check("a browser profile row says which browser and that it is this one", /Chrome/.test(profileRow) && /Default profile/.test(profileRow) && /This browser/.test(profileRow), profileRow);
+  // Owner review item 4: a small browser mark, not a coloured letter, and a monitor for a computer not called a laptop.
+  const marks = await manager.evaluate(() => {
+    const mark = document.querySelector("#open-now .profile-row svg.bmark");
+    const box = mark?.getBoundingClientRect();
+    return { mark: mark?.getAttribute("class") ?? "", size: box ? `${box.width}x${box.height}` : "", letters: document.querySelectorAll("#open-now .brb").length, monitor: document.querySelector("#open-now .dev .devico path")?.getAttribute("d") ?? "" };
+  });
+  check("the browser profile row shows the Chrome mark at 20 px, with no letter badge", /bmark-chrome/.test(marks.mark) && marks.size === "20x20" && marks.letters === 0, JSON.stringify(marks));
+  check("and the computer heading a desktop monitor", marks.monitor.startsWith("M3 4h18v12H3z"), marks.monitor);
   check(
     "this browser's row starts open, so every window shows",
     (await manager.getAttribute("#open-now .profile-row .tog", "aria-expanded")) === "true" && (await manager.$$("#open-now .window-row")).length >= 1,
@@ -519,8 +527,8 @@ try {
     nodes.map((node) => ({
       time: node.querySelector(".tm .lg")?.textContent ?? "",
       unknown: node.querySelector(".tm .visually-hidden")?.textContent ?? "",
-      address: node.querySelector(".dm")?.textContent ?? "",
-      full: node.querySelector(".dm")?.getAttribute("title") ?? "",
+      address: node.querySelector(".dm-text")?.textContent ?? "",
+      full: node.querySelector(".dm-text")?.getAttribute("title") ?? "",
       length: node.querySelector(".du")?.textContent ?? "",
       icon: node.querySelector(".tab-avatar")?.textContent ?? "",
       box: Boolean(node.querySelector("input[type=checkbox]")),
@@ -747,6 +755,8 @@ try {
   await smokeRow.hover();
   await smokeRow.getByRole("button", { name: "More for Smoke pack" }).click();
   await manager.getByRole("menuitem", { name: "Rename" }).click();
+  const renameBox = await manager.$eval("#saved .rename", (node) => Math.round(node.getBoundingClientRect().height));
+  check("the Saved rename field is one 40 px line, like every other field", renameBox === 40, String(renameBox));
   await manager.fill("#saved .rename", "Renamed pa");
   await reread();
   const typing = await manager.evaluate(() => {
@@ -832,15 +842,63 @@ try {
   }
   await manager.locator("#open-now .inner .trow[data-k]").nth(1).locator("input").check();
   await manager.click("#feedback-bar [data-f='bar-copy']");
-  const targets = await manager.$$eval("#feedback-bar .copy-target", (nodes) => nodes.map((node) => node.textContent.trim()));
-  check("Copy to lists every window of every browser profile, and a new window", targets.some((label) => /Window 1$/.test(label)) && targets.some((label) => /new window$/.test(label)), targets.join(" | "));
-  check("with a Move instead box", (await manager.textContent("#feedback-bar .copy-move")).includes("Move instead"));
+  // Owner review item 6: plain words, grouped by computer then browser profile, wide enough for every name.
+  const readCopy = () =>
+    manager.evaluate(() => {
+      const node = document.querySelector("#feedback-bar .copy-pop");
+      const box = node.getBoundingClientRect();
+      return {
+        title: node.querySelector(".copy-title")?.textContent ?? "",
+        computer: node.querySelector(".copy-computer")?.textContent.trim() ?? "",
+        computerIcon: node.querySelectorAll(".copy-computer svg").length,
+        browser: node.querySelector(".copy-browser")?.textContent.trim() ?? "",
+        marks: node.querySelectorAll(".copy-browser svg.bmark, .copy-profile svg.bmark").length,
+        targets: [...node.querySelectorAll(".copy-target .copy-name")].map((name) => name.textContent.trim()),
+        profiles: node.querySelectorAll(".copy-profile").length,
+        boxes: [...node.querySelectorAll(".copy-check")].map((label) => label.textContent.trim()),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        inView: box.left >= 0 && box.right <= innerWidth && box.top >= 0,
+        vh: innerHeight,
+        sideways: [...node.querySelectorAll(".copy-list")].some((list) => list.scrollWidth > list.clientWidth + 1),
+        cut: [...node.querySelectorAll(".copy-name")].some((name) => name.scrollWidth > name.clientWidth + 1),
+      };
+    });
+  const pop = await readCopy();
+  check(
+    "Copy to is titled Copy to, and lists windows as Window 1 with no new window rows",
+    pop.title === "Copy to" && pop.targets.includes("Window 1") && !pop.targets.some((label) => /new window/i.test(label)),
+    JSON.stringify(pop.targets),
+  );
+  check(
+    "under the computer with its icon, then the browser mark with browser and profile",
+    /This computer/.test(pop.computer) && pop.computerIcon === 1 && pop.browser === "Chrome · Default" && pop.marks >= 1,
+    JSON.stringify(pop),
+  );
+  check(
+    "Copy to is large, within the screen, and nothing in it is cut or scrolls sideways",
+    pop.width > 400 && pop.width <= 560 && pop.height <= Math.ceil(pop.vh * 0.7) && pop.inView && !pop.sideways && !pop.cut,
+    JSON.stringify({ width: pop.width, height: pop.height, sideways: pop.sideways, cut: pop.cut }),
+  );
+  check("its two boxes say In a new window and Move instead of copy", pop.boxes.join("|") === "In a new window|Move instead of copy", pop.boxes.join("|"));
+  await manager.check("#feedback-bar [data-f='copy-new']");
+  const fresh = await readCopy();
+  check("In a new window turns the list into one row per browser profile", fresh.profiles >= 1 && fresh.targets.every((label) => label === "Chrome · Default"), JSON.stringify(fresh.targets));
   await manager.check("#feedback-bar .copy-move input");
   await manager.keyboard.press("Escape");
   await manager.click("#feedback-bar [data-f='bar-copy']");
-  check("Move instead is unticked again when Copy to reopens", !(await manager.isChecked("#feedback-bar .copy-move input")));
+  check(
+    "both boxes are unticked again when Copy to reopens",
+    !(await manager.isChecked("#feedback-bar .copy-move input")) && !(await manager.isChecked("#feedback-bar [data-f='copy-new']")),
+  );
   await manager.screenshot({ path: path.join(shots, "sessions-copy-to.png") });
-  await manager.locator("#feedback-bar .copy-target", { hasText: "new window" }).click();
+  await manager.setViewportSize({ width: 360, height: 800 });
+  const sheet = await readCopy();
+  check("on a phone Copy to is a sheet at the bottom, with nothing cut", sheet.width === 360 && sheet.inView && !sheet.sideways && !sheet.cut, JSON.stringify(sheet));
+  await manager.screenshot({ path: path.join(shots, "sessions-copy-to-360.png") });
+  await manager.setViewportSize({ width: 1280, height: 900 });
+  await manager.check("#feedback-bar [data-f='copy-new']");
+  await manager.locator("#feedback-bar .copy-profile").first().click();
   await manager.waitForFunction(() => ["success", "error", "neutral"].includes(document.querySelector("#feedback-bar")?.dataset.tone ?? ""), null, { timeout: 15_000 });
   const copied = await barState();
   check(
@@ -902,7 +960,7 @@ try {
   });
   await reread();
   await showEverything();
-  const chosenNow = await manager.$$eval("#open-now .trow[data-k] input:checked", (boxes) => boxes.map((box) => box.closest(".trow").querySelector(".dm")?.textContent ?? ""));
+  const chosenNow = await manager.$$eval("#open-now .trow[data-k] input:checked", (boxes) => boxes.map((box) => box.closest(".trow").querySelector(".dm-text")?.textContent ?? ""));
   check("after a tab closes elsewhere, the chosen tab is still the one chosen", chosenNow.join() === "example.com/kept-choice", chosenNow.join(", "));
   check("and the bar still counts one", (await barState()).text === "1 tab chosen", JSON.stringify(await barState()));
   await worker.evaluate(async () => {
@@ -915,6 +973,89 @@ try {
   check("when the chosen tab itself closes, nothing is chosen, not its neighbour", chosenAfter === 0 && (await barState()).tone !== "selection", JSON.stringify(await barState()));
   for (const page of choicePages) await page.close().catch(() => undefined);
   await manager.bringToFront();
+
+  /*
+   * Owner review items 2, 3 and 5: a tab parked by a suspender is shown, looked
+   * up and acted on as the page it stands for, keeps its moon, and its address
+   * copies from the cell. The suspender page is this extension's own id with a
+   * path that does not exist: the address has the shape every suspender uses.
+   */
+  const parkedUrl = `chrome-extension://${extensionId}/suspended.html#ttl=Parked%20article&pos=0&uri=https://example.org/parked-article`;
+  await worker.evaluate(async (url) => {
+    await chrome.tabs.create({ url, active: false });
+    // The address is reported once the page has committed, even a page that is not there.
+    for (let wait = 0; wait < 50; wait += 1) {
+      if ((await chrome.tabs.query({})).some((tab) => tab.url === url)) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }, parkedUrl);
+  await manager.bringToFront();
+  await reread();
+  await showEverything();
+  const parkedRow = manager.locator("#open-now .trow[data-k]", { hasText: "example.org/parked-article" });
+  await parkedRow.waitFor({ timeout: 5_000 }).catch(() => undefined);
+  const parked = await parkedRow.evaluate((node) => ({
+    address: node.querySelector(".dm-text")?.textContent ?? "",
+    full: node.querySelector(".dm-text")?.getAttribute("title") ?? "",
+    title: node.querySelector(".tt")?.firstChild?.textContent ?? "",
+    moon: node.querySelector(".zz")?.getAttribute("title") ?? "",
+    icon: node.querySelector(".tab-avatar")?.textContent ?? "",
+    any: document.querySelector("#open-now")?.textContent.includes("suspended.html") ?? true,
+  })).catch((error) => ({ error: String(error) }));
+  check(
+    "a parked tab shows the real address and title, and the suspender's address nowhere",
+    parked.address === "example.org/parked-article" && parked.full === "https://example.org/parked-article" && parked.title === "Parked article" && parked.any === false,
+    JSON.stringify(parked),
+  );
+  check("it keeps the moon, whose tooltip says a suspender parked it", /parked by a tab suspender/.test(parked.moon ?? ""), parked.moon);
+  check("its site icon is looked up by the real page: initials of the real title, not of the suspender", parked.icon === "PA", parked.icon);
+  await parkedRow.scrollIntoViewIfNeeded();
+  await parkedRow.hover();
+  await manager.screenshot({ path: path.join(shots, "sessions-parked-1280.png") });
+  await manager.setViewportSize({ width: 360, height: 800 });
+  // The page repaints when it crosses the phone width; the row is found again after.
+  await manager.waitForTimeout(300);
+  await parkedRow.scrollIntoViewIfNeeded();
+  await manager.screenshot({ path: path.join(shots, "sessions-parked-360.png") });
+  await manager.setViewportSize({ width: 1280, height: 900 });
+  await manager.waitForTimeout(300);
+  await parkedRow.hover();
+  const copyButton = parkedRow.locator(".copy-addr");
+  const copyState = await copyButton.evaluate((node) => ({ label: node.getAttribute("aria-label"), tip: node.title, shown: getComputedStyle(node).opacity, size: `${node.getBoundingClientRect().width}x${node.getBoundingClientRect().height}` }));
+  check("hovering the address shows a 40 px Copy address button", copyState.label === "Copy address" && copyState.tip === "Copy address" && copyState.shown === "1" && copyState.size === "40x40", JSON.stringify(copyState));
+  await manager.mouse.move(5, 5);
+  await settle(manager);
+  const hiddenCopy = await copyButton.evaluate((node) => getComputedStyle(node).opacity);
+  check("and hides it again when the pointer leaves", hiddenCopy === "0", hiddenCopy);
+  // A page of an extension may write the clipboard but not read it back, so what the adapter writes is watched instead.
+  await manager.evaluate(() => {
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    window.__copied = [];
+    navigator.clipboard.writeText = (text) => {
+      window.__copied.push(text);
+      return write(text);
+    };
+  });
+  await parkedRow.hover();
+  await copyButton.click();
+  await waitBar("success", /^Address copied$/);
+  const clip = await manager.evaluate(() => window.__copied.join(" | "));
+  check("Copy address puts the real address on the clipboard, and the bar says Address copied", clip === "https://example.org/parked-article", clip);
+  check("the box of the row was not ticked by the copy", !(await parkedRow.locator("input[type=checkbox]").isChecked()));
+  // Copy to a new window opens the page itself; nothing says no extension may open the address.
+  await parkedRow.locator("input[type=checkbox]").check();
+  await manager.click("#feedback-bar [data-f='bar-copy']");
+  await manager.check("#feedback-bar [data-f='copy-new']");
+  await manager.locator("#feedback-bar .copy-profile").first().click();
+  await waitBar("success", /^1 tab copied to a new window$|copied to a new window/);
+  const realOpen = await worker.evaluate(async () => (await chrome.tabs.query({})).filter((tab) => (tab.url || tab.pendingUrl || "") === "https://example.org/parked-article").length);
+  check("Copy to of a parked tab opens the real page, and succeeds", realOpen === 1, String(realOpen));
+  await worker.evaluate(async (url) => {
+    const ids = (await chrome.tabs.query({})).filter((tab) => [url, "https://example.org/parked-article"].includes(tab.url || tab.pendingUrl || "")).map((tab) => tab.id);
+    if (ids.length > 0) await chrome.tabs.remove(ids);
+  }, parkedUrl);
+  await manager.locator("#feedback-bar .fb-close").click().catch(() => undefined);
+  await reread();
 
   /* The recovery offer and Recent sessions, now at the top of Sessions and in Recent. */
   const lost = Array.from({ length: 12 }, (_, index) => ({ index, url: `https://lost.example/${index}`, title: `Lost ${index}` }));
@@ -973,11 +1114,11 @@ try {
     sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     address: getComputedStyle(document.querySelector("#open-now .trow .dm") ?? document.body).display,
     labels: getComputedStyle(document.querySelector("#duplicates .lbl-wide")).display,
-    tag: getComputedStyle(document.querySelector("#open-now .profile-tag") ?? document.body).display,
+    tag: document.querySelector("#open-now .window-row .profile-tag") ? "shown" : "none",
   }));
   check("at 360 px Sessions has no sideways scroll", phone.sideways <= 0, `${phone.sideways} px`);
   check("on a phone tab rows drop the address and the title row shows icons only", phone.address === "none" && phone.labels === "none", JSON.stringify(phone));
-  check("and the window rows drop the profile tag", phone.tag === "none", phone.tag);
+  check("window rows carry no profile tag: the browser profile row above says it", phone.tag === "none", phone.tag);
   await manager.setViewportSize({ width: 1280, height: 900 });
   await worker.evaluate(async () => {
     const all = await chrome.storage.local.get(null);
@@ -1535,7 +1676,30 @@ try {
     check("with Undo in the bar", await page.isVisible("#settings-bar .fb-undo"));
     await page.click("#settings-bar .fb-undo");
     check("Undo puts it back, and nothing was sent", (await page.$$("#sync-device-list .drow")).length === 3);
+    // Owner review item 1: the rename field is one line, 40 px, inline with its row, at both widths.
+    const marksInList = await page.$$eval("#sync-device-list .drow svg.bmark", (nodes) => nodes.map((node) => node.getAttribute("class")));
+    check("each browser profile in the device list shows its browser's mark", marksInList.length === 3 && marksInList.filter((name) => /bmark-chrome/.test(name)).length === 2 && marksInList.some((name) => /bmark-edge/.test(name)), marksInList.join(" | "));
+    const laptopIcon = await page.$$eval("#sync-device-list .dhead .devico path", (nodes) => nodes.map((node) => node.getAttribute("d")));
+    check("a computer named a laptop gets a laptop, the others a monitor", laptopIcon[0]?.startsWith("M3 4h18v12H3z") && laptopIcon[1]?.startsWith("M5 5h14v10H5z"), laptopIcon.join(" | "));
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.click("#sync-device-list button[data-pen='computer']");
+      const field = await page.$eval("#sync-device-list .dhead .dname-input", (node) => {
+        const box = node.getBoundingClientRect();
+        const row = node.closest(".dhead").getBoundingClientRect();
+        return { width: Math.round(box.width), height: Math.round(box.height), inRow: box.left >= row.left && box.right <= row.right, focused: document.activeElement === node };
+      });
+      check(`at ${width} px the computer's rename field is one 40 px line inside its row, focused`, field.height === 40 && field.width >= 120 && field.width <= 320 && field.inRow && field.focused, JSON.stringify(field));
+      await page.screenshot({ path: path.join(shots, `settings-rename-${width}.png`), fullPage: true });
+      await page.fill("#sync-device-list .dhead .dname-input", "Not kept");
+      await page.keyboard.press("Escape");
+      const after = await page.$eval("#sync-device-list .dgroup:first-child .dhead .set-label", (node) => node.textContent);
+      check(`at ${width} px Escape cancels the rename and puts the pencil back`, after === "Home PC" && (await page.$("#sync-device-list .dname-input")) === null, after);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.click("#sync-device-list button[data-pen='profile']");
+    const profileField = await page.$eval("#sync-device-list .dname-input", (node) => Math.round(node.getBoundingClientRect().height));
+    check("the profile's rename field is 40 px too", profileField === 40, String(profileField));
     await page.fill("#sync-device-list .dname-input", "Work");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(500);

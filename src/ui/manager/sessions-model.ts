@@ -14,7 +14,7 @@ import type { RawWindow } from "../../core/adapter/types.js";
 import { tabUrl } from "../../core/collect.js";
 import { dedupeKey } from "../../core/filters.js";
 import type { OpenedMap } from "../../core/opened.js";
-import { unsuspend } from "../../core/unsuspend.js";
+import { unsuspend, unsuspendSession } from "../../core/unsuspend.js";
 import type { Session, SessionTab, SessionWindow } from "../../types/session.js";
 
 /** One tab as a row shows it, wherever it lives. */
@@ -30,7 +30,16 @@ export interface TabView {
   /** Positions in that device's own capture: what `transferTabs` takes. */
   w: number;
   t: number;
+  /** The address as the device holds it, a suspender's page included: what choosing and closing match on. */
   url: string;
+  /**
+   * The page the tab stands for: `url`, or for a tab parked by a suspender the
+   * address `unsuspend.ts` recovers (ADR-023). What the row shows, what its
+   * icon is looked up by, and what opening, copying, saving and exporting use.
+   */
+  realUrl: string;
+  /** Parked on a suspender's page. */
+  parked: boolean;
   title: string;
   pinned: boolean;
   /** Discarded by the browser, or parked on a suspender's page. */
@@ -98,6 +107,22 @@ export function isAsleep(tab: { url: string; discarded?: boolean }): boolean {
 }
 
 /**
+ * The page a tab stands for, and whether a suspender parked it: the address
+ * `unsuspend` recovers, else the address itself, and the title the wrapper
+ * kept when the tab's own title is only the suspender's.
+ */
+export function realAddress(url: string, title = ""): { realUrl: string; parked: boolean; title: string } {
+  const found = unsuspend(url, title);
+  if (!found) return { realUrl: url, parked: false, title };
+  return { realUrl: found.url, parked: true, title: found.title ?? title };
+}
+
+/** Every parked tab of a session as the page it stands for, for opening, saving and exporting. */
+export function recovered(session: Session): Session {
+  return unsuspendSession(session).session;
+}
+
+/**
  * This browser's windows, read once from `getWindows(true)`, filtered exactly
  * as `collectSession` filters them: normal windows only, private ones only when
  * the export settings include them, and tabs with no address left out. Keeping
@@ -124,13 +149,16 @@ export function localWindows(
       tabs: tabs.map((tab, t) => {
         const url = tabUrl(tab);
         const note = tab.id !== undefined ? opened[String(tab.id)] : undefined;
+        const real = realAddress(url, tab.title ?? "");
         return {
           key: tabKey(options.deviceId, w, t, url, tab.id),
           deviceId: options.deviceId,
           w,
           t,
           url,
-          title: tab.title ?? "",
+          realUrl: real.realUrl,
+          parked: real.parked,
+          title: real.title,
           pinned: tab.pinned === true,
           asleep: isAsleep({ url, discarded: tab.discarded === true }),
           ...(note ? { openedAt: note.at, openedAtExact: note.exact } : {}),
@@ -153,13 +181,16 @@ export function sessionWindows(session: Session, deviceId: string): WindowView[]
 }
 
 function tabOfSession(tab: SessionTab, deviceId: string, w: number, t: number): TabView {
+  const real = realAddress(tab.url, tab.title);
   return {
     key: tabKey(deviceId, w, t, tab.url),
     deviceId,
     w,
     t,
     url: tab.url,
-    title: tab.title,
+    realUrl: real.realUrl,
+    parked: real.parked,
+    title: real.title,
     pinned: tab.pinned,
     asleep: isAsleep(tab),
     ...(tab.openedAt !== undefined ? { openedAt: tab.openedAt } : {}),
@@ -267,25 +298,26 @@ export function hostOf(url: string): string {
 /**
  * What a site icon falls back to: the initials of the title's first two words,
  * else the first letter of the host. `RL` for "Recipe: lentil soup", `M` for a
- * page titled "mail.example.com" with nothing else to go on.
+ * page titled "Inbox" on mail.example.com. Words are runs of letters, so
+ * punctuation and digits never make an initial: "(32) WhatsApp" is one word.
  */
 export function initialsOf(title: string, url: string): string {
-  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const words = title.split(/[^\p{L}]+/u).filter(Boolean);
   if (words.length > 1) return `${firstChar(words[0] as string)}${firstChar(words[1] as string)}`.toUpperCase();
   const host = hostOf(url);
-  return (host.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  return (host.match(/\p{L}/u)?.[0] ?? host.match(/\p{N}/u)?.[0] ?? "?").toUpperCase();
 }
 
 function firstChar(word: string): string {
   return [...word][0] ?? "";
 }
 
-/** Up to `max` distinct sites, first seen first, for the row's little faces. */
-export function faces<T extends { url: string }>(tabs: T[], max = 3): T[] {
+/** Up to `max` distinct sites, first seen first, for the row's little faces. A parked tab counts as its real site. */
+export function faces<T extends { url: string; realUrl?: string }>(tabs: T[], max = 3): T[] {
   const seen = new Set<string>();
   const out: T[] = [];
   for (const tab of tabs) {
-    const host = hostOf(tab.url);
+    const host = hostOf(tab.realUrl ?? tab.url);
     if (seen.has(host)) continue;
     seen.add(host);
     out.push(tab);
@@ -332,13 +364,13 @@ export interface DuplicateSet {
   copies: TabView[];
 }
 
-/** Tabs open more than once in this browser, by the same rule an export dedupes with. */
+/** Tabs open more than once in this browser, by the same rule an export dedupes with, a parked tab as its real page. */
 export function openDuplicates(windows: WindowView[]): DuplicateSet[] {
   const found = new Map<string, DuplicateSet>();
   for (const win of windows) {
     for (const tab of win.tabs) {
-      const key = dedupeKey(tab.url);
-      const set = found.get(key) ?? { url: tab.url, title: tab.title, copies: [] };
+      const key = dedupeKey(tab.realUrl);
+      const set = found.get(key) ?? { url: tab.realUrl, title: tab.title, copies: [] };
       set.copies.push(tab);
       found.set(key, set);
     }
@@ -427,7 +459,7 @@ export function chosenState(keys: string[], chosen: ReadonlySet<string>): "all" 
 /** A web address without its scheme, and anything else as it is, cut to 90 characters. */
 export function shortUrl(url: string): string {
   const shortened = url.replace(/^https?:\/\//i, "");
-  return shortened.length > 90 ? `${shortened.slice(0, 87)}...` : shortened;
+  return shortened.length > 90 ? `${shortened.slice(0, 89)}…` : shortened;
 }
 
 /**

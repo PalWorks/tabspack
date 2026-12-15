@@ -19,6 +19,9 @@ export const STROKE = {
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   sun: "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4",
   computer: "M3 4h18v12H3z M8 20h8 M12 16v4",
+  laptop: "M5 5h14v10H5z M2.5 19h19",
+  copy: "M9 9h11v11H9z M15 9V4H4v11h5",
+  globe: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3 12h18 M12 3c2.5 2.5 3.6 5.5 3.6 9s-1.1 6.5-3.6 9 M12 3c-2.5 2.5-3.6 5.5-3.6 9s1.1 6.5 3.6 9",
   sessions: "M3 5h18v14H3z M3 9h18",
   settings: "M4 7h10 M18 7h2 M4 17h4 M12 17h8 M16 5v4 M10 15v4",
   support: "M4 5h16v11H10l-6 4z",
@@ -97,4 +100,83 @@ export function halfCircle(size = 20): SVGSVGElement {
   half.setAttribute("stroke", "none");
   svg.append(ring, half);
   return svg;
+}
+
+/* Browser marks ------------------------------------------------------------------ */
+
+/**
+ * A small mark for each browser a profile can run in, so a row is known at a
+ * glance: simplified shapes in the colours people associate with each one,
+ * drawn here rather than copied from anyone's logo artwork. Colours are the
+ * `--mark-*` tokens of theme.css, through the classes in manager.css. A
+ * browser not listed gets the globe, in the text colour.
+ */
+type Part = { d: string; tone: string; rule?: "evenodd" };
+
+const MARKS: Record<string, Part[]> = {
+  chrome: [
+    { d: "M12 12L20.66 7A10 10 0 0 0 3.34 7z", tone: "red" },
+    { d: "M12 12L3.34 7A10 10 0 0 0 12 22z", tone: "green" },
+    { d: "M12 12L12 22A10 10 0 0 0 20.66 7z", tone: "yellow" },
+    { d: "M12 7.2a4.8 4.8 0 1 0 0 9.6a4.8 4.8 0 1 0 0-9.6z", tone: "white" },
+    { d: "M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z", tone: "blue" },
+  ],
+  edge: [
+    { d: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", tone: "blue" },
+    { d: "M3.2 15.5C5 10 11 7.5 16 9.5c2.6 1 3.8 3.2 3 5h-9.5c.2 2.6 3.6 4.4 8 3A10 10 0 0 1 3.2 15.5z", tone: "teal" },
+  ],
+  brave: [
+    { d: "M12 2l6.5 2 1.8 4-1.6 7.2L12 22l-6.7-6.8L3.7 8l1.8-4z", tone: "orange" },
+    { d: "M8.6 9.4h6.8L12 15.2z", tone: "white" },
+  ],
+  firefox: [
+    { d: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z", tone: "purple" },
+    { d: "M18.4 4.6A10 10 0 1 1 3.1 8.6c.9 1 1.8 1.6 2.9 1.8A6.7 6.7 0 1 0 15.5 5.7c1.1-.5 2-.8 2.9-1.1z", tone: "orange" },
+  ],
+  opera: [{ d: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 5a4.2 7 0 1 0 0 14a4.2 7 0 1 0 0-14z", tone: "red", rule: "evenodd" }],
+  vivaldi: [
+    { d: "M8 2h8a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6z", tone: "red" },
+    { d: "M6.6 7.2h2.6l2.8 5.6 2.8-5.6h2.6L12 17.6z", tone: "white" },
+  ],
+  safari: [
+    { d: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", tone: "blue" },
+    { d: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z", tone: "white" },
+    { d: "M17 7l-6.4 3.6 2.8 2.8z", tone: "red" },
+    { d: "M7 17l3.6-6.4 2.8 2.8z", tone: "grey" },
+  ],
+};
+
+/** The mark's key for a browser name as the platform or a sync label gives it. */
+export function markOf(browserName: string): string {
+  const name = browserName.toLowerCase();
+  for (const key of ["edge", "brave", "opera", "vivaldi", "firefox", "safari", "chrome"]) if (name.includes(key)) return key;
+  return name.includes("chromium") ? "chrome" : "globe";
+}
+
+export function browserMark(browser: string, size = 20): SVGSVGElement {
+  const key = markOf(browser);
+  const parts = MARKS[key];
+  if (!parts) {
+    const globe = stroke("globe", size, 1.8);
+    globe.classList.add("bmark", "bmark-globe");
+    return globe;
+  }
+  const svg = document.createElementNS(SVG_NS, "svg");
+  for (const [attribute, value] of Object.entries({ width: String(size), height: String(size), viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" })) {
+    svg.setAttribute(attribute, value);
+  }
+  svg.classList.add("bmark", `bmark-${key}`);
+  for (const part of parts) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", part.d);
+    path.setAttribute("class", `m-${part.tone}`);
+    if (part.rule) path.setAttribute("fill-rule", part.rule);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+/** A computer heading's icon: a laptop when its name says it is one, else a desktop monitor. */
+export function computerIcon(name: string, size = 18): SVGSVGElement {
+  return stroke(/laptop|notebook|macbook/i.test(name) ? "laptop" : "computer", size);
 }

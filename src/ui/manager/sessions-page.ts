@@ -59,7 +59,7 @@ import { tabs as tabsPhrase, windows as windowsPhrase } from "../shared/wording.
 import { initExportPanel, type ExportScope } from "./export-panel.js";
 import { initFeedbackBar, type Feedback } from "./feedback-bar.js";
 import { decorateDialogClose, linesInto, showDetails, showDuplicates, type DuplicatesChoice } from "./sessions-dialogs.js";
-import { dots, stroke, type StrokeName } from "./sessions-icons.js";
+import { browserMark, computerIcon, dots, stroke, type StrokeName } from "./sessions-icons.js";
 import {
   chosenState,
   durationParts,
@@ -75,6 +75,7 @@ import {
   alreadyOpenTabs,
   pickFromSession,
   rangeKeys,
+  recovered,
   reconcileChosen,
   sessionWindows,
   tabKey,
@@ -214,6 +215,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   /** The choice the bar last showed, so a repaint of the same choice keeps a message in view. */
   let lastChoice = "";
   let moveInstead = false;
+  let newWindow = false;
   let firstPaint = true;
 
   /** Tabs and windows that just arrived, by live id, and session rows by key. */
@@ -548,7 +550,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       const first = group.members[0] as ProfileView;
       const tabs = group.members.reduce((sum, profile) => sum + profile.windows.reduce((n, win) => n + win.tabs.length, 0), 0);
       const dev = el("div", { class: "dev" });
-      dev.appendChild(withClass(stroke("computer", 16), "devico"));
+      dev.appendChild(withClass(computerIcon(group.computer, 16), "devico"));
       dev.appendChild(el("h3", { class: "dev-name", text: group.computer }));
       const sub = [first.os, plural(group.members.length, "browserProfiles"), tabsPhrase(tabs)].filter(Boolean).join(" · ");
       dev.appendChild(el("span", { class: "sub", text: sub }));
@@ -583,9 +585,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const tabs = profile.windows.reduce((sum, win) => sum + win.tabs.length, 0);
     const row = el("div", { class: "row profile-row", attrs: { "data-key": key } });
     row.appendChild(toggle(key, open, t(open ? "hideWindowsIn" : "showWindowsIn", profileName(profile))));
-    const badge = el("span", { class: "brb", text: (profile.browser[0] ?? "?").toUpperCase(), attrs: { "aria-hidden": "true" } });
-    badge.dataset.tint = String(tintOf(profile.browser || profile.deviceId));
-    row.appendChild(badge);
+    row.appendChild(browserMark(profile.browser));
 
     const words = el("div", { class: "rtext" });
     const name = el("span", { class: "rname" });
@@ -666,14 +666,13 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const words = el("div", { class: "rtext" });
     const name = el("span", { class: "rname" });
     name.appendChild(el("span", { class: "rname-main", text: t("windowOrdinal", ordinal) }));
-    name.appendChild(el("span", { class: "tag grey profile-tag", text: t("profileTag", profile.profile) }));
     if (profile.self && (thisWindowId !== null ? win.windowId === thisWindowId : win.focused)) name.appendChild(el("span", { class: "tag", text: t("thisWindow") }));
     words.appendChild(name);
     const asleep = win.tabs.filter((tab) => tab.asleep).length;
     const oldest = oldestOpened(win.tabs);
     const meta = [tabsPhrase(win.tabs.length)];
     if (asleep > 0) meta.push(t("asleepCount", String(asleep)));
-    if (oldest !== null) meta.push(t("oldestOpened", duration(Date.now() - oldest)));
+    if (oldest !== null) meta.push(Date.now() - oldest < 60_000 ? t("oldestOpenedNow") : t("oldestOpened", duration(Date.now() - oldest)));
     words.appendChild(el("span", { class: "rmeta", text: meta.join(" · ") }));
     words.addEventListener("click", () => flip(key));
     row.appendChild(words);
@@ -749,7 +748,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const title = el("span", { class: "tt", text: tab.title || hostOf(tab.url) });
     title.appendChild(pill(missing));
     row.appendChild(title);
-    row.appendChild(el("span", { class: "dm", text: withoutScheme(tab.url), attrs: { title: tab.url } }));
+    const address = el("span", { class: "dm" });
+    address.appendChild(el("span", { class: "dm-text", text: withoutScheme(tab.url), attrs: { title: tab.url } }));
+    row.appendChild(address);
     row.appendChild(el("span", { class: "du" }));
     return row;
   }
@@ -808,18 +809,30 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       time.appendChild(el("span", { class: "visually-hidden", text: t("openedUnknown") }));
     }
     row.appendChild(time);
-    row.appendChild(siteIcon(tab.url, tab.title));
+    // A parked tab is shown, looked up and acted on as the page it stands for.
+    row.appendChild(siteIcon(tab.realUrl, tab.title));
 
-    const title = el("span", { class: "tt", text: tab.title || hostOf(tab.url), attrs: { title: tab.title || tab.url } });
+    const title = el("span", { class: "tt", text: tab.title || hostOf(tab.realUrl), attrs: { title: tab.title || tab.realUrl } });
     if (tab.asleep) {
-      const moon = el("span", { class: "zz", attrs: { title: t("asleepTitle") } });
+      const words = t(tab.parked ? "parkedTitle" : "asleepTitle");
+      const moon = el("span", { class: "zz", attrs: { title: words } });
       moon.appendChild(stroke("moon", 12, 2.2));
-      moon.appendChild(el("span", { class: "visually-hidden", text: t("asleepTitle") }));
+      moon.appendChild(el("span", { class: "visually-hidden", text: words }));
       title.appendChild(moon);
     }
     if (row.classList.contains("is-moving")) title.appendChild(el("span", { class: "pill", text: t("movingPill") }));
     row.appendChild(title);
-    row.appendChild(el("span", { class: "dm", text: withoutScheme(tab.url), attrs: { title: tab.url } }));
+    const address = el("span", { class: "dm" });
+    address.appendChild(el("span", { class: "dm-text", text: withoutScheme(tab.realUrl), attrs: { title: tab.realUrl } }));
+    const copy = el("button", { class: "ib copy-addr", attrs: { type: "button", "aria-label": t("copyAddress"), title: t("copyAddress"), "data-f": `ca:${tab.key}` } });
+    copy.appendChild(stroke("copy", 16));
+    copy.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void copyAddress(tab.realUrl);
+    });
+    address.appendChild(copy);
+    row.appendChild(address);
     const length = el("span", { class: "du" });
     if (tab.openedAt !== undefined) {
       const span = duration(Date.now() - tab.openedAt);
@@ -1096,7 +1109,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       if (copyOpen) closeCopy();
       else copyOpen = true;
       paintBar();
-      if (copyOpen) ui.bar.querySelector<HTMLButtonElement>(".copy-pop button")?.focus();
+      if (copyOpen) ui.bar.querySelector<HTMLButtonElement>(".copy-pop .copy-target")?.focus();
     });
     copy.setAttribute("aria-haspopup", "dialog");
     copy.setAttribute("aria-expanded", copyOpen ? "true" : "false");
@@ -1123,38 +1136,83 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     return button;
   }
 
-  /** Every window of every browser profile, by computer, and a new window for each. */
+  /**
+   * Copy to: every window of every browser profile, under its computer and
+   * then its browser profile. "In a new window" turns the list into one row per
+   * browser profile, which makes the new window there. Both boxes are for one
+   * use and are unticked whenever Copy to closes.
+   */
   function copyPopover(): HTMLElement {
-    const pop = el("div", { class: "copy-pop", attrs: { role: "dialog", "aria-label": t("copyToTitle") } });
-    pop.appendChild(el("p", { class: "copy-title", text: t("copyToTitle") }));
+    const pop = el("div", { class: "copy-pop", attrs: { role: "dialog", "aria-labelledby": "copy-title" } });
+    const head = el("div", { class: "copy-head" });
+    head.appendChild(el("h2", { class: "copy-title", text: t("copyToTitle"), attrs: { id: "copy-title" } }));
+    const shut = el("button", { class: "ib", attrs: { type: "button", "aria-label": t("closeCopyTo"), title: t("closeCopyTo"), "data-f": "copy-close" } });
+    shut.appendChild(stroke("close", 18));
+    shut.addEventListener("click", () => {
+      closeCopy();
+      paintBar();
+      ui.bar.querySelector<HTMLButtonElement>("[data-f='bar-copy']")?.focus();
+    });
+    head.appendChild(shut);
+    pop.appendChild(head);
+
+    const list = el("div", { class: "copy-list" });
+    const go = (destination: Destination): void => {
+      const move = moveInstead;
+      closeCopy();
+      void transfer([...chosen], destination, move);
+    };
     for (const group of groupByComputer(profiles().filter((profile) => profile.state === "ok"), (profile) => profile.computer)) {
-      pop.appendChild(el("span", { class: "grp", text: group.computer }));
+      const section = el("div", { class: "copy-group", attrs: { role: "group", "aria-label": group.computer } });
+      const computer = el("p", { class: "copy-computer" });
+      computer.append(computerIcon(group.computer, 16), el("span", { text: group.computer }));
+      section.appendChild(computer);
       for (const profile of group.members) {
-        const targets: Destination[] = [...profile.windows.map((win) => ({ deviceId: profile.deviceId, w: win.w })), { deviceId: profile.deviceId, w: "new" as const }];
-        for (const destination of targets) {
-          const label =
-            destination.w === "new"
-              ? t("copyTargetNew", profileName(profile))
-              : t("copyTarget", profileName(profile), String(destination.w + 1));
-          const button = el("button", { class: "copy-target", attrs: { type: "button" } });
-          const badge = el("span", { class: "brb", text: (profile.browser[0] ?? "?").toUpperCase(), attrs: { "aria-hidden": "true" } });
-          badge.dataset.tint = String(tintOf(profile.browser || profile.deviceId));
-          button.append(badge, el("span", { text: label }));
-          button.addEventListener("click", () => {
-            const move = moveInstead;
-            closeCopy();
-            void transfer([...chosen], destination, move);
-          });
-          pop.appendChild(button);
+        const name = t("browserDotProfile", profile.browser || t("syncUnnamedDevice"), profile.profile);
+        if (newWindow) {
+          const button = el("button", { class: "copy-target copy-profile", attrs: { type: "button", "data-f": `ct:${profile.deviceId}|new` } });
+          button.append(browserMark(profile.browser), el("span", { class: "copy-name", text: name }), el("span", { class: "copy-count", text: t("newWindowShort") }));
+          button.setAttribute("aria-label", t("copyToNewWindowIn", name));
+          button.addEventListener("click", () => go({ deviceId: profile.deviceId, w: "new" }));
+          section.appendChild(button);
+          continue;
+        }
+        const heading = el("p", { class: "copy-browser" });
+        heading.append(browserMark(profile.browser), el("span", { class: "copy-name", text: name }));
+        section.appendChild(heading);
+        if (profile.windows.length === 0) section.appendChild(el("p", { class: "hint copy-none", text: t("noWindows") }));
+        for (const win of profile.windows) {
+          const ordinal = String(win.w + 1);
+          const button = el("button", { class: "copy-target", attrs: { type: "button", "data-f": `ct:${profile.deviceId}|${win.w}` } });
+          button.appendChild(el("span", { class: "copy-name", text: t("windowOrdinal", ordinal) }));
+          if (profile.self && (thisWindowId !== null ? win.windowId === thisWindowId : win.focused)) button.appendChild(el("span", { class: "tag", text: t("thisWindow") }));
+          button.appendChild(el("span", { class: "copy-count", text: tabsPhrase(win.tabs.length) }));
+          button.setAttribute("aria-label", t("copyToWindowIn", ordinal, name, group.computer));
+          button.addEventListener("click", () => go({ deviceId: profile.deviceId, w: win.w }));
+          section.appendChild(button);
         }
       }
+      list.appendChild(section);
     }
-    const move = el("label", { class: "copy-move" });
-    const box = el("input", { attrs: { type: "checkbox" } });
+    pop.appendChild(list);
+
+    const foot = el("div", { class: "copy-foot" });
+    const fresh = el("label", { class: "copy-check copy-new" });
+    const freshBox = el("input", { attrs: { type: "checkbox", "data-f": "copy-new" } });
+    freshBox.checked = newWindow;
+    freshBox.addEventListener("change", () => {
+      newWindow = freshBox.checked;
+      paintBar();
+      ui.bar.querySelector<HTMLInputElement>("[data-f='copy-new']")?.focus();
+    });
+    fresh.append(freshBox, el("span", { text: t("inNewWindow") }));
+    const move = el("label", { class: "copy-check copy-move" });
+    const box = el("input", { attrs: { type: "checkbox", "data-f": "copy-move" } });
     box.checked = moveInstead;
     box.addEventListener("change", () => (moveInstead = box.checked));
     move.append(box, el("span", { text: t("moveInstead") }));
-    pop.appendChild(move);
+    foot.append(fresh, move);
+    pop.appendChild(foot);
     return pop;
   }
 
@@ -1162,6 +1220,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   function closeCopy(): void {
     copyOpen = false;
     moveInstead = false;
+    newWindow = false;
   }
 
   /* Small builders -------------------------------------------------------------------- */
@@ -1210,7 +1269,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
 
   function facesOf(tabs: TabView[]): HTMLElement {
     const box = el("span", { class: "faces", attrs: { "aria-hidden": "true" } });
-    for (const tab of faces(tabs)) box.appendChild(siteIcon(tab.url, tab.title));
+    for (const tab of faces(tabs)) box.appendChild(siteIcon(tab.realUrl, tab.title));
     return box;
   }
 
@@ -1219,6 +1278,16 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const icon = tabAvatar(url, (page) => adapter.faviconUrl(page), initialsOf(title, url));
     icon.dataset.tint = String(tintOf(url));
     return icon;
+  }
+
+  /** One address on the clipboard, through the adapter, said in the bar. */
+  async function copyAddress(url: string): Promise<void> {
+    try {
+      await adapter.copyText(url);
+      say({ tone: "success", text: t("addressCopied") });
+    } catch (error) {
+      say({ tone: "error", text: t("addressCopyFailed", describe(error)) });
+    }
   }
 
   function duration(ms: number): string {
@@ -1303,7 +1372,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         deviceId: tab.deviceId,
         w: tab.w,
         t: tab.t,
-        url: tab.url,
+        // Opened as the page itself; a move closes the parked tab by the address it really has.
+        url: tab.realUrl,
+        ...(tab.parked ? { sourceUrl: tab.url } : {}),
         title: tab.title,
         pinned: tab.pinned,
         ...(tab.tabId !== undefined ? { tabId: tab.tabId } : {}),
@@ -1424,7 +1495,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
    * Opens straight away, asleep, in new windows, through the restore engine and
    * its report: ADR-057. Undo closes the windows the restore made.
    */
-  async function openSession(session: Session, label: string, only?: Set<string>): Promise<void> {
+  async function openSession(original: Session, label: string, only?: Set<string>): Promise<void> {
+    // A parked tab opens as the page it stands for, wherever the session came from.
+    const session = recovered(original);
     const before = new Set((await adapter.getWindows(false).catch(() => [])).map((win) => win.id));
     // Tabs already open are skipped (there is no switch for it any more), so
     // the page works out which they are first, to offer opening them anyway.
@@ -1490,7 +1563,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const skipped = report.unopenable.length;
     // Already open: said in the neutral tone, never as a failure, with a way to open them anyway.
     const dup = report.duplicates;
-    const anyway = dup > 0 && already.size > 0 ? { label: t(report.restored > 0 ? "openThoseToo" : "openAnyway"), run: () => void openSession(session, label, already) } : undefined;
+    const anyway = dup > 0 && already.size > 0 ? { label: t(report.restored > 0 ? "openThoseToo" : "openAnyway"), run: () => void openSession(original, label, already) } : undefined;
     if (summary.headline === "failed") {
       notify.failed("import", t("badgeImportFailed"));
       say({ tone: "error", text: t("restoreFailedHeadline"), details });
@@ -1557,7 +1630,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       capturedAt: Date.now(),
     };
     const name = profile.self ? stamp() : t("savedFromDevice", profileName(profile), stamp());
-    await saveNew(session, name);
+    await saveNew(recovered(session), name);
   }
 
   async function saveChosen(): Promise<void> {
@@ -1579,7 +1652,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       capturedAt: Date.now(),
     };
     chosen.clear();
-    await saveNew(session, stamp());
+    await saveNew(recovered(session), stamp());
   }
 
   /**
@@ -1815,7 +1888,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
           for (const tab of closing) {
             const windowId = windowsBefore[tab.w];
             const win = local.find((candidate) => candidate.windowId === windowId);
-            await transferTabs(adapter, [{ deviceId: selfId, w: tab.w, t: tab.t, url: tab.url, title: tab.title, pinned: tab.pinned }], { deviceId: selfId, w: win ? win.w : "new" }, false);
+            await transferTabs(adapter, [{ deviceId: selfId, w: tab.w, t: tab.t, url: tab.realUrl, title: tab.title, pinned: tab.pinned }], { deviceId: selfId, w: win ? win.w : "new" }, false);
           }
         });
       }
@@ -1913,7 +1986,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
           groups.set(`${tab.deviceId}|${tab.w}`, list);
         }
         const windows = [...groups.values()].flatMap((tabs) => pickFromSession(sessionOfDevice((tabs[0] as TabView).deviceId), tabs, Date.now()).windows);
-        return { windows: windows.map((win, index) => ({ ...win, key: `w${index + 1}` })), source: localSession?.source ?? {}, capturedAt: Date.now() };
+        return recovered({ windows: windows.map((win, index) => ({ ...win, key: `w${index + 1}` })), source: localSession?.source ?? {}, capturedAt: Date.now() });
       },
     };
   }
@@ -1927,7 +2000,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       "click",
       (event) => {
         const row = (event.target as Element).closest<HTMLElement>(".trow[data-k]");
-        if (!row) return;
+        if (!row || (event.target as Element).closest(".copy-addr")) return;
         const key = row.dataset.k as string;
         if (event.shiftKey && lastKey && lastKey !== key) {
           event.preventDefault();

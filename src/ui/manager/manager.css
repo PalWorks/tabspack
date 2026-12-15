@@ -447,37 +447,40 @@ hr.div {
   }
 }
 
-.brb {
-  display: inline-grid;
-  place-items: center;
+/* A browser's mark (sessions-icons.ts browserMark): 20 px, in the --mark-* tokens. */
+.bmark {
   flex: none;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
-  background: var(--tint-0);
-  color: var(--tint-text);
-  font-size: 10px;
-  font-weight: 800;
 }
 
-.tab-avatar[data-tint],
-.brb[data-tint] {
+.bmark-globe {
+  color: var(--text-muted);
+}
+
+.bmark .m-red { fill: var(--mark-red); }
+.bmark .m-yellow { fill: var(--mark-yellow); }
+.bmark .m-green { fill: var(--mark-green); }
+.bmark .m-blue { fill: var(--mark-blue); }
+.bmark .m-teal { fill: var(--mark-teal); }
+.bmark .m-orange { fill: var(--mark-orange); }
+.bmark .m-purple { fill: var(--mark-purple); }
+.bmark .m-grey { fill: var(--mark-grey); }
+.bmark .m-white { fill: var(--mark-white); }
+
+.tab-avatar[data-tint] {
   border-radius: 5px;
   color: var(--tint-text);
 }
 
-.brb[data-tint] {
-  border-radius: 50%;
-}
-
-.tab-avatar[data-tint="0"], .brb[data-tint="0"] { background: var(--tint-0); }
-.tab-avatar[data-tint="1"], .brb[data-tint="1"] { background: var(--tint-1); }
-.tab-avatar[data-tint="2"], .brb[data-tint="2"] { background: var(--tint-2); }
-.tab-avatar[data-tint="3"], .brb[data-tint="3"] { background: var(--tint-3); }
-.tab-avatar[data-tint="4"], .brb[data-tint="4"] { background: var(--tint-4); }
-.tab-avatar[data-tint="5"], .brb[data-tint="5"] { background: var(--tint-5); }
-.tab-avatar[data-tint="6"], .brb[data-tint="6"] { background: var(--tint-6); }
-.tab-avatar[data-tint="7"], .brb[data-tint="7"] { background: var(--tint-7); }
+.tab-avatar[data-tint="0"] { background: var(--tint-0); }
+.tab-avatar[data-tint="1"] { background: var(--tint-1); }
+.tab-avatar[data-tint="2"] { background: var(--tint-2); }
+.tab-avatar[data-tint="3"] { background: var(--tint-3); }
+.tab-avatar[data-tint="4"] { background: var(--tint-4); }
+.tab-avatar[data-tint="5"] { background: var(--tint-5); }
+.tab-avatar[data-tint="6"] { background: var(--tint-6); }
+.tab-avatar[data-tint="7"] { background: var(--tint-7); }
 
 .tab-avatar.has-icon[data-tint] {
   background: transparent;
@@ -530,6 +533,7 @@ hr.div {
 .colhead {
   font-size: var(--text-micro);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .colhead .c-tm,
@@ -556,10 +560,39 @@ hr.div {
 }
 
 .trow .tt,
-.trow .dm {
+.trow .dm-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The address, and its copy button at the end of the cell: on hover and focus, always on touch. */
+.trow .dm {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.trow .dm-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.copy-addr {
+  margin: -4px 0 -4px auto;
+  opacity: 0;
+}
+
+.trow:hover .copy-addr,
+.trow:focus-within .copy-addr,
+.copy-addr:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .copy-addr {
+    opacity: 1;
+  }
 }
 
 .trow.asleep .tt {
@@ -575,7 +608,7 @@ hr.div {
 }
 
 .trow.is-pending .tt,
-.trow.is-pending .dm,
+.trow.is-pending .dm-text,
 .row.is-pending .rname-main {
   color: var(--text-muted);
   font-style: italic;
@@ -612,7 +645,8 @@ hr.div {
 }
 
 .rename {
-  min-height: 34px;
+  width: 100%;
+  height: var(--control-h);
   max-width: 420px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-strong);
@@ -881,36 +915,123 @@ hr.div {
   flex: 1 1 auto;
 }
 
+/*
+ * Copy to: a panel centred above the bar on a wide screen, a sheet at the
+ * bottom on a phone. Wide enough that names wrap rather than cut; the list
+ * scrolls, the head and the two boxes stay.
+ */
 .copy-pop {
-  right: 0;
-  bottom: 52px;
-  width: 320px;
-  max-height: 60vh;
-  overflow: auto;
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 70vh;
+  padding: 0;
+  transform: translateX(-50%);
+  text-align: left;
+}
+
+.copy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-1) var(--space-4);
 }
 
 .copy-title {
   margin: 0;
-  padding: var(--space-2) var(--space-3) 0;
+  font-size: var(--text-heading);
   font-weight: 600;
 }
 
-.copy-pop .grp {
-  display: block;
-  padding: var(--space-2) var(--space-3) 2px;
-  font-size: var(--text-micro);
+.copy-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.copy-group + .copy-group {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.copy-computer,
+.copy-browser {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.copy-computer {
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.copy-move {
+.copy-computer svg {
+  flex: none;
+}
+
+.copy-browser {
+  font-size: var(--text-dense);
+  font-weight: 600;
+}
+
+.copy-pop .copy-target {
+  width: 100%;
+  padding-left: calc(var(--space-3) + 28px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.copy-pop .copy-profile {
+  padding-left: var(--space-3);
+  font-weight: 600;
+}
+
+.copy-name {
+  min-width: 0;
+}
+
+.copy-count {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.copy-none {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2) calc(var(--space-3) + 28px);
+}
+
+.copy-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  padding: var(--space-1) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+/* Copy to sits inside the dark selection bar but is drawn light: its focus ring is the page's. */
+.fbar .copy-pop :focus-visible {
+  outline-color: var(--focus);
+}
+
+.copy-check {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 40px;
-  margin-top: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--border);
   font-size: var(--text-dense);
   cursor: pointer;
 }
@@ -1142,6 +1263,12 @@ hr.div {
   overflow-wrap: anywhere;
 }
 
+/* Under a report, the list lines up with the report's own notes. */
+.report ~ .dialog-list {
+  margin-top: var(--space-2);
+  padding-left: calc(22px + var(--space-4));
+}
+
 .dup-head {
   margin: var(--space-3) 0 var(--space-1);
   font-size: var(--text-caption);
@@ -1271,9 +1398,24 @@ hr.div {
     right: -6px;
   }
 
-  .faces,
-  .profile-tag {
+  .faces {
     display: none;
+  }
+
+  /* Names and their tags wrap on a phone rather than being cut mid word. */
+  .rname {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    white-space: normal;
+  }
+
+  .rname > .tag,
+  .rname > .sub2 {
+    overflow: visible;
+  }
+
+  .rmeta {
+    white-space: normal;
   }
 
   .nest {
@@ -1290,14 +1432,14 @@ hr.div {
 
   .trow,
   .colhead {
-    grid-template-columns: 84px 18px minmax(0, 1fr) 44px;
+    grid-template-columns: 84px 18px minmax(0, 1fr) 48px;
     gap: 6px;
     padding: 0 var(--space-1);
   }
 
   .trow.pick,
   .colhead.pick {
-    grid-template-columns: 18px 84px 18px minmax(0, 1fr) 44px;
+    grid-template-columns: 18px 84px 18px minmax(0, 1fr) 48px;
   }
 
   .tm .lg,
@@ -1353,11 +1495,18 @@ hr.div {
   }
 
   .copy-pop {
-    position: fixed;
-    right: var(--space-2);
-    bottom: 84px;
-    left: var(--space-2);
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: auto;
+    max-height: 80vh;
+    border-radius: 16px 16px 0 0;
+    transform: none;
+  }
+
+  .copy-foot {
+    flex-direction: column;
+    padding-bottom: var(--space-2);
   }
 }
 
@@ -2284,13 +2433,22 @@ hr.div {
   font-size: var(--text-dense);
 }
 
+/*
+ * The rename field is one line, the height of every other field. Its parent
+ * is a column under the computer and a wrapping row beside the browser, so the
+ * size is set outright: a flex basis would turn into a height in the column.
+ */
 .dname-input {
-  flex: 1 1 160px;
-  max-width: 280px;
+  flex: 0 1 240px;
+  width: 240px;
+  max-width: 100%;
+  height: var(--control-h);
+  min-height: 0;
 }
 
 .dhead .dname-input {
-  max-width: 320px;
+  flex: none;
+  width: min(320px, 100%);
 }
 
 .dhead,

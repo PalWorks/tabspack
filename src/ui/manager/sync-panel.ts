@@ -55,8 +55,8 @@ import { clearReport, renderError, renderNote, renderSuccess } from "../shared/r
 import { ago, errorText, joinWords, renderJoinRequests, wireCodeInput } from "../shared/sync-view.js";
 import { plural, t } from "../shared/i18n.js";
 import type { FeedbackBar } from "./feedback-bar.js";
-import { groupByComputer, tintOf } from "./sessions-model.js";
-import { stroke } from "./sessions-icons.js";
+import { groupByComputer } from "./sessions-model.js";
+import { browserMark, computerIcon, stroke } from "./sessions-icons.js";
 
 export interface SyncPanel {
   /** Paints sync again: the Settings page was shown, or the Sessions page changed something. */
@@ -606,7 +606,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
       const mine = group.members.some((row) => row.self);
       const item = el("li", { class: "dgroup" });
       const head = el("div", { class: "set dhead" });
-      head.appendChild(withClass(stroke("computer", 18), "devico"));
+      head.appendChild(withClass(computerIcon(group.computer, 18), "devico"));
       const words = el("div", { class: "stx" });
       if (mine && editing === "computer") words.appendChild(nameField("computer", group.computer));
       else words.appendChild(el("span", { class: "set-label", text: group.computer }));
@@ -637,9 +637,7 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
   function profileItem(row: ProfileRow): HTMLLIElement {
     const item = el("li", { class: "set drow" });
     if (row.read !== "ok" && row.read !== "empty") item.dataset.read = row.read;
-    const badge = el("span", { class: "brb", text: (row.browser[0] ?? "?").toUpperCase(), attrs: { "aria-hidden": "true" } });
-    badge.dataset.tint = String(tintOf(row.browser || row.deviceId));
-    item.appendChild(badge);
+    item.appendChild(browserMark(row.browser));
     const words = el("div", { class: "stx" });
     const name = el("span", { class: "set-label dname" });
     name.appendChild(el("span", { text: row.browser || t("syncUnnamedDevice") }));

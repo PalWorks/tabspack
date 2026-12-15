@@ -38,6 +38,16 @@
   --tint-5: #0e7490;
   --tint-6: #b91c1c;
   --tint-7: #4b5563;
+  /* Browser marks (sessions-icons.ts): the same in both themes, as each browser's own colours are. */
+  --mark-red: #db3a34;
+  --mark-yellow: #f4b400;
+  --mark-green: #1e9e55;
+  --mark-blue: #1a73e8;
+  --mark-teal: #22b8a6;
+  --mark-orange: #fb6a1d;
+  --mark-purple: #6b3fd4;
+  --mark-grey: #9aa1ad;
+  --mark-white: #ffffff;
   /*
    * The review card's stars, the same in both themes. Decorative and hidden
    * from assistive technology, so no contrast pair applies: they are not a

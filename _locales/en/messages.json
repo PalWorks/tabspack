@@ -691,7 +691,7 @@
     "message": "not set"
   },
   "optionsPrivacy": {
-    "message": "No tracking. Your tabs leave this browser only when you export a file or turn on sync, and sync encrypts them here first, so we cannot read them. The only other thing TabsPack sends is a message you have written and pressed Send on."
+    "message": "No tracking. Your tabs leave this browser only when you export them or turn on sync, which encrypts them first. The only other thing sent is a support message you send."
   },
   "optionsReset": {
     "message": "Reset"
@@ -1440,6 +1440,9 @@
       }
     }
   },
+  "oldestOpenedNow": {
+    "message": "oldest opened just now"
+  },
   "colOpened": {
     "message": "Opened"
   },
@@ -1489,6 +1492,23 @@
   },
   "asleepTitle": {
     "message": "Asleep. Loads when you click it"
+  },
+  "parkedTitle": {
+    "message": "Asleep, parked by a tab suspender. Opens as the page itself"
+  },
+  "copyAddress": {
+    "message": "Copy address"
+  },
+  "addressCopied": {
+    "message": "Address copied"
+  },
+  "addressCopyFailed": {
+    "message": "Could not copy the address: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
   },
   "durMinutes": {
     "message": "$m$m",
@@ -2039,29 +2059,55 @@
     "message": "Copy to…"
   },
   "copyToTitle": {
-    "message": "Copy to a window"
-  },
-  "copyTarget": {
-    "message": "$name$, Window $number$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "number": {
-        "content": "$2"
-      }
-    }
-  },
-  "copyTargetNew": {
-    "message": "$name$, new window",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
+    "message": "Copy to"
   },
   "moveInstead": {
-    "message": "Move instead (take them out of where they are)"
+    "message": "Move instead of copy"
+  },
+  "inNewWindow": {
+    "message": "In a new window"
+  },
+  "browserDotProfile": {
+    "message": "$browser$ · $profile$",
+    "description": "A browser and a profile's name, as in Chrome · Work.",
+    "placeholders": {
+      "browser": {
+        "content": "$1",
+        "example": "Chrome"
+      },
+      "profile": {
+        "content": "$2",
+        "example": "Work"
+      }
+    }
+  },
+  "copyToWindowIn": {
+    "message": "Window $number$, $profile$, $computer$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      },
+      "profile": {
+        "content": "$2"
+      },
+      "computer": {
+        "content": "$3"
+      }
+    }
+  },
+  "copyToNewWindowIn": {
+    "message": "New window in $profile$",
+    "placeholders": {
+      "profile": {
+        "content": "$1"
+      }
+    }
+  },
+  "newWindowShort": {
+    "message": "New window"
+  },
+  "closeCopyTo": {
+    "message": "Close"
   },
   "dragCopy": {
     "message": "Copy $tabs$ here · hold Shift to move",
@@ -2386,7 +2432,7 @@
     "message": "Duplicates"
   },
   "dupHint": {
-    "message": "Everything ticked is removed. Untick anything you want to keep. The first copy of each tab stays."
+    "message": "Ticked items are removed. The first copy of each tab stays."
   },
   "dupNone": {
     "message": "No duplicates right now."
@@ -2544,7 +2590,7 @@
     "message": "Almost on. Approve this browser on a device that already syncs."
   },
   "syncLineOn": {
-    "message": "On as $email$. Tabs update by themselves, encrypted before they leave this browser.",
+    "message": "On as $email$. Encrypted before it leaves this browser.",
     "placeholders": {
       "email": {
         "content": "$1",
@@ -2876,7 +2922,7 @@
     "message": "Screenshots or a screen recording"
   },
   "supportDropHint": {
-    "message": "Drop files here. PNG, JPEG, WebP or GIF up to $image$ MB, MP4 or WebM up to $video$ MB. Up to $files$ files.",
+    "message": "Drop up to $files$ files: PNG, JPEG, WebP or GIF up to $image$ MB, MP4 or WebM up to $video$ MB.",
     "placeholders": {
       "image": {
         "content": "$1",
@@ -3037,7 +3083,7 @@
     "message": "Privacy"
   },
   "aboutRead": {
-    "message": "Read"
+    "message": "Read policy"
   },
   "aboutReadPrivacy": {
     "message": "Read the privacy policy"
