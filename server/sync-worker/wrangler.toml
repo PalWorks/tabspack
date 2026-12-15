@@ -40,6 +40,8 @@ MAIL_DAILY_CAP = "500"
 MAX_COMMAND_BYTES = "262144"
 INBOX_MAX_PENDING = "200"
 COMMAND_TTL_DAYS = "14"
+# All of one account's waiting command envelopes together.
+MAX_ACCOUNT_COMMAND_BYTES = "10000000"
 SYNC_MAIL_FROM = "TabsPack <TabsPack.sync@palworks.ai>"
 
 # The index: accounts, tokens, codes, rate counters, one row per device, and

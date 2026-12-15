@@ -711,12 +711,17 @@ export const MAX_NAME_CHARS = 80;
  * The names the other devices show, ADR-059: stored, then the label is sealed
  * and uploaded at once, so they see it without a tab change. Either name left
  * out keeps its current value. `unchanged` when both are what they were.
+ *
+ * `confirm: false` leaves the naming card's answer as it was: a rename that
+ * arrives from another browser profile on the same computer is not this
+ * profile's answer.
  */
 export async function applyDeviceNames(
   adapter: BrowserAdapter,
   transport: SyncTransport,
   names: { computer?: string; profile?: string },
   now = Date.now(),
+  options: { confirm?: boolean } = {},
 ): Promise<UploadOutcome> {
   const state = await loadState(adapter);
   if (!state) return { decision: "signed_out" };
@@ -727,7 +732,7 @@ export async function applyDeviceNames(
   const current = await effectiveNames(adapter, state);
   const nextComputer = computer || current.computer;
   const nextProfile = profile || current.profile;
-  const confirmed = { namesConfirmed: true };
+  const confirmed = { namesConfirmed: options.confirm === false ? state.namesConfirmed : true };
   if (nextComputer === current.computer && nextProfile === current.profile && state.computer !== "" && state.profile !== "") {
     if (!state.namesConfirmed) await saveState(adapter, { ...state, ...confirmed });
     return { decision: "unchanged" };

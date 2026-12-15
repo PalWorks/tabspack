@@ -1183,6 +1183,8 @@ Date 2026-12-14 (written 2026-12-14T19:51:09+00:00). Status accepted, owner's ch
 
 **Decision.** The label plaintext gains `computer` and `profile`. Each browser profile asks once, as soon as it can read the account (right after making the key, or right after its approval opens it): which computer it is on, from the computers already known or a new name, and a name for the profile. Defaults are "<operating system> computer" and "Default", so dismissing the question costs nothing. `name` stays, equal to `computer`, for older readers. No new permission, nothing new the server can see.
 
+**Amended 2026-12-15T02:42:39+00:00 (audit of T-724).** A computer name is stored per browser profile, so renaming the computer from one profile split its group. Renaming the computer from a name the person gave now also sends a sealed inbox command `{"op":"rename","from","to"}` (ADR-060's inbox, docs/SYNC.md section 5) to every other device whose label names the old computer; a receiver whose computer is still `from` takes the new name, keeps its profile name and uploads, and anything else is ignored. The first naming sends none, because two computers that both still carry the default name are not one computer. Nothing new the server can see beyond one more opaque command.
+
 ---
 
 ## ADR-060: Copy and move tabs between devices through an encrypted inbox

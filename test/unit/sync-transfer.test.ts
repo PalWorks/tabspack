@@ -708,3 +708,282 @@ test("the background polls the inbox on its own alarm", async () => {
   assert.equal(name, "tabspack-sync-inbox");
   assert.equal(typeof onInboxAlarm, "function");
 });
+
+/* From the audit of T-723 and T-724 ------------------------------------------------ */
+
+/** Every command on the server, opened with A's key, in the order they were sent. */
+async function openedCommands(server: FakeServer, holder: FakeAdapter): Promise<{ id: string; target: string; command: Command | null }[]> {
+  const state = await loadState(holder);
+  const key = await holder.keyGet("data");
+  const out: { id: string; target: string; command: Command | null }[] = [];
+  for (const [id, stored] of server.commands) {
+    const context = { accountId: state?.accountId ?? "", targetDeviceId: stored.target, keyId: stored.keyId, commandId: id };
+    out.push({ id, target: stored.target, command: stored.blob === "" || !key ? null : await openCommand(key, context, stored.blob) });
+  }
+  return out;
+}
+
+function failPutsOn(server: FakeServer): () => void {
+  const real = server.putRecord.bind(server);
+  server.putRecord = async () => ({ ok: false, error: { code: "offline", status: 0 } });
+  return () => {
+    server.putRecord = real;
+  };
+}
+
+test("audit 1: a target that already had the address confirms nothing until the count of it rises by what was sent", async () => {
+  const { server, a, b } = await world(undefined, [["https://example.org/b1", "https://example.com/a2"]]);
+  await transferTabs(a, [pick("dev-a", 0, 1, "https://example.com/a2", { tabId: liveId(a, "https://example.com/a2") })], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  assert.deepEqual((await loadMoves(a))[0]?.baseline, { "https://example.com/a2": 1 }, "B's record held one when the move was sent");
+  // B applies and marks done, but its upload does not get through: its record still shows its own a2.
+  const restore = failPutsOn(server);
+  await pollInbox(b, server, NOW + 1000);
+  restore();
+  assert.equal((await checkMoves(a, server, NOW + 2000)).waiting, 1, "the old a2 on B is not the copy");
+  assert.deepEqual(urlsOf(a)[0], ["https://example.com/a1", "https://example.com/a2"]);
+  await runSync(b, server, NOW + 10 * 60_000);
+  assert.deepEqual(await checkMoves(a, server, NOW + 11 * 60_000), { completed: 1, closed: 1, leftOpen: 0, expired: 0, waiting: 0 });
+  assert.deepEqual(urlsOf(a)[0], ["https://example.com/a1"]);
+});
+
+test("audit 1: an address the target refused, which it already had open, never confirms and the source stays", async () => {
+  const notes = "file:///home/notes.txt";
+  const { server, a, b } = await world([["https://example.com/a1", notes]], [["https://example.org/b1", notes]]);
+  await transferTabs(a, [pick("dev-a", 0, 1, notes, { tabId: liveId(a, notes) })], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  const polled = await pollInbox(b, server, NOW + 1000);
+  assert.deepEqual(polled.notices[0]?.refused, [{ url: notes, reason: "unopenable" }]);
+  assert.equal((await checkMoves(a, server, NOW + 2000)).waiting, 1);
+  assert.equal((await checkMoves(a, server, NOW + MOVE_TTL_MS + DAY)).expired, 1);
+  assert.deepEqual(urlsOf(a)[0], ["https://example.com/a1", notes], "the only copy on A stays");
+});
+
+test("audit 1: a command the target could not read is marked done and confirms nothing, even where the address is open", async () => {
+  const { server, a, b } = await world(undefined, [["https://example.org/b1", "https://example.com/a2"]]);
+  await transferTabs(a, [pick("dev-a", 0, 1, "https://example.com/a2", { tabId: liveId(a, "https://example.com/a2") })], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  const stored = [...server.commands.values()][0];
+  assert.ok(stored);
+  stored.blob = "AAAA";
+  assert.equal((await pollInbox(b, server, NOW + 1000)).unreadable, 1);
+  assert.equal(stored.status, "done");
+  assert.equal((await checkMoves(a, server, NOW + 2000)).waiting, 1);
+  assert.deepEqual(urlsOf(a)[0], ["https://example.com/a1", "https://example.com/a2"]);
+});
+
+test("audit 1: a move within one remote device works, and its close never takes the copy", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-b", 0, 1, "https://example.org/b2")], { deviceId: "dev-b", w: "new" }, true, server, NOW);
+  // Before B applies anything, its record holds the source itself: that is the baseline, not the copy.
+  assert.deepEqual((await loadMoves(a))[0]?.baseline, { "https://example.org/b2": 1 });
+  assert.equal((await checkMoves(a, server, NOW + 500)).waiting, 1);
+  await pollInbox(b, server, NOW + 1000);
+  assert.deepEqual(urlsOf(b), [["https://example.org/b1", "https://example.org/b2", "https://example.org/b3"], ["https://example.org/b2"]]);
+  assert.equal((await checkMoves(a, server, NOW + 2000)).completed, 1);
+  const close = (await openedCommands(server, a)).at(-1)?.command;
+  assert.deepEqual(close && close.op === "close" ? close.tabs : null, [{ w: 0, t: 1, url: "https://example.org/b2", keep: 1 }]);
+  await pollInbox(b, server, NOW + 3000);
+  assert.deepEqual(urlsOf(b), [["https://example.org/b1", "https://example.org/b3"], ["https://example.org/b2"]], "moved, not lost");
+});
+
+test("audit 1: a move within one remote device whose copy was refused closes nothing there", async () => {
+  const notes = "file:///home/x.txt";
+  const { server, a, b } = await world(undefined, [["https://example.org/b1", notes]]);
+  await transferTabs(a, [pick("dev-b", 0, 1, notes)], { deviceId: "dev-b", w: "new" }, true, server, NOW);
+  await pollInbox(b, server, NOW + 1000);
+  assert.equal((await checkMoves(a, server, NOW + 2000)).waiting, 1, "the source in B's record is not a copy");
+  await pollInbox(b, server, NOW + 3000);
+  assert.deepEqual(urlsOf(b), [["https://example.org/b1", notes]]);
+});
+
+test("audit 1: keep stops a close from taking the last tab with the address on the device", () => {
+  // The copy was closed by hand before the close arrived: only the source is left.
+  assert.deepEqual(planClose(LAYOUT, [{ w: 0, t: 1, url: "https://x/2", keep: 1 }]), { tabIds: [], notFound: 1 });
+  // With the copy still open elsewhere on the device, the source goes.
+  const both: LocalWindow[] = [...LAYOUT, { windowId: 13, tabs: [{ tabId: 9, url: "https://x/2" }] }];
+  assert.deepEqual(planClose(both, [{ w: 0, t: 1, url: "https://x/2", keep: 1 }]), { tabIds: [2], notFound: 0 });
+  assert.deepEqual(parseCommand({ v: 1, op: "close", tabs: [{ w: 0, t: 1, url: "https://x/2", keep: 1 }] }), {
+    v: 1,
+    op: "close",
+    tabs: [{ w: 0, t: 1, url: "https://x/2", keep: 1 }],
+  });
+  assert.equal(parseCommand({ v: 1, op: "close", tabs: [{ w: 0, t: 1, url: "https://x/2", keep: -1 }] }), null);
+});
+
+test("audit 1: two moves of one address to one target are not both confirmed by one copy", async () => {
+  const { server, a, b } = await world([["https://example.com/a1", "https://example.com/x"], ["https://example.com/x"]]);
+  const ids = a.state.windows.flatMap((win) => (win.tabs ?? []).filter((t) => t.url === "https://example.com/x").map((t) => t.id as number));
+  await transferTabs(a, [pick("dev-a", 0, 1, "https://example.com/x", { tabId: ids[0] })], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  await transferTabs(a, [pick("dev-a", 1, 0, "https://example.com/x", { tabId: ids[1] })], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  // B applies only the first; the second is refused when its window is gone (simulated by dropping it).
+  const second = [...server.commands.keys()][1] as string;
+  const command = server.commands.get(second);
+  server.commands.delete(second);
+  await pollInbox(b, server, NOW + 1000);
+  if (command) server.commands.set(second, { ...command, status: "done", blob: "" });
+  const moves = await checkMoves(a, server, NOW + 2000);
+  assert.equal(moves.closed, 1, "one copy arrived, one source closed");
+  assert.equal(urlsOf(a).flat().filter((url) => url === "https://example.com/x").length, 1);
+});
+
+test("audit 2: two inbox polls at once apply an open once", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, false, server, NOW);
+  const [first, second] = await Promise.all([pollInbox(b, server, NOW + 1000), pollInbox(b, server, NOW + 1000)]);
+  assert.equal(first.applied + second.applied, 1);
+  assert.equal([first.busy, second.busy].filter(Boolean).length, 1, "one of them found the lease taken");
+  assert.equal(urlsOf(b)[0]?.filter((url) => url === "https://example.com/a1").length, 1);
+  // The lease is let go: the next poll runs.
+  assert.equal((await pollInbox(b, server, NOW + 2000)).busy, undefined);
+});
+
+test("audit 2: two move checks at once send one close", async () => {
+  const { server, a, b, c } = await world();
+  await transferTabs(a, [pick("dev-b", 0, 2, "https://example.org/b3")], { deviceId: "dev-c", w: "new" }, true, server, NOW);
+  await pollInbox(c, server, NOW + 1000);
+  const before = server.count("sendCommand");
+  await Promise.all([checkMoves(a, server, NOW + 2000), checkMoves(a, server, NOW + 2000)]);
+  assert.equal(server.count("sendCommand") - before, 1);
+  const closes = (await openedCommands(server, a)).filter((entry) => entry.target === "dev-b");
+  assert.equal(closes.length, 1);
+  await pollInbox(b, server, NOW + 3000);
+  assert.deepEqual(urlsOf(b)[0], ["https://example.org/b1", "https://example.org/b2"]);
+});
+
+test("audit 2: a close saved before sending goes out once, under its id, after a lost answer or a failed send", async () => {
+  const { server, a, b, c } = await world();
+  await transferTabs(a, [pick("dev-b", 0, 2, "https://example.org/b3")], { deviceId: "dev-c", w: "new" }, true, server, NOW);
+  await pollInbox(c, server, NOW + 1000);
+  // The close reaches the server but its answer is lost.
+  const real = server.sendCommand.bind(server);
+  server.sendCommand = async (...args) => {
+    await real(...args);
+    return { ok: false, error: { code: "offline", status: 0 } };
+  };
+  let moves = await checkMoves(a, server, NOW + 2000);
+  assert.equal(moves.waiting, 1, "kept, with the close saved");
+  const saved = (await loadMoves(a))[0]?.closing;
+  assert.ok(saved);
+  server.sendCommand = real;
+  moves = await checkMoves(a, server, NOW + 3000);
+  assert.deepEqual(moves, { completed: 1, closed: 1, leftOpen: 0, expired: 0, waiting: 0 });
+  const closes = (await openedCommands(server, a)).filter((entry) => entry.target === "dev-b");
+  assert.deepEqual(closes.map((entry) => entry.id), [saved.commandId], "the server holds it once, under the saved id");
+  await pollInbox(b, server, NOW + 4000);
+  assert.deepEqual(urlsOf(b)[0], ["https://example.org/b1", "https://example.org/b2"]);
+});
+
+test("audit 2: a move recorded while a check runs is not lost when the check saves", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  const real = server.getOutbox.bind(server);
+  server.getOutbox = async (...args) => {
+    // A page records another move while the background's check is waiting on the server.
+    await transferTabs(a, [pick("dev-a", 0, 1, "https://example.com/a2")], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+    return real(...args);
+  };
+  await checkMoves(a, server, NOW + 1000);
+  server.getOutbox = real;
+  assert.equal((await loadMoves(a)).length, 2);
+});
+
+test("audit 4: a 401 in the middle of a poll leaves no inbox store or pending moves behind", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  await transferTabs(b, [pick("dev-b", 0, 0, "https://example.org/b1")], { deviceId: "dev-c", w: 0 }, true, server, NOW);
+  assert.equal((await loadMoves(b)).length, 1);
+  server.markCommandDone = async () => ({ ok: false, error: { code: "unauthorized", status: 401 } });
+  await pollInbox(b, server, NOW + 1000);
+  const stored = await b.storageGet({ [INBOX_KEY]: null as unknown, [MOVES_KEY]: null as unknown });
+  assert.equal(stored[INBOX_KEY], null, "absorb deleted it and the run did not write it back");
+  assert.equal(stored[MOVES_KEY], null);
+});
+
+test("audit 4: a 401 while a move check reads the target leaves no pending moves behind", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, true, server, NOW);
+  await pollInbox(b, server, NOW + 1000);
+  server.getRecord = async () => ({ ok: false, error: { code: "unauthorized", status: 401 } });
+  await checkMoves(a, server, NOW + 2000);
+  assert.equal((await a.storageGet({ [MOVES_KEY]: null as unknown }))[MOVES_KEY], null);
+});
+
+test("audit 5: a command carries its time inside the seal, and one older than 14 days is not applied", async () => {
+  const { server, a, b } = await world();
+  await transferTabs(a, [pick("dev-a", 0, 0, "https://example.com/a1")], { deviceId: "dev-b", w: 0 }, false, server, NOW);
+  const sent = (await openedCommands(server, a))[0]?.command;
+  assert.equal(sent?.createdAt, NOW);
+  const polled = await pollInbox(b, server, NOW + MOVE_TTL_MS + 1000);
+  assert.deepEqual({ applied: polled.applied, unreadable: polled.unreadable }, { applied: 0, unreadable: 1 });
+  assert.deepEqual(urlsOf(b)[0], ["https://example.org/b1", "https://example.org/b2", "https://example.org/b3"]);
+  assert.equal([...server.commands.values()][0]?.status, "done");
+});
+
+test("audit 5: a command without its own time is read by the server's time, within the dedupe window only; one from the future is refused", async () => {
+  const { server, a, b } = await world();
+  const state = await loadState(a);
+  const key = (await a.keyGet("data")) as CryptoKey;
+  const keyId = server.key?.keyId as string;
+  const token = "tok-legacy";
+  server.tokens.set(token, "dev-a");
+  const legacy = async (id: string, command: Command, createdAt: number): Promise<void> => {
+    const blob = await sealCommand(key, { accountId: state?.accountId ?? "", targetDeviceId: "dev-b", keyId, commandId: id }, command);
+    server.clock = createdAt;
+    await server.sendCommand(token, "dev-b", { commandId: id, keyId, blob });
+  };
+  const open = (url: string): Command => ({ v: 1, op: "open", window: "new", tabs: [{ url, title: "", pinned: false }] });
+  await legacy("l".repeat(22), open("https://example.com/recent"), NOW);
+  await legacy("o".repeat(22), open("https://example.com/old"), NOW - MOVE_TTL_MS - DAY);
+  await legacy("f".repeat(22), { ...open("https://example.com/future"), createdAt: NOW + 2 * DAY }, NOW);
+  const polled = await pollInbox(b, server, NOW + 1000);
+  assert.deepEqual({ applied: polled.applied, unreadable: polled.unreadable }, { applied: 1, unreadable: 2 });
+  const opened = urlsOf(b).flat();
+  assert.ok(opened.includes("https://example.com/recent"));
+  assert.ok(!opened.includes("https://example.com/old") && !opened.includes("https://example.com/future"));
+});
+
+test("audit 8: renaming a computer sends a rename to the other profiles on it, which follow and keep their own profile names", async () => {
+  const { server, a, b, c } = await world();
+  await setDeviceNames(a, { computer: "Desk", profile: "Work" }, server);
+  await setDeviceNames(b, { computer: "Desk", profile: "Personal" }, server);
+  await setDeviceNames(c, { computer: "Laptop", profile: "Default" }, server);
+  await setNamesConfirmed(b, false);
+  const before = server.commands.size;
+  assert.equal(await setDeviceNames(a, { computer: "Office", profile: "Work" }, server, NOW + 1000), true);
+  const renames = (await openedCommands(server, a)).slice(before);
+  assert.deepEqual(
+    renames.map((entry) => ({ target: entry.target, op: entry.command?.op, from: (entry.command as { from?: string }).from, to: (entry.command as { to?: string }).to })),
+    [{ target: "dev-b", op: "rename", from: "Desk", to: "Office" }],
+    "only B shares the old computer name",
+  );
+  const counter = server.devices.get("dev-b")?.counter ?? 0;
+  assert.equal((await pollInbox(b, server, NOW + 2000)).applied, 1);
+  assert.deepEqual(await deviceNames(b), { computer: "Office", profile: "Personal", confirmed: false }, "the naming card's answer is B's own");
+  assert.ok((server.devices.get("dev-b")?.counter ?? 0) > counter, "uploaded at once");
+  assert.equal((await pollInbox(c, server, NOW + 2000)).applied, 0);
+  assert.equal((await deviceNames(c))?.computer, "Laptop");
+  const view = await refreshDevices(c, server, NOW + 3000);
+  assert.deepEqual(knownComputers(view.cache), ["Office", "Laptop"], "one group, not split");
+});
+
+test("audit 8: a rename is ignored by a profile whose computer has another name now, and the first naming sends none", async () => {
+  const { server, a, b } = await world();
+  // First naming: the old name was never one the person gave.
+  const before = server.commands.size;
+  await setDeviceNames(a, { computer: "Desk", profile: "Work" }, server);
+  await setDeviceNames(b, { computer: "Desk", profile: "Home" }, server);
+  assert.equal(server.commands.size, before, "the first naming renames nobody");
+  await setDeviceNames(a, { computer: "Office", profile: "Work" }, server, NOW + 1000);
+  assert.equal(server.commands.size, before + 1);
+  // B was renamed by hand before the rename arrived.
+  await setDeviceNames(b, { computer: "Den", profile: "Home" }, server, NOW + 1500);
+  await pollInbox(b, server, NOW + 2000);
+  assert.equal((await deviceNames(b))?.computer, "Den");
+  assert.deepEqual(parseCommand({ v: 1, op: "rename", from: "Desk", to: "" }), null);
+  assert.deepEqual(parseCommand({ v: 1, op: "rename", from: "Desk", to: "Office", createdAt: 5 }), {
+    v: 1,
+    op: "rename",
+    from: "Desk",
+    to: "Office",
+    createdAt: 5,
+  });
+  assert.equal(parseCommand({ v: 1, op: "open", window: "new", tabs: [{ url: "https://x/" }], createdAt: -1 }), null);
+});
