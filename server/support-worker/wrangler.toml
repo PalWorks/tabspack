@@ -75,10 +75,17 @@ id = "__FEEDBACK_LOG_KV_ID__"
 # in `.env` like the others. Google Chat notices need one optional secret, the
 # incoming webhook URL, piped in and never printed:
 #   npx wrangler secret put GCHAT_WEBHOOK_URL
+# T-731: alerts when mail, counts or feedback fail go to the "TP: System Health"
+# Chat space, set once:
+#   npx wrangler secret put HEALTH_WEBHOOK_URL
 [[d1_databases]]
 binding = "FEEDBACK_DB"
 database_name = "palworks-feedback"
 database_id = "__FEEDBACK_D1_ID__"
+
+# No cron: the account is at the Workers Free limit of 5 cron triggers. The
+# yearly feedback purge runs once a UTC day from the first usage-count batch
+# instead (worker.js, dailyPurge), and on every new uninstall answer.
 
 # Our own console lines stay (they never hold an address). Cloudflare's automatic
 # per-request log is off: it records the caller's IP, city and coordinates, and

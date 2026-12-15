@@ -286,8 +286,11 @@ The database and its schema already exist: they belong to the PalWorks form rela
 ```
 export CLOUDFLARE_ACCOUNT_ID=<the id in server/support-worker/.env>
 npx wrangler secret put GCHAT_WEBHOOK_URL --name tabspack-support   # a Google Chat incoming webhook, https://chat.googleapis.com/v1/spaces/...
+npx wrangler secret put HEALTH_WEBHOOK_URL --name tabspack-support  # optional: failures go to the "TP: System Health" Chat space, ADR-066
 npm run relay:deploy
 ```
+
+Since ADR-067 an answer is kept first and only then told, so with D1 down nothing is told and the page shows its error. Rows past a year are deleted on every answer and once a UTC day from the first usage-count batch (`dailyPurge`), because the account is at the Workers Free limit of five cron triggers. Health alerts were set on both workers and the relay redeployed on 2026-12-15T19:35:42+00:00 (version a5c53bcb).
 
 ### Reading the answers
 

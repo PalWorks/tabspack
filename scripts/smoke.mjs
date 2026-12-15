@@ -421,6 +421,23 @@ try {
       const bar = document.querySelector("#feedback-bar");
       return { hidden: bar.hidden, tone: bar.dataset.tone ?? "", text: ((bar.querySelector(".fb-text") ?? bar.querySelector(".sel-count .bl") ?? bar.querySelector(".sel-count"))?.textContent ?? "").trim() };
     });
+  /**
+   * Audit F2: presses a button twice in one go, as a double click does, and
+   * reports whether the first press made it busy at the size it had.
+   */
+  const pressTwice = (selector) =>
+    manager.evaluate((css) => {
+      const button = document.querySelector(css);
+      if (!button) return { found: false, busy: false, disabled: false, sameSize: false };
+      const before = button.getBoundingClientRect();
+      button.click();
+      const now = document.querySelector(css) ?? button;
+      const after = now.getBoundingClientRect();
+      const state = { found: true, busy: now.getAttribute("aria-busy") === "true", disabled: now.disabled, sameSize: before.width === after.width && before.height === after.height };
+      button.click();
+      now.click();
+      return state;
+    }, selector);
   /** Waits for the bar to say something; on a timeout the run goes on and the bar is printed. */
   const waitBar = (tone, pattern, timeout = 15_000) =>
     waitBarRaw(tone, pattern, timeout).then(
@@ -578,9 +595,11 @@ try {
   check("the choice is kept after an export, so it can be saved too", bar.tone === "success" || bar.tone === "selection", JSON.stringify(bar));
   await tabRows.nth(1).locator("input").uncheck();
   await tabRows.nth(1).locator("input").check();
-  await manager.click("#feedback-bar [data-f='bar-save']");
+  const savePress = await pressTwice("#feedback-bar [data-f='bar-save']");
+  check("Save shows busy while it works, at the size it had", savePress.busy && savePress.disabled && savePress.sameSize, JSON.stringify(savePress));
   await waitBar("success", /^Saved 3 tabs as "/);
   check("Save says what it saved and under what name", true, (await barState()).text);
+  check("a double press of Save saves once", (await manager.$$("#saved .session-row")).length === 1, String((await manager.$$("#saved .session-row")).length));
   check("the new Saved row is tinted where it landed", (await manager.$$("#saved .session-row.is-arrived")).length === 1);
   check("the bar offers Undo", (await manager.$("#feedback-bar .fb-undo")) !== null);
   // T-722 audit: the page repaints the bar on every change, and the tint's own
@@ -647,7 +666,10 @@ try {
   const windowsBefore = await windowCount();
   const smokeRow = manager.locator("#saved .session-row", { hasText: "Smoke pack" });
   await smokeRow.hover();
-  await smokeRow.getByRole("button", { name: "Open Smoke pack" }).click();
+  // A double press: the second is ignored while the first opens, so two windows open, not four.
+  const openKey = await smokeRow.getAttribute("data-key");
+  const openPress = await pressTwice(`[data-f="so:${openKey}"]`);
+  check("Open shows busy while it works, at the size it had", openPress.busy && openPress.disabled && openPress.sameSize, JSON.stringify(openPress));
   await waitBar("error", /^6 tabs opened, 1 could not open$/, 30_000);
   check("Open reports what opened and what could not", true, (await barState()).text);
   const state = await worker.evaluate(async () => {
@@ -809,10 +831,11 @@ try {
   const picks = manager.locator("#saved .session-row input[type=checkbox]");
   await picks.nth(0).check();
   await picks.nth(1).check();
-  await manager.click("#feedback-bar [data-f='bar-combine']");
+  const combinePress = await pressTwice("#feedback-bar [data-f='bar-combine']");
+  check("Combine shows busy while it works", combinePress.busy && combinePress.disabled, JSON.stringify(combinePress));
   await waitBar("success", /^Combined 2 sessions into one/);
   check("the combined session is named in the new words", ((await manager.textContent("#saved")) ?? "").includes("Combined, 2 sessions"));
-  check("Combine leaves one session in place of two", (await manager.$$("#saved .session-row")).length === savedBefore - 1);
+  check("Combine leaves one session in place of two, even pressed twice", (await manager.$$("#saved .session-row")).length === savedBefore - 1);
   await manager.click("#feedback-bar .fb-undo");
   await manager.waitForFunction((count) => document.querySelectorAll("#saved .session-row").length === count, savedBefore, { timeout: 5_000 });
   check("and Undo puts both back", true);

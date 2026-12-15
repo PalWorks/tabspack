@@ -533,8 +533,41 @@ async function releaseLease(adapter: BrowserAdapter, owner: string): Promise<voi
   await saveInbox(adapter, store);
 }
 
-/** Runs `work` under the lease, or answers null without running it when another run holds it. */
+/** The name of the Web Lock the background and the pages share for the inbox and the moves. */
+export const INBOX_LOCK = "tabspack-sync-inbox";
+
+interface LockManagerLike {
+  request<T>(name: string, options: { ifAvailable: true }, callback: (lock: unknown) => Promise<T>): Promise<T>;
+}
+
+/** The browser's Web Locks, or null where there are none (then the storage lease stands alone). */
+function webLocks(): LockManagerLike | null {
+  const locks = (globalThis as { navigator?: { locks?: unknown } }).navigator?.locks as LockManagerLike | undefined;
+  return locks && typeof locks.request === "function" ? locks : null;
+}
+
+/**
+ * Runs `work` with the inbox to itself, or answers null without running it
+ * when another run has it. A Web Lock where the browser has them: one lock for
+ * the extension's service worker and its pages, held for exactly as long as
+ * the run, however long one command takes, and let go if the run dies. Only
+ * without Web Locks does the storage lease decide, with its 2 minute expiry.
+ */
 async function underLease<T>(adapter: BrowserAdapter, now: number, work: (owner: string) => Promise<T>): Promise<T | null> {
+  const locks = webLocks();
+  if (locks) {
+    return await locks.request(INBOX_LOCK, { ifAvailable: true }, async (lock) => {
+      if (lock === null) return null;
+      const owner = randomId();
+      try {
+        return await work(owner);
+      } finally {
+        // A run's saves write its lease into storage; it is cleared here, so
+        // nothing that reads storage alone thinks the inbox still taken.
+        await releaseLease(adapter, owner);
+      }
+    });
+  }
   const owner = await takeLease(adapter, now);
   if (owner === null) return null;
   try {

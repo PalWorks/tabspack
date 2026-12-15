@@ -42,6 +42,7 @@ import {
   requestCode,
   runSync,
   scheduleSync,
+  rejoin,
   setUpKey,
   signOut,
   startFresh,
@@ -330,6 +331,54 @@ test("a stale counter is refused: a record older than one already seen is a roll
   assert.deepEqual(await openDevice(b, server, "dev-a"), { ok: false, reason: "rolled_back" });
 });
 
+test("a device left out of one list is not forgotten, so its older record is still a rollback", async () => {
+  const { server, a, b } = await twoDevices();
+  a.state.windows[0]?.tabs?.push(tab({ id: 7, index: 1, url: "https://example.com/newer" }));
+  await runSync(a, server, NOW + UPLOAD_GAP_MS);
+  await refreshDevices(b, server, NOW + UPLOAD_GAP_MS);
+  assert.equal((await loadState(b))?.seenCounters["dev-a"], 2);
+
+  // The server hides dev-a from one list, then serves its older record.
+  const device = server.devices.get("dev-a") as StoredDevice;
+  server.devices.delete("dev-a");
+  await refreshDevices(b, server, NOW + UPLOAD_GAP_MS + 1);
+  assert.equal((await loadState(b))?.seenCounters["dev-a"], 2, "still remembered");
+  server.devices.set("dev-a", { ...device, counter: 1 });
+  const view = await refreshDevices(b, server, NOW + UPLOAD_GAP_MS + 2);
+  assert.equal(view.cache?.devices.find((d) => d.deviceId === "dev-a")?.read, "rolled_back");
+
+  // Removing it here is what forgets it.
+  await removeDevice(b, server, "dev-a");
+  assert.equal((await loadState(b))?.seenCounters["dev-a"], undefined);
+});
+
+test("after a Start fresh elsewhere, Ask to join makes the key here when the account has none", async () => {
+  const { server, a, b } = await twoDevices();
+  assert.equal((await startFresh(b, server, CODE)).ok, true);
+  // b's new key is lost before it reached the server: the account has none.
+  server.key = null;
+  await refreshDevices(a, server, NOW);
+  assert.deepEqual(await setUpKey(a, server, NOW), { kind: "rejoin" }, "no key is made on its own either");
+  assert.equal(server.key, null);
+  assert.deepEqual(await rejoin(a, server, NOW), { kind: "ready", created: true });
+  assert.equal((await loadState(a))?.keyId, (server.key as KeyRecord | null)?.keyId);
+});
+
+test("Ask again after Not me makes a fresh request", async () => {
+  const { server, a, b } = await twoDevices();
+  assert.equal((await startFresh(b, server, CODE)).ok, true);
+  await refreshDevices(a, server, NOW);
+  const asked = await rejoin(a, server, NOW);
+  assert.equal(asked.kind, "joining");
+  const listed = await listJoinRequests(b, server, NOW);
+  assert.equal(listed.ok && listed.value.length, 1);
+  if (listed.ok) await denyJoinRequest(b, server, (listed.value[0] as { joinId: string }).joinId);
+  assert.deepEqual(await pollJoin(a, server, NOW), { kind: "denied", again: true });
+  assert.deepEqual(await setUpKey(a, server, NOW), { kind: "denied", again: true });
+  const again = await rejoin(a, server, NOW);
+  assert.equal(again.kind, "joining");
+});
+
 test("one undecryptable device marks only its own row", async () => {
   const { server, b } = await twoDevices();
   // A third device whose label and record were sealed under a key nobody here has.
@@ -436,10 +485,15 @@ test("Start fresh with a code wipes the server, makes a new key here, and the ot
   assert.equal((await syncStatus(b)).kind, "ready", "this device holds it at once");
   assert.equal((await adapterTabs(b)).length, 2, "no tab was touched");
 
-  // The other device finds the key changed on its next look and asks to be approved again.
+  // The other device finds the key changed on its next look. It asks nothing on
+  // its own: the person presses Ask to join, and only then is it asked again.
   const view = await refreshDevices(a, server, NOW);
   assert.equal(view.status.kind, "needs_key");
-  const step = await setUpKey(a, server, NOW);
+  const joinsBefore = server.count("createJoin");
+  assert.deepEqual(await setUpKey(a, server, NOW), { kind: "rejoin" });
+  assert.deepEqual(await setUpKey(a, server, NOW), { kind: "rejoin" }, "every page open, until asked");
+  assert.equal(server.count("createJoin"), joinsBefore, "no join request was made on its own");
+  const step = await rejoin(a, server, NOW);
   assert.equal(step.kind, "joining");
   assert.equal(step.kind === "joining" && step.again, true, "worded as approve this browser again");
   assert.equal(await approveAll(b, server), 1);

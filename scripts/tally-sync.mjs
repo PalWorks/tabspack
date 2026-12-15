@@ -51,7 +51,7 @@ let run;
 try {
   run = spawnSync(
     "npx",
-    ["--yes", "wrangler@latest", "d1", "execute", "DB", "--remote", "--json", "--config", generated, "--command", sql],
+    ["--yes", "wrangler@4.173.1", "d1", "execute", "DB", "--remote", "--json", "--config", generated, "--command", sql],
     { cwd: dir, env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
 } finally {

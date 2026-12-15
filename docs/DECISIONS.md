@@ -1308,3 +1308,34 @@ Date 2026-12-15 (written 2026-12-15T16:53:27+00:00). Status accepted, owner's de
 **What was given up.** The illustrated mark's warmth and its literal picture of a restore. The T says less about what the product does on its own, which the screenshots and the name now carry.
 
 **Consequence.** New `assets/icon.svg` and `assets/icon-16.svg`; `scripts/gen-assets.mjs`, `scripts/gen-store-art.mjs`, `assets/promo/art.html`, `scripts/gen-og.mjs` and the promo video pages rewritten for the mark; new screenshot file names in `assets/store/` and `store_listing.md` Table S10; the website home page's images and their alternative text. The extension's own pages pick the mark up from `icons/`. Store uploads wait for the owner's go-ahead.
+
+
+## ADR-066: Health alerts from both workers to a Google Chat space
+
+Date 2026-12-16 (written 2026-12-15T19:35:42+00:00). Status accepted, the owner's decision of 2026-12-16 (Table M2, 3A: build health alerts now; customer and money alerts wait until there are payments). Task T-731.
+
+**Context.** The sync worker and the relay fail quietly: a refused sign-in mail, a used-up mail cap, a D1 or R2 error, a failed hourly purge, a refused support email, usage counts PostHog or Google refused, an uninstall answer not kept or a Chat post refused all end as an error code to one person and nothing to us. The owner set up a "TabsPack Alerts" Google Chat space with a "TP: System Health" webhook.
+
+**Decision.** Both workers read a secret `HEALTH_WEBHOOK_URL` and, when it is a `chat.googleapis.com/v1/spaces/` webhook, post one line to the thread `tabspack-health`: the worker, a kind (`mail_config`, `mail_cap`, `mail_failed`, `storage`, `purge`, `support_cap`, `events_forward`, `feedback_store`, `chat_failed`, `notice_failed`, `feedback_purge`), a fixed sentence with at most a status number or an error class, and the time. Never an address, email, account or device id, typed word or error message (an error message can quote a query or a key). One alert of a kind an hour: a per-isolate guard, plus a marker in D1 (`rate_events`, bucket `health:<kind>`) or KV (`health:<kind>:<hour>`), written only after the post succeeds, so a failed post does not silence the next failure. Alerts go after the response, through `waitUntil`.
+
+**What was given up.** Detail: an alert says what failed, not for whom or why in full, so diagnosis still starts in the Cloudflare dashboard. And completeness: a failure in the first minute of an hour hides a different-cause failure of the same kind for the rest of it.
+
+**Consequence.** A "Health alerts" section in both `worker.js` files, `test/unit/health.test.ts`, the secret on both workers, and a line in each worker's README. The "TP: Customer & Money" webhook is saved and unused.
+
+## ADR-067: The 1.3.0 audit: fail closed on caps, no silent rejoin, no tag on the uninstall page
+
+Date 2026-12-16 (written 2026-12-15T19:35:42+00:00). Status accepted, the owner's request of 2026-12-16 for a strict audit of the whole codebase before the 1.3.0 store submission. Task T-732.
+
+**Context.** Four reviews (sync and its worker; core, adapter and background; the extension pages; the relay, website and scripts) found two high and several medium defects. The ones that change behaviour a person or a reviewer can see are recorded here; the rest are in CHANGELOG.md.
+
+**Decision.**
+1. **Sign-in codes.** An attempt is counted in the same statement that checks it, so guesses sent in parallel each count; verify is limited to 30 per IP an hour. New addresses may use at most 80% of the daily mail cap, so a flood of random addresses cannot lock existing users out.
+2. **Start fresh.** The account address gets a short notice email. A device whose key was replaced by Start fresh elsewhere no longer asks to join on its own: it shows Ask to join, and only a press starts the request. Before, whoever took over the account and pressed Start fresh could approve the requests the other devices made automatically and read their tabs.
+3. **Uninstall answers.** Each answer is kept first, marked with the way it is about to be told, and its place in the day decides whether Chat or email may still be used, so answers arriving together cannot pass the daily rooms; with D1 down nothing is told and the answer is refused. Feedback past a year is purged daily from the first usage-count batch, because the Cloudflare account has no cron to spare.
+4. **The uninstall page** never loads Google Analytics and clears its address once read, so the installation number never reaches Google.
+5. **Imports and restores.** A text line is an address only with `//` or a known scheme, so titles with a colon survive a titled text round trip; readers say how many entries they left out; a Firefox container that does not exist here, or a private store in an ordinary window, is dropped and reported instead of failing the tab; private tabs are not noted unless private windows are included.
+6. **Safety nets.** Sessions page actions run one at a time; a partial Remove duplicates failure is shown as an error with the count; the usage switch repaints from storage when it cannot be stored; lost snapshot index entries are recovered at start; the recovery copy is skipped, not thrown, when storage is full; the inbox run takes a Web Lock; `npm run pack` refuses to write an archive if it finds a key shape or a source map.
+
+**What was given up.** Convenience after Start fresh: every other device needs one press to rejoin. And a little reach for new addresses on a day the mail cap is nearly used.
+
+**Consequence.** Changes across both workers, `src/core`, `src/ui` and `scripts`, about 40 new tests, PRIVACY.md 1.11, docs/SYNC.md, SECURITY.md, and redeployed workers (sync 3fd08e97, relay a5c53bcb). Left for later, in ROADMAP Table R1: the envelope's version and flags bytes in the authenticated data (next envelope version), the `web-ext` 10 upgrade for the remaining dev-only audit warnings, and a UI for the recovery copy's storage-full state.

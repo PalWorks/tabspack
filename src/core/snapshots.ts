@@ -77,15 +77,24 @@ export async function listSnapshots(adapter: BrowserAdapter): Promise<SnapshotMe
   const stored = await adapter.storageGet({ [INDEX_KEY]: [] as unknown[] });
   const raw = stored[INDEX_KEY];
   const list = Array.isArray(raw) ? raw : [];
+  // By the instant, not the spelling: two offsets either side of a clock
+  // change sort wrongly as text, and the rolling series deletes by this order.
   return list
     .filter((entry): entry is SnapshotMeta => isMeta(entry))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => instantOf(b.createdAt) - instantOf(a.createdAt));
+}
+
+function instantOf(value: unknown): number {
+  const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(parsed) ? 0 : parsed;
 }
 
 /**
  * The pack is written before the index entry that names it. A crash between the
- * two leaves an orphan body, which `sweepOrphans` clears; the other order would
- * leave the list advertising a snapshot that cannot be opened.
+ * two, or another page rewriting the index at the same moment, leaves an orphan
+ * body, which `recoverOrphans` puts back in the list when the browser starts;
+ * the other order would leave the list advertising a snapshot that cannot be
+ * opened.
  */
 export async function saveSnapshot(
   adapter: BrowserAdapter,
@@ -187,6 +196,49 @@ export async function findOrphans(adapter: BrowserAdapter): Promise<string[]> {
     .filter((key) => key.startsWith(BODY_PREFIX))
     .map((key) => key.slice(BODY_PREFIX.length))
     .filter((id) => !known.has(id));
+}
+
+/**
+ * Puts every orphan body that still reads as a pack back into the list, as an
+ * ordinary snapshot that no rolling limit can remove. `storage.local` has no
+ * transaction, so two pages saving at once can each write an index without the
+ * other's entry; the body survives, and this is what makes it visible again.
+ * A body that does not read is left where it is, never deleted. Returns the ids
+ * put back.
+ */
+export async function recoverOrphans(adapter: BrowserAdapter): Promise<string[]> {
+  const orphans = await findOrphans(adapter);
+  const found: SnapshotMeta[] = [];
+  for (const id of orphans) {
+    const text = await readSnapshotText(adapter, id);
+    if (text === null) continue;
+    let file: TabsPackFile;
+    try {
+      file = JSON.parse(text) as TabsPackFile;
+    } catch {
+      continue;
+    }
+    if (typeof file !== "object" || file === null || !Array.isArray(file.windows)) continue;
+    const session = fromFile(file).session;
+    const counts = countSession(session);
+    const exported = typeof file.exportedAt === "string" ? Date.parse(file.exportedAt) : Number.NaN;
+    const when = new Date(Number.isNaN(exported) ? Date.now() : exported);
+    found.push({
+      id,
+      name: typeof file.name === "string" && file.name !== "" ? file.name : defaultSnapshotName(when, counts),
+      tags: [],
+      createdAt: isoOf(when),
+      updatedAt: isoOf(when),
+      counts,
+      bytes: byteLength(text),
+    });
+  }
+  if (found.length === 0) return [];
+  await writeIndex(adapter, (list) => {
+    const known = new Set(list.map((entry) => entry.id));
+    return [...list, ...found.filter((meta) => !known.has(meta.id))];
+  });
+  return found.map((meta) => meta.id);
 }
 
 export async function usage(adapter: BrowserAdapter): Promise<Usage> {

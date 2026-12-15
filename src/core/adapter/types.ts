@@ -277,6 +277,12 @@ export interface BrowserAdapter {
   /** Fires when another page or the background changes stored data. */
   onStorageChanged(handler: (keys: string[]) => void): void;
   /**
+   * Fires when a permission, a host or Firefox's data consent is taken back,
+   * including from the browser's own add-on settings, where no stored value
+   * changes. A browser without the event never calls it.
+   */
+  onPermissionsRemoved(handler: () => void): void;
+  /**
    * The toolbar badge. `tone` colours it, because four characters cannot say
    * whether something worked: ADR-033.
    */

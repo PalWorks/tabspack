@@ -12,6 +12,7 @@
  */
 import type { TabsPackFile } from "../../types/tabspack.js";
 import type { Issue } from "../issues.js";
+import { warning } from "../issues.js";
 import type { SourceInfo } from "../import.js";
 
 export interface AdapterInput {
@@ -59,18 +60,51 @@ export function isoFrom(value: unknown): string | undefined {
   return `${iso.slice(0, 19)}+00:00`;
 }
 
+/**
+ * Schemes that carry no `//` and are still addresses. Anything else spelled
+ * `word:` is text: a title such as "Amazon.com: Sony" or "Re: the meeting" in
+ * TabsPack's own titled text export must stay a title, not become a tab.
+ */
+const OPAQUE_SCHEMES = new Set([
+  "about:",
+  "mailto:",
+  "file:",
+  "data:",
+  "javascript:",
+  "chrome:",
+  "edge:",
+  "moz-extension:",
+  "chrome-extension:",
+  "view-source:",
+  "blob:",
+  "tel:",
+]);
+
 /** A URL a person could have meant, or an empty string. */
 export function cleanUrl(value: unknown): string {
   if (typeof value !== "string") return "";
   const trimmed = value.trim();
   if (trimmed === "") return "";
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  const scheme = /^([a-z][a-z0-9+.-]*:)/i.exec(trimmed)?.[1]?.toLowerCase();
+  if (scheme && OPAQUE_SCHEMES.has(scheme)) return trimmed;
   // A bare host is the commonest thing in a hand made list, and a reader that
-  // drops it is a reader that loses a tab over a missing prefix.
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
-  if (/^[\w-]+(\.[\w-]+)+(\/|$|\?|#)/.test(trimmed)) return `https://${trimmed}`;
+  // drops it is a reader that loses a tab over a missing prefix. A port makes
+  // it no less a host: `localhost:3000` is not a scheme called localhost.
+  if (/^(localhost|[\w-]+(\.[\w-]+)+)(:\d{1,5})?(\/|$|\?|#)/i.test(trimmed)) return `https://${trimmed}`;
   return "";
 }
 
 export function textOf(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** One warning for every entry a reader left out for having no address: AGENTS.md rule 7. */
+export function droppedWarning(code: string, count: number, one: string, many: string): Issue {
+  return warning(
+    code,
+    "$",
+    `${count} ${count === 1 ? one : many} in this file had no address TabsPack could read.`,
+    count === 1 ? "That one was left out. Everything else was read." : "Those were left out. Everything else was read.",
+  );
 }

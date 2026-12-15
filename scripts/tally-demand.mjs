@@ -42,7 +42,7 @@ const names = [];
 for (const prefix of TALLY_PREFIXES) {
   const run = spawnSync(
     "npx",
-    ["--yes", "wrangler@latest", "kv", "key", "list", "--namespace-id", env.FEEDBACK_LOG_KV_ID, "--prefix", prefix, "--remote"],
+    ["--yes", "wrangler@4.173.1", "kv", "key", "list", "--namespace-id", env.FEEDBACK_LOG_KV_ID, "--prefix", prefix, "--remote"],
     // From the repository root, not the worker's folder: there, wrangler would
     // read the committed `wrangler.toml` template and its placeholder account
     // id. Here it takes CLOUDFLARE_ACCOUNT_ID from the environment instead.

@@ -164,11 +164,11 @@ await writeFile(config, toml);
 const persist = path.join(work, "state");
 
 /*
- * Wrangler is not a dependency of this repository. `npx wrangler@latest` is
+ * Wrangler is not a dependency of this repository. `npx wrangler@4.173.1` is
  * used because the worker's compatibility date is newer than older wrangler
  * releases' local runtime supports; E2E_WRANGLER names another command.
  */
-const [wrangler, ...wranglerArgs] = (process.env.E2E_WRANGLER ?? "npx --yes wrangler@latest").split(" ");
+const [wrangler, ...wranglerArgs] = (process.env.E2E_WRANGLER ?? "npx --yes wrangler@4.173.1").split(" ");
 try {
   execFileSync(wrangler, [...wranglerArgs, "d1", "migrations", "apply", "tabspack-sync", "--local", "--config", config, "--persist-to", persist], {
     cwd: work,

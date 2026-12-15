@@ -419,9 +419,18 @@ test("a body over 36 MB sent without a length header is refused once read", asyn
     method: "POST",
     url: `${ORIGIN}/v1/support`,
     headers: new Headers({ "content-type": "application/json" }),
-    arrayBuffer: async () => new ArrayBuffer(MAX_REQUEST_BYTES + 1),
+    // Streamed in 1 MB chunks: the relay stops reading once past the cap.
+    body: new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(1 << 20));
+        sentBytes += 1 << 20;
+        if (sentBytes > MAX_REQUEST_BYTES * 3) controller.close();
+      },
+    }),
   } as unknown as Request;
+  let sentBytes = 0;
   assert.equal((await call(fake)).status, 413);
+  assert.ok(sentBytes <= MAX_REQUEST_BYTES + 2 * (1 << 20), "reading stopped near the cap");
 });
 
 test("subject: control characters and line breaks gone, one prefix, 200 characters at most", () => {

@@ -503,3 +503,13 @@ export function pickFromSession(session: Session | null, picks: TabView[], now: 
 export function stampOf(when: Date): string {
   return when.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
+
+/**
+ * What one Remove duplicates run says in the bar. An error is never painted
+ * over by a success: some removed and then a failure is one error that says
+ * how many went, and keeps Undo for them.
+ */
+export function duplicatesOutcome(removed: number, failed: boolean): "nothing" | "removed" | "partial" | "failed" {
+  if (failed) return removed > 0 ? "partial" : "failed";
+  return removed > 0 ? "removed" : "nothing";
+}

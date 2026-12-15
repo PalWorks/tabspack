@@ -106,6 +106,11 @@ realAdapter.onStorageChanged((keys) => {
   uninstall.onStorageChanged(realAdapter, keys).catch(logFailure("uninstall page"));
 });
 
+// T-729: consent taken back in the browser's own settings changes no storage.
+realAdapter.onPermissionsRemoved(() => {
+  uninstall.onPermissionsRemoved(realAdapter).catch(logFailure("uninstall page"));
+});
+
 function logFailure(what: string): (error: unknown) => void {
   return (error) => console.error(`[TabsPack] ${what} failed:`, error);
 }

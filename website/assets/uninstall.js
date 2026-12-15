@@ -19,6 +19,9 @@
     const value = query.get(key);
     if (value && value.length <= 40) ctx[key] = value;
   }
+  // Read once, then out of the address bar, so nothing else on the page, a
+  // bookmark or a shared link carries the installation number.
+  if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
 
   const post = (url, body) =>
     fetch(url, {

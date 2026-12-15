@@ -29,13 +29,22 @@ const generated = path.join(dir, "wrangler.generated.toml");
 const KEYS = ["CLOUDFLARE_ACCOUNT_ID", "SYNC_D1_ID", "SYNC_R2_BUCKET"];
 const dryRun = process.argv.includes("--dry-run");
 
-/** `.env` first, then the real environment, so CI can supply them as secrets. */
+/**
+ * `.env` wins over the real environment, which only fills what `.env` leaves
+ * out (so CI can supply them as secrets). A shell variable exported for
+ * another Cloudflare account must never move a deploy there.
+ */
 async function values() {
   const env = { ...process.env };
   const file = await readFile(path.join(dir, ".env"), "utf8").catch(() => "");
   for (const line of file.split("\n")) {
     const match = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
-    if (match && !line.trimStart().startsWith("#")) env[match[1]] ??= match[2];
+    if (match && !line.trimStart().startsWith("#")) {
+      if (process.env[match[1]] && process.env[match[1]] !== match[2]) {
+        console.warn(`deploy: ${match[1]} in the shell differs from .env; using .env`);
+      }
+      env[match[1]] = match[2];
+    }
   }
   return env;
 }
@@ -59,13 +68,15 @@ if (left) {
 }
 
 function wrangler(args) {
-  const run = spawnSync("npx", ["--yes", "wrangler@latest", ...args, "--config", generated], {
+  const run = spawnSync("npx", ["--yes", "wrangler@4.173.1", ...args, "--config", generated], {
     cwd: dir,
     stdio: "inherit",
+    env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID },
   });
   return run.status ?? 1;
 }
 
+console.log(`deploy-sync: Cloudflare account ${env.CLOUDFLARE_ACCOUNT_ID}`);
 await writeFile(generated, config, "utf8");
 try {
   if (dryRun) {

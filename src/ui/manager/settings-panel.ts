@@ -98,8 +98,14 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
     if (!turningOn) {
       showUsage(false);
       void (async () => {
-        await setAnalytics(adapter, false);
-        await adapter.removeDataCollection(DATA_COLLECTION);
+        try {
+          await setAnalytics(adapter, false);
+        } catch (error) {
+          await usageFailed(error);
+          return;
+        }
+        // The stored switch is what stops counting; giving the consent back is tidying.
+        await adapter.removeDataCollection(DATA_COLLECTION).catch(() => undefined);
         bar.say({ tone: "success", text: t("usageOff") });
       })();
       return;
@@ -112,11 +118,22 @@ export function initSettingsPanel(adapter: BrowserAdapter, settings: Settings, b
         bar.say({ tone: "error", text: t("usageDeclined") });
         return;
       }
-      await setAnalytics(adapter, true);
+      try {
+        await setAnalytics(adapter, true);
+      } catch (error) {
+        await usageFailed(error);
+        return;
+      }
       showUsage(true);
       bar.say({ tone: "success", text: t("usageOn") });
     })();
   });
+
+  /** A switch that could not be stored shows what is stored, never what was asked. */
+  async function usageFailed(error: unknown): Promise<void> {
+    await paintUsage();
+    bar.say({ tone: "error", text: t("usageSwitchFailed", error instanceof Error ? error.message : String(error)) });
+  }
 
   ui.interval.addEventListener("change", () => {
     if (ui.interval.value === "custom") {

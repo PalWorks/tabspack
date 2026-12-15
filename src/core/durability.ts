@@ -46,6 +46,17 @@ export const RECENT_KEY = "recoverySessions";
 export const RECENT_KEEP = 5;
 /** What the automatic series last did, for the Snapshots pane. */
 export const AUTO_STATE_KEY = "autoSnapshotState";
+/**
+ * Why the recovery copy was last not written, when storage had no room for
+ * it. Cleared by the next copy that is written. For the Snapshots pane.
+ */
+export const RECOVERY_STATE_KEY = "recoveryState";
+
+export interface RecoveryState {
+  /** Epoch ms of the copy that did not fit. */
+  at: number;
+  blocked: "full";
+}
 
 export const ALARM_RECOVERY = "tabspack-recovery";
 export const ALARM_STARTUP = "tabspack-startup";
@@ -115,7 +126,20 @@ async function read<T>(adapter: BrowserAdapter, key: string): Promise<T | null> 
 
 /* The recovery copy, B-102 ------------------------------------------------- */
 
-export type RecoveryWrite = "pending" | "empty" | "unchanged" | "written";
+export type RecoveryWrite = "pending" | "empty" | "unchanged" | "written" | "full";
+
+function bytesOf(value: unknown): number {
+  return value === null || value === undefined ? 0 : new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+/**
+ * Whether `incoming` bytes fit once `outgoing` bytes they replace are gone,
+ * under the same cap the automatic series keeps to. Chromium's quota is that
+ * cap, and a write past it throws in the worker where nobody sees it.
+ */
+async function fits(adapter: BrowserAdapter, incoming: number, outgoing: number): Promise<boolean> {
+  return SOFT_CAP_BYTES - (await usage(adapter)).bytes + outgoing >= incoming;
+}
 
 /**
  * Writes the rolling copy if the tabs changed. Never writes an empty session:
@@ -139,7 +163,12 @@ export async function writeRecovery(adapter: BrowserAdapter, settings: Settings,
     tabs: counts.tabs,
     text: stringify(toFile(session, { keepFavicons: false, exportedAt: new Date(now) })),
   };
+  if (!(await fits(adapter, bytesOf(record), bytesOf(existing)))) {
+    await adapter.storageSet({ [RECOVERY_STATE_KEY]: { at: now, blocked: "full" } satisfies RecoveryState });
+    return "full";
+  }
   await adapter.storageSet({ [RECOVERY_KEY]: record });
+  await adapter.storageRemove([RECOVERY_STATE_KEY]);
   return "written";
 }
 
@@ -152,7 +181,14 @@ export async function writeRecovery(adapter: BrowserAdapter, settings: Settings,
 export async function beginStartup(adapter: BrowserAdapter, _settings: Settings): Promise<boolean> {
   const copy = await read<RecoveryRecord>(adapter, RECOVERY_KEY);
   if (!copy) return false;
-  await adapter.storageSet({ [PREVIOUS_KEY]: copy, [PENDING_KEY]: true, [RECENT_KEY]: rollRecent(await readRecent(adapter), copy) });
+  // The previous copy is what the loss check needs, so it always goes in, in
+  // place of the one before. The recent list grows only when there is room;
+  // otherwise it is left as it was rather than pushing past the quota.
+  const recent = await readRecent(adapter);
+  const rolled = rollRecent(recent, copy);
+  const outgoing = bytesOf(await read<RecoveryRecord>(adapter, PREVIOUS_KEY)) + bytesOf(recent);
+  const room = await fits(adapter, bytesOf(copy) + bytesOf(rolled), outgoing);
+  await adapter.storageSet({ [PREVIOUS_KEY]: copy, [PENDING_KEY]: true, ...(room ? { [RECENT_KEY]: rolled } : {}) });
   return true;
 }
 

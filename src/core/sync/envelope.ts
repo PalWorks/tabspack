@@ -39,6 +39,7 @@ export type OpenFailure = "malformed" | "unknown_version" | "key_mismatch" | "de
 
 export type OpenResult = { ok: true; plaintext: Uint8Array } | { ok: false; reason: OpenFailure };
 
+/** Version and flags are outside the additional data; the next envelope version binds them too. */
 export function envelopeAad(kind: EnvelopeKind, context: EnvelopeContext): Uint8Array {
   const { accountId, deviceId, keyId, counter } = context;
   return new TextEncoder().encode(`tabspack-sync/v1|${kind}|${accountId}|${deviceId}|${keyId}|${counter}`);

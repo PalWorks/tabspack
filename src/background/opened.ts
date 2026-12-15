@@ -18,7 +18,7 @@ function serial(run: () => Promise<unknown>): Promise<void> {
   return next.then(() => undefined);
 }
 
-export function onTabCreated(adapter: BrowserAdapter, tab: { id: number; url: string }): Promise<void> {
+export function onTabCreated(adapter: BrowserAdapter, tab: { id: number; url: string; incognito?: boolean }): Promise<void> {
   return serial(() => noteCreated(adapter, tab));
 }
 

@@ -17,7 +17,16 @@ export interface WorkerEnv {
   FEEDBACK_DB?: D1DatabaseLike;
   /** T-729: Google Chat incoming webhook for short notices. The URL is the credential. */
   GCHAT_WEBHOOK_URL?: string;
+  /** Secret: the "TP: System Health" Google Chat webhook. Absent, no alert is sent. */
+  HEALTH_WEBHOOK_URL?: string;
 }
+
+export const HEALTH_EVERY_MS: number;
+export function dailyPurge(env: WorkerEnv, now?: number): Promise<boolean>;
+export function purgeFeedback(env: WorkerEnv, now?: number): Promise<void>;
+export function readCapped(request: Request, max: number): Promise<Uint8Array | null>;
+export function health(env: WorkerEnv, kind: string, detail: string, now?: number): Promise<boolean>;
+export function resetHealth(): void;
 
 export type { D1DatabaseLike } from "../sync-worker/worker.js";
 import type { D1DatabaseLike } from "../sync-worker/worker.js";
@@ -117,6 +126,7 @@ export function uninstallEvent(
 ): { api_key: string; batch: { event: string; distinct_id: string; timestamp: string; properties: Record<string, unknown> }[] };
 
 declare const worker: {
+  scheduled(event: { cron?: string; scheduledTime?: number }, env: WorkerEnv, ctx: WorkerContext): Promise<void>;
   fetch(request: Request, env: WorkerEnv, ctx: WorkerContext): Promise<Response>;
 };
 

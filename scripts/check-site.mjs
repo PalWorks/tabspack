@@ -216,6 +216,13 @@ for (const [event, { page }] of Object.entries(GO_EVENTS)) {
     }
   }
   if (!(await exists(path.join(site, "uninstall", "index.html")))) fail("website/uninstall/index.html", "is missing: ADR-064");
+  if (script !== null && !script.includes("history.replaceState(null, \"\", window.location.pathname)")) {
+    fail("website/assets/uninstall.js", "must take the query out of the address after reading it: the installation number must not reach Google");
+  }
+  const siteScript = await readFile(path.join(site, "assets", "site.js"), "utf8").catch(() => "");
+  if (!/const quiet = document\.querySelector\("\[data-no-consent-banner\]"\) !== null;\s*if \(quiet\)/.test(siteScript)) {
+    fail("website/assets/site.js", "must load no Google tag on a [data-no-consent-banner] page, whatever was chosen: ADR-064");
+  }
 }
 
 if (problems.length > 0) {

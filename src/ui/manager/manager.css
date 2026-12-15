@@ -172,6 +172,17 @@
   color: var(--text);
 }
 
+/* Busy while its action runs: same size, dimmed, not pressable. */
+.ib[disabled] {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+.ib[disabled]:hover {
+  background: none;
+  color: var(--text-muted);
+}
+
 .ib.sm {
   width: 40px;
   height: 40px;
@@ -437,7 +448,8 @@ hr.div {
 }
 
 .row:hover .acts,
-.row:focus-within .acts {
+.row:focus-within .acts,
+.row:has([data-acting]) .acts {
   opacity: 1;
 }
 

@@ -184,12 +184,16 @@ export async function restoreSession(
     total,
     collapses: [],
     focus: null,
+    lostContainers: 0,
   };
 
   if (options.intoWindow !== undefined) {
     report.windows = 1;
+    const target = runtime.containers
+      ? (await adapter.getWindows(false).catch(() => [])).find((win) => win.id === options.intoWindow)
+      : undefined;
     for (const window of planned) {
-      await fillWindow(runtime, window, options.intoWindow, null);
+      await fillWindow(runtime, window, options.intoWindow, null, target?.incognito === true);
     }
   } else if (options.target === "current_window") {
     if (planned.length > 1) {
@@ -208,16 +212,29 @@ export async function restoreSession(
     }
     report.windows = 1;
     for (const window of planned) {
-      await fillWindow(runtime, window, current.id, null);
+      await fillWindow(runtime, window, current.id, null, current.incognito === true);
     }
   } else {
     for (const window of planned) {
       const created = await createWindowFor(runtime, window, incognitoAllowed);
       if (!created) continue;
       report.windows += 1;
-      await fillWindow(runtime, window, created.windowId, created.placeholderTabId);
+      await fillWindow(runtime, window, created.windowId, created.placeholderTabId, created.incognito);
       await finishWindow(runtime, window, created.windowId);
     }
+  }
+
+  if (runtime.lostContainers > 0) {
+    issues.push(
+      warning(
+        "restore.container_lost",
+        "$",
+        runtime.lostContainers === 1
+          ? "One tab was restored outside its container, because this browser has no such container."
+          : `${runtime.lostContainers} tabs were restored outside their containers, because this browser has no such containers.`,
+        "Move them into a container from the tab's menu. The pack still names each container.",
+      ),
+    );
   }
 
   // The window that was focused at export is focused at the end, because every
@@ -291,6 +308,8 @@ interface Runtime {
   collapses: { groupId: number; title: string }[];
   /** Applied after every window exists, so the last window created does not keep focus. */
   focus: number | null;
+  /** Tabs opened without the container the pack named, because the browser refused it. */
+  lostContainers: number;
 }
 
 interface PlanContext {
@@ -389,7 +408,7 @@ async function createWindowFor(
   runtime: Runtime,
   window: PlannedWindow,
   incognitoAllowed: boolean,
-): Promise<{ windowId: number; placeholderTabId: number | null } | null> {
+): Promise<{ windowId: number; placeholderTabId: number | null; incognito: boolean } | null> {
   const { adapter, issues } = runtime;
   const win = window.source;
   const wantsState = win.state !== undefined && win.state !== "normal";
@@ -439,7 +458,7 @@ async function createWindowFor(
   }
 
   const placeholder = created.tabs?.[0]?.id ?? null;
-  return { windowId: created.id, placeholderTabId: placeholder ?? null };
+  return { windowId: created.id, placeholderTabId: placeholder ?? null, incognito };
 }
 
 async function tryCreateWindow(
@@ -463,6 +482,7 @@ async function fillWindow(
   window: PlannedWindow,
   windowId: number,
   placeholderTabId: number | null,
+  privateWindow: boolean,
 ): Promise<void> {
   const { adapter, options, report } = runtime;
   const createdIds: (number | null)[] = [];
@@ -542,7 +562,7 @@ async function fillWindow(
       !willBeActive &&
       (options.unloadRestored || entry.tab.discarded || runtime.loaded >= options.discardThreshold);
 
-    const created = await createTabFor(runtime, entry.tab, windowId, wantsDiscard);
+    const created = await createTabFor(runtime, entry.tab, windowId, wantsDiscard, privateWindow);
     createdIds.push(created?.id ?? null);
 
     if (created?.id !== undefined) {
@@ -701,6 +721,7 @@ async function createTabFor(
   tab: SessionTab,
   windowId: number,
   wantsDiscard: boolean,
+  privateWindow: boolean,
 ): Promise<RawTab | null> {
   const { adapter } = runtime;
   const base: CreateTabRequest = {
@@ -708,7 +729,26 @@ async function createTabFor(
     url: tab.url,
     active: false,
     pinned: tab.pinned,
-    ...(runtime.containers && tab.cookieStoreId ? { cookieStoreId: tab.cookieStoreId } : {}),
+  };
+  const store = storeFor(runtime, tab, privateWindow);
+  const withStore = (request: CreateTabRequest): CreateTabRequest => (store ? { ...request, cookieStoreId: store } : request);
+
+  /*
+   * A container that does not exist here, which is any container from another
+   * profile or machine, makes Gecko refuse the whole tab. The tab matters more
+   * than its container, so it is opened without one and counted for the
+   * report. Never a verdict about `discarded`: a container refusal read as one
+   * would send every later tab down the Chromium path, as in ADR-027.
+   */
+  const create = async (request: CreateTabRequest): Promise<RawTab> => {
+    try {
+      return await adapter.createTab(withStore(request));
+    } catch (refusal) {
+      if (!store) throw refusal;
+      const created = await adapter.createTab(request);
+      runtime.lostContainers += 1;
+      return created;
+    }
   };
 
   /*
@@ -728,7 +768,7 @@ async function createTabFor(
       // `title` travels with `discarded` and only with it. Both are Gecko only,
       // where a title is what an unloaded tab has to show; Chromium rejects an
       // unrecognised property outright, which is what the probe relies on.
-      const created = await adapter.createTab({
+      const created = await create({
         ...base,
         discarded: true,
         ...(tab.title ? { title: tab.title } : {}),
@@ -741,7 +781,7 @@ async function createTabFor(
   }
 
   try {
-    return await adapter.createTab(base);
+    return await create(base);
   } catch {
     // A single refused tab is reported rather than fatal: a pack of 200 tabs
     // should not be lost because one URL upset the browser.
@@ -753,6 +793,20 @@ async function createTabFor(
     });
     return null;
   }
+}
+
+/** Gecko's private cookie store. A private window holds only it, an ordinary window never. */
+const PRIVATE_STORE = "firefox-private";
+
+/**
+ * The container to ask for, or none. A private store in an ordinary window, or
+ * an ordinary one in a private window, is refused by the browser and means
+ * nothing there, so it is not asked for: the window already says which it is.
+ */
+function storeFor(runtime: Runtime, tab: SessionTab, privateWindow: boolean): string | undefined {
+  if (!runtime.containers || !tab.cookieStoreId) return undefined;
+  const isPrivate = tab.cookieStoreId === PRIVATE_STORE;
+  return isPrivate === privateWindow ? tab.cookieStoreId : undefined;
 }
 
 /**

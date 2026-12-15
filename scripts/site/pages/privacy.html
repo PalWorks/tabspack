@@ -1,20 +1,20 @@
 {
   "title": "Privacy policy — TabsPack",
   "ogTitle": "TabsPack privacy policy",
-  "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.10, 15 December 2026.",
+  "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.11, 16 December 2026.",
   "crumb": "Privacy policy",
   "pageType": "WebPage",
   "published": "2026-09-24",
-  "modified": "2026-12-15",
+  "modified": "2026-12-16",
   "keywords": ["TabsPack privacy policy", "browser extension privacy", "anonymous usage counts", "data collection"],
   "jsonld": {
     "@context": "https://schema.org",
     "@type": "PrivacyPolicy",
     "name": "TabsPack privacy policy",
     "url": "https://palworks.github.io/tabspack/privacy/",
-    "version": "1.10",
+    "version": "1.11",
     "datePublished": "2026-09-24",
-    "dateModified": "2026-12-15",
+    "dateModified": "2026-12-16",
     "inLanguage": "en",
     "publisher": { "@type": "Organization", "name": "palworks.ai", "url": "https://palworks.ai" }
   }
@@ -25,7 +25,7 @@
           <span class="eyebrow">Legal</span>
           <h1>Privacy policy</h1>
           <p class="page-meta">
-            Version 1.10, dated 15 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
+            Version 1.11, dated 16 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
             and Firefox, and to this website. This is both the plain answer and the policy the browser stores
             require.
           </p>
@@ -257,11 +257,12 @@
             <strong>How long it is kept.</strong> Each device's encrypted copy is kept until you sign out on that
             device, remove it from another device, or press Start fresh, or until the device has not been seen for 180
             days, when it is deleted automatically. Your email address is kept for as long as your sync account
-            exists.
+            exists; an account left with no device and no sign-in is deleted automatically with its email address.
           </p>
           <p>
-            <strong>Email.</strong> Sign-in codes are sent through Resend, from a sender used only for sign-in
-            codes. That is the only email sync sends.
+            <strong>Email.</strong> Sign-in codes are sent through Resend, from a sender used only for sync. The
+            one other email sync sends is a short notice to the same address when Start fresh is pressed on one of
+            your browsers, so you know if it was not you.
           </p>
           <p>
             <strong>How to delete it.</strong> In TabsPack: Sign out deletes this device's copy and signs it out.
@@ -357,8 +358,8 @@
             PostHog, never your words or your email address. It tells our team: a short answer as one message in our
             Google Chat, a long one as an email to our support inbox. If the address carried an installation number,
             the page opening is counted in PostHog too. If you close the page without answering, nothing else is
-            sent. The page shows no cookie banner, and loads Google Analytics only if you accepted it on this
-            website before.
+            sent. The page shows no cookie banner and never loads Google Analytics, whatever you chose elsewhere on
+            this website, and it clears the details from the address bar as soon as it has read them.
           </p>
 
           <h2 id="counted">Counted links</h2>
@@ -478,7 +479,7 @@
             in our support mailbox (ADR-061). It adds the computer and profile names you choose to the encrypted device
             label (ADR-059), and encrypted instructions to copy or move tabs between your own devices, held on our
             server for at most 14 days (ADR-060). The recovery copy and automatic saves are now always on, and still
-            never leave your machine (ADR-058). Version 1.10 adds the page your browser opens when you remove TabsPack, which asks why: its address carries rough details as ranges and, while usage counts are on, the installation number; an answer you choose to send is kept for one year, its reason and details go to PostHog, and our team is told in Google Chat or, for a long answer, by email. See ADR-064.
+            never leave your machine (ADR-058). Version 1.10 adds the page your browser opens when you remove TabsPack, which asks why: its address carries rough details as ranges and, while usage counts are on, the installation number; an answer you choose to send is kept for one year, its reason and details go to PostHog, and our team is told in Google Chat or, for a long answer, by email. See ADR-064. Version 1.11 adds the Start fresh notice email, deletes a sync account and its email address once it has no device and no sign-in left, and stops Google Analytics from loading on the uninstall page, so the installation number never reaches Google. See ADR-067.
           </p>
 
           <h2 id="contact">Contact</h2>
