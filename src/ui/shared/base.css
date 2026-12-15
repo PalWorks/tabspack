@@ -203,51 +203,65 @@ body {
 
 /*
  * A switch, for a setting that is on or off and takes effect at once. A real
- * button with role="switch" and aria-checked, 44 by 26, inside a 40px hit area.
+ * button with role="switch" and aria-checked. The button itself is the 40px
+ * target, 52 by 40 of padding round a 44 by 26 track drawn by ::before, so the
+ * click lands on the button wherever it is taken; the negative side margins
+ * keep the row's layout as wide as the track.
  */
 .switch {
   appearance: none;
   flex: none;
   position: relative;
-  width: 44px;
-  height: 26px;
-  margin: 7px 0;
+  box-sizing: border-box;
+  width: 52px;
+  height: 40px;
+  margin: 0 -4px;
   padding: 0;
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+  border: 0;
+  background: none;
   cursor: pointer;
 }
 
-/* The 40px target around the 26px track. */
-.switch::after {
+.switch::before {
   content: "";
   position: absolute;
-  inset: -8px -4px;
+  inset: 7px 4px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.switch:focus-visible {
+  outline: none;
+}
+
+.switch:focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .switch-thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 11.5px;
+  left: 8.5px;
   width: 17px;
   height: 17px;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
 }
 
-.switch[aria-checked="true"] {
+.switch[aria-checked="true"]::before {
   border-color: var(--accent);
   background: var(--accent);
 }
 
 .switch[aria-checked="true"] .switch-thumb {
-  left: 21px;
+  left: 26.5px;
   background: var(--accent-text);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .switch,
+  .switch::before,
   .switch-thumb {
     transition:
       background-color var(--dur-fast) var(--ease),
@@ -625,6 +639,14 @@ label:has(+ input:disabled),
   align-self: flex-start;
   width: auto;
   min-width: 140px;
+}
+
+/* Why Save did not take, under the button that now says Retry. */
+.naming-error {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--danger);
 }
 
 @media (max-width: 600px) {

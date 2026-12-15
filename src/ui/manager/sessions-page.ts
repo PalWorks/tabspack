@@ -30,6 +30,7 @@ import { errors, warnings } from "../../core/issues.js";
 import { loadOpened } from "../../core/opened.js";
 import { describeRestore } from "../../core/report.js";
 import { restoreSession, type RestoreReport } from "../../core/restore.js";
+import { judgeUrl } from "../../core/urls.js";
 import type { Settings } from "../../core/settings.js";
 import {
   deleteSnapshot,
@@ -71,9 +72,12 @@ import {
   oldestOpened,
   openDuplicates,
   openedClock,
+  alreadyOpenTabs,
   pickFromSession,
   rangeKeys,
+  reconcileChosen,
   sessionWindows,
+  tabKey,
   tintOf,
   withoutDuplicates,
   type TabView,
@@ -202,6 +206,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   let lastKey: string | null = null;
   let menuFor: string | null = null;
   let renaming: string | null = null;
+  /** True while the list is being rebuilt: a field that loses focus then was not left by the person. */
+  let painting = false;
   let combining = false;
   const picked = new Set<string>();
   let copyOpen = false;
@@ -247,7 +253,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (copyOpen) {
-      copyOpen = false;
+      closeCopy();
       paintBar();
       ui.bar.querySelector<HTMLButtonElement>("[data-f='bar-copy']")?.focus();
     } else if (menuFor !== null) {
@@ -264,7 +270,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       render();
     }
     if (copyOpen && !target.closest(".copy-pop") && !target.closest("[data-f='bar-copy']")) {
-      copyOpen = false;
+      closeCopy();
       paintBar();
     }
   });
@@ -340,7 +346,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const next = status && status.kind !== "signed_out" ? status.state.deviceId : LOCAL;
     if (next !== selfId) {
       selfId = next;
-      local = local.map((win) => ({ ...win, deviceId: selfId, tabs: win.tabs.map((tab) => ({ ...tab, deviceId: selfId, key: `${selfId}|${tab.w}:${tab.t}` })) }));
+      local = local.map((win) => ({ ...win, deviceId: selfId, tabs: win.tabs.map((tab) => ({ ...tab, deviceId: selfId, key: tabKey(selfId, tab.w, tab.t, tab.url, tab.tabId) })) }));
       chosen.clear();
       if (firstPaint) expanded.add(`b:${selfId}`);
     }
@@ -493,11 +499,16 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
 
   function render(): void {
     const focused = (document.activeElement as HTMLElement | null)?.dataset?.f ?? null;
-    paintTitleRow();
-    paintOpenNow();
-    paintRecent();
-    paintSaved();
-    paintBar();
+    painting = true;
+    try {
+      paintTitleRow();
+      paintOpenNow();
+      paintRecent();
+      paintSaved();
+      paintBar();
+    } finally {
+      painting = false;
+    }
     if (focused) focusKey(focused);
     revealArrivals();
     firstPaint = false;
@@ -672,10 +683,14 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     if (profile.self) {
       acts.appendChild(iconButton("save", t("saveWindow", ordinal), t("saveTip"), `ws:${key}`, () => void saveViews(profile, [win])));
       acts.appendChild(
-        iconButton("exportDown", t("exportWindow", ordinal), t("exportTip"), `we:${key}`, (button) =>
+        iconButton("exportDown", t("exportWindow", ordinal), t("exportTip"), `we:${key}`, () =>
           exportPanel.open(
-            { title: t("exportWindowTitle", ordinal, tabsPhrase(win.tabs.length)), session: async () => pickFromSession(localSession, win.tabs, Date.now()) },
-            button,
+            {
+              title: (tabs) => t("exportWindowTitle", ordinal, tabsPhrase(tabs)),
+              tabs: win.tabs.length,
+              session: async () => pickFromSession(localSession, win.tabs, Date.now()),
+            },
+            byKey(`we:${key}`),
           ),
         ),
       );
@@ -827,6 +842,11 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     ui.savedEmpty.hidden = saved.length > 0;
     ui.storage.hidden = !room?.warn;
     if (room?.warn) ui.storageText.textContent = t("storageNote", String(Math.round(room.fraction * 100)));
+    // A name being typed is never rebuilt under the person typing it: the list
+    // waits until Enter, Escape or leaving the field ends the rename. A session
+    // deleted meanwhile ends it too.
+    if (renaming !== null && !saved.some((meta) => meta.id === renaming)) renaming = null;
+    if (renaming !== null && ui.saved.querySelector(".rename")) return;
     ui.saved.replaceChildren(...saved.flatMap((meta) => sessionRow({ kind: "saved", meta })));
   }
 
@@ -842,6 +862,21 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
 
   function refName(ref: SessionRef): string {
     return ref.kind === "recent" ? t("recentSessionName", readable(ref.record.capturedAt)) : ref.meta.name;
+  }
+
+  /**
+   * The computer a Recent or Saved session came from, only while sync is on,
+   * when several computers make the question worth answering. The session's
+   * own `source.deviceName` first (a save from this page writes it, and a file
+   * may carry it); else, for what this browser recorded itself (Recent and the
+   * automatic saves), this browser's computer from its label. Otherwise nothing.
+   */
+  function deviceOfRef(ref: SessionRef, session: Session | null): string {
+    if (status?.kind !== "ready") return "";
+    const named = session?.source.deviceName?.trim();
+    if (named) return named;
+    if (ref.kind === "recent" || isAuto(ref.meta)) return labelComputer(selfLabel());
+    return "";
   }
 
   function sessionRow(ref: SessionRef): Node[] {
@@ -893,7 +928,10 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
           commit(false);
         }
       });
-      input.addEventListener("blur", () => commit(true));
+      // Leaving the field saves; a repaint that takes the field away does not.
+      input.addEventListener("blur", () => {
+        if (!painting && input.isConnected) commit(true);
+      });
       words.appendChild(input);
       queueMicrotask(() => {
         input.focus();
@@ -908,7 +946,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     }
     const counts = ref.kind === "recent" ? { windows: ref.record.windows, tabs: ref.record.tabs } : ref.meta.counts;
     const when = ref.kind === "recent" ? readableDay(ref.record.capturedAt) : t("savedOn", readableDay(Date.parse(ref.meta.createdAt)));
-    words.appendChild(el("span", { class: "rmeta", text: [windowsPhrase(counts.windows), tabsPhrase(counts.tabs), when].join(" · ") }));
+    const device = deviceOfRef(ref, session);
+    words.appendChild(el("span", { class: "rmeta", text: [windowsPhrase(counts.windows), tabsPhrase(counts.tabs), when, ...(device ? [device] : [])].join(" · ") }));
     row.appendChild(words);
     if (session) row.appendChild(facesOf(sessionWindows(session, key).flatMap((win) => win.tabs)));
 
@@ -983,15 +1022,18 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     item(t("exportSnapshotButton"), () => {
       render();
       const session = refSession(ref);
+      const name = refName(ref);
       exportPanel.open(
         {
-          title: t("exportSessionTitle", refName(ref), tabsPhrase(session ? countSession(session).tabs : 0)),
+          title: (tabs) => t("exportSessionTitle", name, tabsPhrase(tabs)),
+          tabs: session ? countSession(session).tabs : 0,
           session: async () => {
             if (!session) throw new Error(t("snapshotUnreadable"));
             return session;
           },
         },
-        ui.exportButton,
+        // Back to this row's More, as a menu returns focus to the button that opened it.
+        byKey(`more:${refKey(ref)}`),
       );
     });
     box.appendChild(el("hr"));
@@ -1027,11 +1069,11 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       bar.setSelection(content);
       return;
     }
-    // Chosen tabs that are no longer on the page are no longer chosen.
-    const present = new Set(allWindows().flatMap((win) => win.tabs.map((tab) => tab.key)));
-    chosen = new Set([...chosen].filter((key) => present.has(key)));
+    // Every paint follows a read: a chosen tab that closed is no longer chosen,
+    // and no choice is handed to the tab that took its place.
+    chosen = reconcileChosen(chosen, allWindows()).chosen;
     if (chosen.size === 0) {
-      copyOpen = false;
+      closeCopy();
       lastChoice = "";
       bar.setSelection(null);
       return;
@@ -1051,7 +1093,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
 
     const copyWrap = el("span", { class: "copy-wrap" });
     const copy = barButton(t("copyToAction"), "copyTo", "bar-copy", () => {
-      copyOpen = !copyOpen;
+      if (copyOpen) closeCopy();
+      else copyOpen = true;
       paintBar();
       if (copyOpen) ui.bar.querySelector<HTMLButtonElement>(".copy-pop button")?.focus();
     });
@@ -1061,7 +1104,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     if (copyOpen) copyWrap.appendChild(copyPopover());
     content.appendChild(copyWrap);
     content.appendChild(
-      barButton(t("exportButton"), "exportDown", "bar-export", (button) => exportPanel.open(chosenExportScope(), button)),
+      barButton(t("exportButton"), "exportDown", "bar-export", () => exportPanel.open(chosenExportScope(), byKey("bar-export"))),
     );
     const save = barButton(t("saveAction"), "save", "bar-save", () => void saveChosen());
     save.classList.add("primary");
@@ -1098,8 +1141,9 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
           badge.dataset.tint = String(tintOf(profile.browser || profile.deviceId));
           button.append(badge, el("span", { text: label }));
           button.addEventListener("click", () => {
-            copyOpen = false;
-            void transfer([...chosen], destination, moveInstead);
+            const move = moveInstead;
+            closeCopy();
+            void transfer([...chosen], destination, move);
           });
           pop.appendChild(button);
         }
@@ -1112,6 +1156,12 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     move.append(box, el("span", { text: t("moveInstead") }));
     pop.appendChild(move);
     return pop;
+  }
+
+  /** Closes Copy to. "Move instead" is a choice for one use, so it is unticked too. */
+  function closeCopy(): void {
+    copyOpen = false;
+    moveInstead = false;
   }
 
   /* Small builders -------------------------------------------------------------------- */
@@ -1128,6 +1178,11 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     else expanded.add(key);
     menuFor = null;
     render();
+  }
+
+  /** The control with this focus key as it is on screen when asked, after any rebuild. */
+  function byKey(key: string): () => HTMLElement | null {
+    return () => ui.root.querySelector<HTMLElement>(`[data-f="${CSS.escape(key)}"]`);
   }
 
   function iconButton(icon: StrokeName, label: string, tip: string, key: string, run: (button: HTMLButtonElement) => void): HTMLButtonElement {
@@ -1222,9 +1277,26 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     bar.say(feedback);
   }
 
+  /**
+   * The chosen tabs as they are now: this browser read again, and every key
+   * resolved against it, so a pick carries the tab's current window and place
+   * and a tab that closed since is left out rather than replaced.
+   */
+  async function freshViews(keys: string[]): Promise<TabView[]> {
+    await readLocal();
+    chosen = reconcileChosen(chosen, allWindows()).chosen;
+    const kept = reconcileChosen(new Set(keys), allWindows()).chosen;
+    return [...kept].map((key) => viewOf(key)).filter((tab): tab is TabView => tab !== undefined);
+  }
+
   /** Copies, or moves, chosen tabs to a window, here or on another device. */
   async function transfer(keys: string[], destination: Destination, move: boolean): Promise<void> {
-    const views = keys.map((key) => viewOf(key)).filter((tab): tab is TabView => tab !== undefined);
+    const views = await freshViews(keys);
+    if (views.length === 0) {
+      render();
+      say({ tone: "error", text: t("chosenGone") });
+      return;
+    }
     const picks: TabPick[] = views
       .filter((tab) => !(tab.deviceId === destination.deviceId && tab.w === destination.w))
       .map((tab) => ({
@@ -1352,8 +1424,20 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
    * Opens straight away, asleep, in new windows, through the restore engine and
    * its report: ADR-057. Undo closes the windows the restore made.
    */
-  async function openSession(session: Session, label: string): Promise<void> {
+  async function openSession(session: Session, label: string, only?: Set<string>): Promise<void> {
     const before = new Set((await adapter.getWindows(false).catch(() => [])).map((win) => win.id));
+    // Tabs already open are skipped (there is no switch for it any more), so
+    // the page works out which they are first, to offer opening them anyway.
+    const skipping = !only && settings.skipOpenDuplicates;
+    let already = new Set<string>();
+    if (skipping) {
+      const [open, fileAccess] = await Promise.all([
+        adapter.queryTabs({}).catch(() => []),
+        adapter.isAllowedFileSchemeAccess().catch(() => false),
+      ]);
+      const urls = open.map((tab) => (typeof tab.url === "string" && tab.url !== "" ? tab.url : (tab.pendingUrl ?? ""))).filter((url) => url !== "");
+      already = alreadyOpenTabs(session, urls, (url) => judgeUrl(url, { fileAccess }).openable);
+    }
     notify.working("import");
     let report: RestoreReport;
     try {
@@ -1363,8 +1447,11 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         discardThreshold: settings.discardThreshold,
         batchSize: settings.restoreBatchSize,
         batchDelayMs: settings.restoreDelayMs,
-        skipDuplicates: settings.skipOpenDuplicates,
-        openPlaceholder: settings.openPlaceholder,
+        skipDuplicates: skipping,
+        // "Open anyway" asks again for tabs the first Open already reported on,
+        // so the page listing unopenable addresses is not opened a second time.
+        openPlaceholder: !only && settings.openPlaceholder,
+        ...(only ? { include: (windowKey: string, index: number) => only.has(`${windowKey}:${index}`) } : {}),
       });
     } catch (error) {
       notify.failed("import", t("badgeImportFailed"));
@@ -1400,24 +1487,45 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
         }
         if (report.unopenable.length > 0) linesInto(body, report.unopenable.map((entry) => `${entry.url} · ${entry.explanation}`));
       });
-    if (summary.headline !== "restored") {
+    const skipped = report.unopenable.length;
+    // Already open: said in the neutral tone, never as a failure, with a way to open them anyway.
+    const dup = report.duplicates;
+    const anyway = dup > 0 && already.size > 0 ? { label: t(report.restored > 0 ? "openThoseToo" : "openAnyway"), run: () => void openSession(session, label, already) } : undefined;
+    if (summary.headline === "failed") {
       notify.failed("import", t("badgeImportFailed"));
-      say({ tone: "error", text: summary.headline === "failed" ? t("restoreFailedHeadline") : t("openNothing"), details });
+      say({ tone: "error", text: t("restoreFailedHeadline"), details });
+      return;
+    }
+    if (summary.headline !== "restored") {
+      if (dup > 0 && skipped === 0) {
+        notify.done("import", 0, t("badgeRestored", tabsPhrase(0)));
+        say({ tone: "neutral", text: plural(dup, "allAlreadyOpen"), ...(anyway ? { action: anyway } : {}) });
+        return;
+      }
+      notify.failed("import", t("badgeImportFailed"));
+      say({
+        tone: "error",
+        text: dup > 0 ? t("openNoneNew", plural(dup, "alreadyOpen"), String(skipped)) : t("openNothing"),
+        details,
+        ...(anyway ? { action: anyway } : {}),
+      });
       return;
     }
     hooks.rating.used("restore");
     notify.done("import", report.restored, t("badgeRestored", tabsPhrase(report.restored)));
-    const skipped = report.unopenable.length;
+    const opened = skipped > 0 ? t("openPartial", tabsPhrase(report.restored), String(skipped)) : t("openedAsleep", tabsPhrase(report.restored), windowsPhrase(Math.max(1, report.windows)));
+    const text = dup > 0 ? t("openedAlsoOpen", opened, plural(dup, "alreadyOpen")) : opened;
     if (skipped > 0) {
-      say({ tone: "error", text: t("openPartial", tabsPhrase(report.restored), String(skipped)), details, undo });
+      say({ tone: "error", text, details, undo, ...(anyway ? { action: anyway } : {}) });
       return;
     }
-    const notes = report.issues.length > 0 || report.duplicates > 0;
+    const notes = report.issues.length > 0;
     say({
       tone: "success",
-      text: t("openedAsleep", tabsPhrase(report.restored), windowsPhrase(Math.max(1, report.windows))),
+      text,
       undo,
       ...(notes ? { details } : {}),
+      ...(anyway ? { action: anyway } : {}),
     });
   }
 
@@ -1443,25 +1551,47 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   async function saveViews(profile: ProfileView, windows: WindowView[]): Promise<void> {
     const source = sessionOfDevice(profile.deviceId);
     const parts = windows.map((win) => pickFromSession(source, win.tabs, Date.now()));
-    const session: Session = { windows: parts.flatMap((part) => part.windows).map((win, index) => ({ ...win, key: `w${index + 1}` })), source: source?.source ?? {}, capturedAt: Date.now() };
+    const session: Session = {
+      windows: parts.flatMap((part) => part.windows).map((win, index) => ({ ...win, key: `w${index + 1}` })),
+      source: withDevice(source?.source ?? {}, profile),
+      capturedAt: Date.now(),
+    };
     const name = profile.self ? stamp() : t("savedFromDevice", profileName(profile), stamp());
     await saveNew(session, name);
   }
 
   async function saveChosen(): Promise<void> {
     const groups = new Map<string, TabView[]>();
-    for (const key of chosen) {
-      const tab = viewOf(key);
-      if (!tab) continue;
+    const views = await freshViews([...chosen]);
+    for (const tab of views) {
       const id = `${tab.deviceId}|${tab.w}`;
       const list = groups.get(id) ?? [];
       list.push(tab);
       groups.set(id, list);
     }
     const windows = [...groups.values()].flatMap((tabs) => pickFromSession(sessionOfDevice((tabs[0] as TabView).deviceId), tabs, Date.now()).windows);
-    const session: Session = { windows: windows.map((win, index) => ({ ...win, key: `w${index + 1}` })), source: localSession?.source ?? {}, capturedAt: Date.now() };
+    // The device it came from, when every chosen tab came from one.
+    const devices = new Set(views.map((tab) => tab.deviceId));
+    const from = devices.size === 1 ? profileOf([...devices][0] as string) : undefined;
+    const session: Session = {
+      windows: windows.map((win, index) => ({ ...win, key: `w${index + 1}` })),
+      source: withDevice(from ? (sessionOfDevice(from.deviceId)?.source ?? {}) : (localSession?.source ?? {}), from),
+      capturedAt: Date.now(),
+    };
     chosen.clear();
     await saveNew(session, stamp());
+  }
+
+  /**
+   * The computer and profile a save came from, written into the session's
+   * source while sync is on and the device is named, so its Saved row can say
+   * where it was saved. Nothing is written when sync is off.
+   */
+  function withDevice(source: Session["source"], profile: ProfileView | undefined): Session["source"] {
+    if (status?.kind !== "ready" || !profile) return source;
+    const named = profile.self ? labelComputer(selfLabel()) : profile.computer;
+    if (!named) return source;
+    return { ...source, deviceName: named, profile: profile.profile };
   }
 
   async function saveNew(session: Session, name: string): Promise<void> {
@@ -1730,7 +1860,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const parts = saved.filter((meta) => picked.has(meta.id));
     const sessions = parts.map((meta) => savedSessions.get(meta.id)).filter((session): session is Session => Boolean(session));
     if (sessions.length < 2) return;
-    const name = t("combineName", plural(sessions.length, "snapshots"));
+    const name = t("combineName", plural(sessions.length, "sessions"));
     try {
       const merged = combine(sessions, name);
       const { meta } = await saveSnapshot(adapter, merged, { name });
@@ -1744,7 +1874,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
       render();
       say({
         tone: "success",
-        text: t("combinedInto", plural(parts.length, "snapshots"), tabsPhrase(countSession(merged).tabs)),
+        text: t("combinedInto", plural(parts.length, "sessions"), tabsPhrase(countSession(merged).tabs)),
         undo: async () => {
           await deleteSnapshot(adapter, meta.id);
           for (const part of parts) {
@@ -1764,7 +1894,8 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     if (chosen.size > 0) return chosenExportScope();
     const tabs = local.reduce((sum, win) => sum + win.tabs.length, 0);
     return {
-      title: t("exportAllTitle", String(tabs)),
+      title: (count) => t("exportAllTitle", String(count)),
+      tabs,
       session: async () => collectSession(adapter, { scope: "all_windows", includeIncognito: settings.includeIncognito }),
     };
   }
@@ -1772,12 +1903,11 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
   function chosenExportScope(): ExportScope {
     const keys = [...chosen];
     return {
-      title: plural(keys.length, "exportChosen"),
+      title: (count) => plural(count, "exportChosen"),
+      tabs: keys.length,
       session: async () => {
         const groups = new Map<string, TabView[]>();
-        for (const key of keys) {
-          const tab = viewOf(key);
-          if (!tab) continue;
+        for (const tab of await freshViews(keys)) {
           const list = groups.get(`${tab.deviceId}|${tab.w}`) ?? [];
           list.push(tab);
           groups.set(`${tab.deviceId}|${tab.w}`, list);

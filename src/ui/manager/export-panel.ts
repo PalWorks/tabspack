@@ -10,6 +10,11 @@
  * out duplicates, pinned tabs, browser pages and tabs not opened for a while;
  * order and reverse; exclude patterns. Each writes its setting the moment it
  * changes, as before (ADR-028).
+ *
+ * The title counts what the file will hold, after the filters: it is shown at
+ * once with the count before them, then counted again through the same
+ * recovery and filters the export runs, and again whenever an option changes,
+ * so "Export all 6 open tabs" never writes 5.
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import { renderExport } from "../../core/export.js";
@@ -26,12 +31,21 @@ import { removedPhrases, tabs as tabsPhrase } from "../shared/wording.js";
 import type { Feedback } from "./feedback-bar.js";
 
 export interface ExportScope {
-  title: string;
+  /** The title for a count of tabs: "Export 3 chosen tabs". */
+  title: (tabs: number) => string;
+  /** The count before the filters, shown until the filtered count is known. */
+  tabs: number;
   session: () => Promise<Session>;
 }
 
+/**
+ * Where focus goes when the panel closes. A function when the opener lives in
+ * a list the page rebuilds, so the button found is the one on screen then.
+ */
+export type Opener = HTMLElement | (() => HTMLElement | null);
+
 export interface ExportPanel {
-  open(scope: ExportScope, opener?: HTMLElement): void;
+  open(scope: ExportScope, opener?: Opener): void;
   close(): void;
   isOpen(): boolean;
   paint(latest: Settings): void;
@@ -73,7 +87,9 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
   };
 
   let scope: ExportScope | null = null;
-  let returnTo: HTMLElement | null = null;
+  let returnTo: Opener | null = null;
+  /** Which count is current, so a slow one never overwrites a newer title. */
+  let counting = 0;
 
   paint(settings);
   void gateIncognito();
@@ -125,6 +141,27 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
   function persist(patch: Partial<Settings>): void {
     settings = { ...settings, ...patch };
     void saveSettings(adapter, patch);
+    void recount();
+  }
+
+  /** What the export would write, after recovery and the filters: the same steps as `run`. */
+  function filtered(taken: Session, now: number): ReturnType<typeof applyFilters> & { recovered: number } {
+    // Recovery runs before the filters, never after: a suspender's page reads
+    // as an extension page, which "web pages only" would drop. ADR-023.
+    const { session: real, recovered } = settings.recoverSuspended ? unsuspendSession(taken) : { session: taken, recovered: 0 };
+    return { ...applyFilters(real, settings, { now }), recovered };
+  }
+
+  async function recount(): Promise<void> {
+    const current = scope;
+    if (!current || ui.panel.hidden) return;
+    const mine = (counting += 1);
+    try {
+      const { session } = filtered(await current.session(), Date.now());
+      if (mine === counting && scope === current) ui.title.textContent = current.title(countSession(session).tabs);
+    } catch {
+      /* the title keeps the count before the filters; Export says what went wrong */
+    }
   }
 
   function paint(latest: Settings): void {
@@ -163,18 +200,19 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
   function open(next: ExportScope, opener?: HTMLElement): void {
     scope = next;
     returnTo = opener ?? null;
-    ui.title.textContent = next.title;
+    ui.title.textContent = next.title(next.tabs);
     ui.panel.hidden = false;
     ui.toggle.setAttribute("aria-expanded", "true");
     ui.format.focus({ preventScroll: true });
     ui.panel.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    void recount();
   }
 
   function close(): void {
     if (ui.panel.hidden) return;
     ui.panel.hidden = true;
     ui.toggle.setAttribute("aria-expanded", "false");
-    const back = returnTo;
+    const back = typeof returnTo === "function" ? returnTo() : returnTo;
     returnTo = null;
     if (back?.isConnected) back.focus({ preventScroll: true });
   }
@@ -189,11 +227,7 @@ export function initExportPanel(adapter: BrowserAdapter, initial: Settings, hook
     button.textContent = t("working");
     try {
       const when = new Date();
-      const taken = await scope.session();
-      // Recovery runs before the filters, never after: a suspender's page reads
-      // as an extension page, which "web pages only" would drop. ADR-023.
-      const { session: real, recovered } = settings.recoverSuspended ? unsuspendSession(taken) : { session: taken, recovered: 0 };
-      const { session, removed } = applyFilters(real, settings, { now: when.getTime() });
+      const { session, removed, recovered } = filtered(await scope.session(), when.getTime());
       const counts = countSession(session);
       if (counts.tabs === 0) {
         hooks.say({

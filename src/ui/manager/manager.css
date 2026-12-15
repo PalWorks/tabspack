@@ -331,12 +331,14 @@ hr.div {
   transform: rotate(90deg);
 }
 
+/* A 40 px square to click, drawn 32 wide: the side margins give back the difference. */
 .ck-hit {
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
+  width: 40px;
   height: 40px;
+  margin: 0 -4px;
   cursor: pointer;
 }
 
@@ -1043,6 +1045,29 @@ hr.div {
 
 .fb-close:hover {
   background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* A standing error, folded beside the choice: small in look, 40 px to press. */
+.fb-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-pill);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fb-chip:hover {
+  background: color-mix(in srgb, var(--danger) 18%, var(--danger-soft));
 }
 
 .fbar[data-tone="selection"] :focus-visible {
