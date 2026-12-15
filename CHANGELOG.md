@@ -8,6 +8,9 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ### Fixed
 
+- **The popup lists only tabs it can open** (2026-12-15T13:02:28+00:00, T-727). Another device's blank tabs, browser pages and TabsPack's own pages no longer take places among its first four tabs, where a click could only say it could not open them; the tab count counts what is listed
+- **A browser that was never approved says so** (2026-12-15T13:02:28+00:00, T-720). A device on the account with no record, such as one left from before Start fresh or one still waiting, said "has not sent its tabs yet"; Sessions and the popup now say "Not approved yet. Open TabsPack on it, then press Approve here when its number shows", and Settings says "Waiting for approval"
+- **The page footer follows sync** (2026-12-15T13:02:28+00:00, T-721). With sync on it reads "Your tabs are encrypted on this device before they sync." instead of "Your tabs stay on this device unless you turn on sync."
 - **Escape closes the naming card in the popup** (2026-12-15T12:32:50+00:00, T-724). In the popup focus starts on the page, not in the card, so Escape did nothing and the card came back next time. Escape now closes it whenever focus is on the page or in the card. Found in the live check of MANUAL-CHECKS row 10
 - **One tab on its way reads as one** (2026-12-15T12:32:50+00:00, T-723). Moving a single tab to another device said "1 tab on their way ... They arrive"; it now says "1 tab on its way ... It arrives when that browser next syncs"
 - **The hands-on checks, run live** (2026-12-15T12:32:50+00:00). MANUAL-CHECKS rows 4, 7, 10, 11, 12, 13 and 14 were driven in Chrome against the deployed sync worker, relay and website with real emailed codes; results in its Table M1 and Table M3. Firefox prompts, Edge, a screen reader and the delivered support email remain for a person

@@ -731,7 +731,9 @@ export function initSyncPanel(adapter: BrowserAdapter, bar: FeedbackBar, hooks: 
         ? t("syncCantRead")
         : row.syncedAt
           ? t("syncedWhen", ago(row.syncedAt))
-          : t("syncedNotYet");
+          : row.read === "empty" && !row.self
+            ? t("syncWaitingShort")
+            : t("syncedNotYet");
     words.appendChild(el("span", { class: "set-desc", text: meta }));
     item.appendChild(words);
 

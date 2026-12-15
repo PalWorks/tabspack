@@ -20,6 +20,9 @@
   "trustLine": {
     "message": "Your tabs stay on this device unless you turn on sync."
   },
+  "trustLineSynced": {
+    "message": "Your tabs are encrypted on this device before they sync."
+  },
   "managerTitle": {
     "message": "TabsPack"
   },
@@ -933,6 +936,12 @@
   },
   "syncLoadingTabs": {
     "message": "Reading tabs"
+  },
+  "syncDeviceWaiting": {
+    "message": "Not approved yet. Open TabsPack on it, then press Approve here when its number shows."
+  },
+  "syncWaitingShort": {
+    "message": "Waiting for approval"
   },
   "syncDeviceEmpty": {
     "message": "This device has not sent its tabs yet."

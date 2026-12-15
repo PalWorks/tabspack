@@ -634,7 +634,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     if (profile.state === "loading" && profile.windows.length === 0) return t("syncLoadingTabs");
     if (profile.state === "unreadable") return t("syncCantRead");
     if (profile.state === "rolled_back") return t("syncRolledBack");
-    if (profile.state === "empty") return t("syncDeviceEmpty");
+    if (profile.state === "empty") return t(profile.self ? "syncDeviceEmpty" : "syncDeviceWaiting");
     if (profile.state === "error" && profile.windows.length === 0) return profile.error ?? t("syncErrServer");
     const parts = [windowsPhrase(profile.windows.length), tabsPhrase(tabs)];
     if (!profile.self && profile.updatedAt) parts.push(t("syncedAgo", ago(profile.updatedAt)));

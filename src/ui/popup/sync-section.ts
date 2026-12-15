@@ -52,7 +52,7 @@ import { ago, clock, errorText, joinWords, renderJoinRequests, tabAvatar } from 
 import { tabs as tabsPhrase } from "../shared/wording.js";
 import { browserMark, computerIcon, stroke } from "../manager/sessions-icons.js";
 import { hostOf, initialsOf, pickFromSession, recovered, sessionWindows, tintOf, type TabView } from "../manager/sessions-model.js";
-import { FIRST_TABS, hubLine, initialOf, type HubLine } from "./hub-model.js";
+import { FIRST_TABS, hubLine, initialOf, worthListing, type HubLine } from "./hub-model.js";
 
 /** How often a waiting browser asks whether it was approved, while the popup is open. */
 const POLL_MS = 3000;
@@ -319,7 +319,7 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
     const result = await openDevice(adapter, transport, device.deviceId).catch(() => null);
     if (!result) loaded.set(device.deviceId, { state: "note", text: t("syncErrServer") });
     else if (result.ok) {
-      const tabs = sessionWindows(result.session, device.deviceId).flatMap((win) => win.tabs);
+      const tabs = sessionWindows(result.session, device.deviceId).flatMap((win) => win.tabs).filter((tab) => worthListing(tab.realUrl));
       loaded.set(device.deviceId, { state: "ok", session: result.session, tabs });
       if (!opened && tabs.length > 0) {
         opened = true;
@@ -394,7 +394,8 @@ export function initSyncSection(adapter: BrowserAdapter, hooks: HubHooks): void 
     const got = loaded.get(device.deviceId);
     if (device.read === "unreadable") return note(body, t("syncCantReadHint"));
     if (device.read === "rolled_back") return note(body, t("syncRolledBack"));
-    if (device.read === "empty") return note(body, t("syncDeviceEmpty"));
+    // No record and no readable label: a browser that signed in but never got the key, such as one left from before Start fresh.
+    if (device.read === "empty") return note(body, t("syncDeviceWaiting"));
     if (!got) return note(body, error ? errorText(error, cache?.fetchedAt ?? null) : t("syncLoadingTabs"));
     if (got.state === "loading") return note(body, t("syncLoadingTabs"));
     if (got.state === "note") return note(body, got.text);

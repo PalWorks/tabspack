@@ -12,7 +12,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hubLine, initialOf, type HubInput } from "../../src/ui/popup/hub-model.js";
+import { hubLine, initialOf, worthListing, type HubInput } from "../../src/ui/popup/hub-model.js";
 
 const base: HubInput = { status: "ready", refreshing: false, error: null, fetchedAt: 1_000, lastUploadAt: 2_000, devices: 4 };
 
@@ -43,4 +43,11 @@ test("the account's letter is the email's first letter or digit", () => {
   assert.equal(initialOf("_9lives@example.com"), "9");
   assert.equal(initialOf("élodie@example.com"), "É");
   assert.equal(initialOf(""), "?");
+});
+
+test("the popup lists only pages this browser can open", () => {
+  for (const url of ["https://example.com/", "http://localhost:3000/", "file:///home/me/notes.html"]) assert.equal(worthListing(url), true, url);
+  for (const url of ["about:blank", "ABOUT:BLANK", "chrome://newtab/", "chrome-extension://abc/manager.html", "edge://settings", "about:config", ""]) {
+    assert.equal(worthListing(url), false, url);
+  }
 });
