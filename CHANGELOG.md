@@ -8,6 +8,7 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ### Fixed
 
+- **The bar after Open counts only the tabs really left asleep** (2026-12-16T14:54:36+00:00). It said "Opened 5 tabs asleep in 1 window" when the browser had loaded the tab in front and the pinned tab, leaving 3 asleep. It now reads "Opened 5 tabs in 1 window, 3 asleep" from the browser's own recount, "Opened 5 tabs asleep in 1 window" only when all are, and "Opened 5 tabs in 1 window" when none are. Found by the Chromium matrix with `--grant-groups`; the matrix now checks the bar's count against the browser in all three forms.
 - **The Chrome and Edge matrix runs on the redesigned pages** (2026-12-16T14:39:10+00:00, T-507). `scripts/matrix.mjs` drove the pre-redesign popup and manager; it now exports, copies, imports, restores and snapshots through the current Sessions page, gives headless Chrome a 1920x1080 screen so window bounds survive, and turns on developer mode in Edge 158's test profile so the unpacked build stays enabled after a relaunch. Chromium, Chrome and Edge: 25 passed, 3 skipped (two group rows without `--grant-groups`, and the unload setting that ADR-058 removed), 0 failed.
 
 ## [1.3.0] - 2026-12-16

@@ -59,6 +59,20 @@ export function ageLine(report: StalenessReport): string {
   return `${t("ageLabel")}: ${parts.join(" · ")}`;
 }
 
+/**
+ * "Opened 5 tabs in 1 window, 3 asleep": the bar after Open. The asleep count is
+ * the browser's own recount (`report.discarded`), because the tab in front and
+ * pinned tabs load whatever the restore asked, and the bar must not claim more
+ * tabs asleep than the browser shows. "Opened 5 tabs asleep" only when all are.
+ */
+export function openedLine(restored: number, windowCount: number, asleep: number): string {
+  const tabsText = tabs(restored);
+  const windowsText = windows(Math.max(1, windowCount));
+  if (asleep >= restored) return t("openedAsleep", tabsText, windowsText);
+  if (asleep <= 0) return t("openedAwake", tabsText, windowsText);
+  return t("openedSomeAsleep", tabsText, windowsText, String(asleep));
+}
+
 export function restoreHeadline(summary: RestoreSummary): string {
   if (summary.headline === "failed") return t("restoreFailedHeadline");
   if (summary.headline === "nothing") return t("restoreNothingHeadline");

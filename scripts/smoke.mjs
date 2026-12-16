@@ -726,13 +726,21 @@ try {
   await waitBar("success", /^Undone$/);
   check("Undo closes the windows Open made", (await windowCount()) === windowsBefore, `${windowsBefore} then ${await windowCount()}`);
 
+  /*
+   * The bar after Open: "Opened N tabs asleep in W windows" when the browser left
+   * every tab asleep, "Opened N tabs in W windows, K asleep" when it loaded some
+   * (the tab in front, pinned tabs), "Opened N tabs in W windows" when none slept.
+   * The matrix checks K against the browser; here any of the three is right.
+   */
+  const openedLine = (n, win, tail = "") =>
+    new RegExp(`^Opened ${n} tabs? (asleep in ${win}|in ${win}(, \\d+ asleep)?)${tail}$`);
   /* T-722 audit: Open on a session whose tabs are already open says so in grey, with a way out. */
   const windowIds = () => worker.evaluate(async () => (await chrome.windows.getAll({})).map((win) => win.id));
   const keepWindows = await windowIds();
   const onetabRow = manager.locator("#saved .session-row", { hasText: "onetab" });
   await onetabRow.hover();
   await onetabRow.getByRole("button", { name: "Open onetab" }).click();
-  await waitBar("success", /^Opened 5 tabs asleep in \d windows?$/, 30_000);
+  await waitBar("success", openedLine(5, "\\d windows?"), 30_000);
   await onetabRow.hover();
   await onetabRow.getByRole("button", { name: "Open onetab" }).click();
   await waitBar("neutral", /^All 5 tabs are already open$/, 30_000);
@@ -747,13 +755,13 @@ try {
   }, keepWindows);
   await onetabRow.hover();
   await onetabRow.getByRole("button", { name: "Open onetab" }).click();
-  await waitBar("success", /^Opened 1 tab asleep in 1 window; 4 were already open$/, 30_000);
+  await waitBar("success", openedLine(1, "1 window", "; 4 were already open"), 30_000);
   check("a partial Open says how many were already open", true, (await barState()).text);
   const tooLabel = await manager.$$eval("#feedback-bar .fb-btn", (nodes) => nodes.map((node) => node.textContent.trim()));
   check("and offers Open those too", tooLabel.includes("Open those too"), tooLabel.join(", "));
   const beforeToo = await windowCount();
   await manager.locator("#feedback-bar .fb-btn", { hasText: "Open those too" }).click();
-  await waitBar("success", /^Opened 4 tabs asleep in \d windows?$/, 30_000);
+  await waitBar("success", openedLine(4, "\\d windows?"), 30_000);
   check("Open those too opens exactly those, in new windows", (await windowCount()) > beforeToo);
   await worker.evaluate(async (keep) => {
     for (const win of await chrome.windows.getAll({})) if (!keep.includes(win.id)) await chrome.windows.remove(win.id);
@@ -1093,7 +1101,7 @@ try {
   await manager.screenshot({ path: path.join(shots, "sessions-recovery.png"), fullPage: true });
   const beforeOffer = await windowCount();
   await manager.click("#recovery-offer .btn-primary");
-  await waitBar("success", /^Opened 12 tabs asleep in 1 window$/, 30_000);
+  await waitBar("success", openedLine(12, "1 window"), 30_000);
   check("Open on the offer opens the missing tabs, asleep, and says so", (await windowCount()) === beforeOffer + 1);
   const offerGone = await worker.evaluate(async () => (await chrome.storage.local.get("recoveryOffer")).recoveryOffer ?? null);
   check("acting on the offer clears it", offerGone === null, JSON.stringify(offerGone));

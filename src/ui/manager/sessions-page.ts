@@ -57,7 +57,7 @@ import { plural, t } from "../shared/i18n.js";
 import { initNotifier } from "../shared/notify.js";
 import { renderIssues, renderRestoreReport } from "../shared/report-view.js";
 import { ago, errorText, tabAvatar } from "../shared/sync-view.js";
-import { tabs as tabsPhrase, windows as windowsPhrase } from "../shared/wording.js";
+import { openedLine, tabs as tabsPhrase, windows as windowsPhrase } from "../shared/wording.js";
 import { initExportPanel, type ExportScope } from "./export-panel.js";
 import { initFeedbackBar, type Feedback } from "./feedback-bar.js";
 import { decorateDialogClose, linesInto, showDetails, showDuplicates, type DuplicatesChoice } from "./sessions-dialogs.js";
@@ -1633,7 +1633,7 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     hooks.rating.used("restore");
     void track(adapter, "session_restored", { tabs: bucket(report.restored) });
     notify.done("import", report.restored, t("badgeRestored", tabsPhrase(report.restored)));
-    const opened = skipped > 0 ? t("openPartial", tabsPhrase(report.restored), String(skipped)) : t("openedAsleep", tabsPhrase(report.restored), windowsPhrase(Math.max(1, report.windows)));
+    const opened = skipped > 0 ? t("openPartial", tabsPhrase(report.restored), String(skipped)) : openedLine(report.restored, report.windows, report.discarded);
     const text = dup > 0 ? t("openedAlsoOpen", opened, plural(dup, "alreadyOpen")) : opened;
     if (skipped > 0) {
       say({ tone: "error", text, details, undo, ...(anyway ? { action: anyway } : {}) });

@@ -317,6 +317,15 @@ async function waitForBar(page, pattern, ms) {
 /** A file into Saved through the Import icon's file input, as the Sessions page takes it. */
 const importFile = (page, filePath) => page.setInputFiles("#import-input", filePath);
 
+/** The asleep count the bar claims after Open, or -1 when it is not an Open line. */
+function barAsleep(text) {
+  const all = /^Opened (\d+) tabs? asleep/.exec(text);
+  if (all) return Number(all[1]);
+  const some = /^Opened \d+ tabs? in \d+ windows?, (\d+) asleep/.exec(text);
+  if (some) return Number(some[1]);
+  return /^Opened \d+ tabs? in \d+ windows?/.test(text) ? 0 : -1;
+}
+
 /** Presses Open on a Saved row by its name: it opens at once, asleep (ADR-057). */
 const openSaved = (page, name) => page.click(`#saved .session-row button[aria-label="Open ${name}"]`);
 
@@ -463,7 +472,7 @@ row(
 const windowsBefore = await rig.worker(async () => (await chrome.windows.getAll({})).length);
 await openSaved(manager, "Matrix pack");
 const restoreReport = await waitForBar(manager, /^Opened \d+ tabs?|could not open|already open/i, 120_000);
-row("restore reports its outcome", /^Opened \d+ tabs? asleep/.test(restoreReport), restoreReport.slice(0, 120));
+row("restore reports its outcome", /^Opened \d+ tabs?( asleep| in \d+ windows?)/.test(restoreReport), restoreReport.slice(0, 120));
 
 /*
  * The report appears when the engine has finished asking, which is a moment
@@ -536,7 +545,8 @@ row(
 /*
  * The full report ("N left asleep") is behind the bar's Details button, which is
  * there only when the restore has notes; otherwise the bar's own words are the
- * report, and "Opened N tabs asleep" claims all N.
+ * report: "Opened N tabs asleep" when all N are, "Opened N tabs in W windows,
+ * K asleep" when some loaded, and "Opened N tabs in W windows" when none slept.
  */
 let reportedUnloaded = -1;
 let reportSource = "bar";
@@ -552,7 +562,7 @@ if ((await detailsButton.count()) > 0) {
   }
   await manager.keyboard.press("Escape");
 }
-if (reportSource === "bar") reportedUnloaded = Number(/^Opened (\d+) tabs? asleep/.exec(restoreReport)?.[1] ?? "-1");
+if (reportSource === "bar") reportedUnloaded = barAsleep(restoreReport);
 row(
   "the report's unloaded count is what the browser actually shows",
   reportedUnloaded === unloaded.length,

@@ -412,7 +412,7 @@ try {
 
   await openSaved("Matrix pack");
   const restoreReport = await waitForBar(/^Opened \d+ tabs?|could not open/, 30);
-  row("Open reports its outcome, asleep", /^Opened \d+ tabs? asleep/.test(restoreReport), restoreReport.slice(0, 120));
+  row("Open reports its outcome, asleep", /^Opened \d+ tabs?( asleep| in \d+ windows?)/.test(restoreReport), restoreReport.slice(0, 120));
 
   /*
    * The report appears the moment the engine has finished asking, which is a
