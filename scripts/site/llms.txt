@@ -52,6 +52,16 @@ after a crash or after a tab suspender extension is removed.
   profile, recent sessions and saved ones; tick tabs anywhere to save, export,
   or copy and move them between windows and devices. Restored tabs always open
   asleep.
+- Coming in version 1.4 (merged in the source, not yet in the stores, which
+  ship 1.3.0): automatic tab sleep, off by default, using the browser's own
+  sleep after a time the user chooses (15 minutes to a day, or custom); it
+  never sleeps the tab in front, pinned tabs (a setting), tabs playing sound,
+  tabs kept awake or never-sleep sites, and a sleeping tab reloads when the
+  user returns. And Sort this window from the popup: by site, by title or in
+  the user's own site order, only the window in front, with Undo for 30
+  seconds, tab groups kept and optional closing of duplicates. Both have
+  keyboard commands and right-click items. They add the `contextMenus`
+  permission on Chrome and Edge, `menus` on Firefox, with no install warning.
 - Reference reader and writer on npm: `npm install tabspack`, with `read`,
   `write`, `validate` and the JSON Schema, compiled from the extension's source.
 
@@ -93,10 +103,10 @@ CSV. The interface states what each lossy format discards before it is chosen.
 
 - [Home](https://palworks.github.io/tabspack/): what it does, how it works, the privacy position, formats.
 - [Pricing](https://palworks.github.io/tabspack/pricing/): free, and why.
-- [FAQ](https://palworks.github.io/tabspack/faq/): nineteen questions answered in full.
+- [FAQ](https://palworks.github.io/tabspack/faq/): twenty-one questions answered in full.
 - [About us](https://palworks.github.io/tabspack/about/): who builds it and what it refuses to do.
 - [Contact us](https://palworks.github.io/tabspack/contact/): support@palworks.ai, the in-extension form, GitHub issues.
-- [Privacy policy](https://palworks.github.io/tabspack/privacy/): version 1.2.
+- [Privacy policy](https://palworks.github.io/tabspack/privacy/): version 1.12.
 - [Terms of use](https://palworks.github.io/tabspack/terms/)
 - [Security](https://palworks.github.io/tabspack/security/): disclosure process and the design decisions behind the attack surface.
 - [Cookie notice](https://palworks.github.io/tabspack/cookies/): there are none.

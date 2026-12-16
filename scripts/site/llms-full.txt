@@ -63,6 +63,29 @@ change them; the extension reads back whatever the browser accepted.
   never fetched.
 - The time a tab was last used, where the browser supplies it.
 
+## Automatic tab sleep and Sort this window, coming in version 1.4
+
+These are merged in the source but not yet in the stores, which ship 1.3.0.
+Privacy policy 1.12 covers them.
+
+- Automatic tab sleep is off by default. When turned on, it puts a tab to sleep
+  with the browser's own sleep (discard) after a time the user chooses, from 15
+  minutes to a day, or a custom time. It never sleeps the tab in front, pinned
+  tabs (a setting), tabs playing sound, tabs the user keeps awake or sites on
+  the never-sleep list. The popup says when the current tab will sleep or why it
+  stays awake. There are keyboard commands and right-click items. A sleeping tab
+  reloads when the user returns, and anything typed and not saved is lost. It
+  works on Chrome, Edge and Firefox.
+- Sort this window, from the popup: by site, by title or in the user's own site
+  order. It sorts only the window in front, keeps tab groups, and has Undo for
+  30 seconds. Closing duplicates while sorting is optional, and Undo restores
+  them. There are keyboard commands and a right-click item.
+- Both add the `contextMenus` permission on Chrome and Edge and `menus` on
+  Firefox, for the right-click items, with no install warning. Their only
+  network effect is anonymous usage counts (`sleep_used`, `sleep_auto`,
+  `sleep_toggled`, `sort_used`, and the names of the new `sleep_*` and
+  `sort_*` settings), and only while usage counts are on.
+
 ## Tab age
 
 TabsPack reports how old the tabs in scope are, in bands, from the last-used
@@ -154,6 +177,9 @@ authenticate as the user anywhere.
 - `alarms` (required, from 1.1.0): wake the background worker to update the
   recovery copy, take automatic saves, and, while signed in to sync, check for
   tabs copied or moved to this device.
+- `contextMenus` on Chrome and Edge, `menus` on Firefox (required, coming in
+  version 1.4): the right-click items for sleeping tabs and sorting a window.
+  They act only on the user's click.
 - `downloads` (required): write the export file without a save dialog each time.
 - `tabGroups` (optional): read and restore a tab group's title, colour and
   collapsed state. Requested from a button in the interface, before an export,
