@@ -91,6 +91,8 @@ In scope since 1.3.0, under ADR-051 and [docs/SYNC.md](docs/SYNC.md): optional e
 
 In scope since 1.3.0, under ADR-056 to ADR-061 (added 2026-12-15T02:57:44+00:00): one Sessions page for open, recent and saved sessions; copying and moving tabs between windows and between the person's own devices through an encrypted inbox; computer and profile names; always-on saving; support attachments. Agreed for later, in its own pull request: sync billing (a trial, then paid). Both are rows in [docs/ROADMAP.md](docs/ROADMAP.md) Table R1.
 
+In scope since 1.4.0, under ADR-068 to ADR-070 (added 2026-12-16T17:35:23+00:00): tab care. Unused tabs put to sleep on a schedule the person sets, with the browser's own discard only, off by default, no host permission and no page script; and, as the next release, a one-click sort of the current window with Undo. FR-519 to FR-526. Plan: [docs/plans/auto-sleep.md](docs/plans/auto-sleep.md).
+
 Out of scope for v1, in roughly the order it might arrive later: automatic scheduled saves, crash and last session recovery, duplicate detection across snapshots, workspace management, sharing links, accounts and encryption for anything other than sync, digital signatures, a native app, a CLI, editor and chat integrations, AI features of any kind.
 
 Out of scope permanently: cookies, session tokens, form state, local storage or anything else that would make an export file a credential.
@@ -206,6 +208,15 @@ The contract is [docs/SYNC.md](docs/SYNC.md). Added 2026-12-13T14:51:35+00:00 fo
 | FR-516 | Each browser profile is asked once for its computer and profile names, kept inside the encrypted label; renaming a computer reaches its other profiles. ADR-059 |
 | FR-517 | The recovery copy, suspender recovery and opening asleep are always on; automatic saves are always on at 5, 15, 30 minutes (default), an hour, a day, a week or a custom interval. ADR-058 |
 | FR-518 | Support takes a subject, a required email and up to 3 attachments typed by their bytes in both the extension and the relay, with JPEG and PNG metadata stripped and nothing stored. ADR-061 |
+| FR-519 | Auto sleep: a tab not used for a chosen time (15 minutes to a day, or 1 minute to 7 days custom; 1 hour default) is put to sleep with the browser's own discard; off by default on every install; at most 20 tabs per check. ADR-068 |
+| FR-520 | Auto sleep never sleeps the active tab, a browser page, a tab with no committed address, a pinned tab (setting, on by default), a tab playing sound, a tab marked keep awake, or a tab on the never-sleep list; the person's own Sleep actions skip only the protections named in ADR-068's strength table. ADR-068 |
+| FR-521 | The popup shows one line saying when the current tab will sleep or why it stays awake, with a one-tap fix where one exists, and Sleep now, Sleep other tabs, Keep this tab awake and Pause behind More. ADR-068 |
+| FR-522 | Keyboard commands and a right-click menu to sleep this tab, other tabs, tabs to the right and other windows, and to keep a tab awake or never sleep a site. The menu ships only if its permission adds no install warning. ADR-069 |
+| FR-523 | Keep at least N tabs awake in each window, sleep a tab group when it is collapsed, and Sleep this window on the Sessions page. ADR-068 |
+| FR-524 | Sort this window by site, by title, or by the person's own site order, stable, current window only, pinned tabs untouched unless asked, groups kept. ADR-070 |
+| FR-525 | Sort has Undo for 30 seconds, reports any tab it could not place, and can close duplicates while sorting (off by default), reopening them in place on Undo. ADR-070 |
+| FR-526 | Usage counts for sleep and sort, under ADR-063's allow lists, with no address, host or title. ADR-068 |
+
 
 ## 11. Non functional requirements
 
@@ -241,6 +252,7 @@ Each is measurable and each becomes a test. The v0.9 targets for startup and mem
 | `favicon` | Required on Chrome and Edge only, since 1.3.x (Unreleased). Not declared on Firefox | Lets the Sessions page show a tab's icon from the browser's own local cache, at the extension's own address, with no network request. Firefox shows letter avatars instead. [Unverified] No install or update warning is believed to be shown; to be measured as `alarms` was. ADR-055 |
 | `downloads` | Required | Write the export file |
 | `tabGroups` | Optional, requested on first use | Chrome shows an update warning for newly added required permissions. Requesting at first use avoids it |
+| `contextMenus` (Chrome, Edge) / `menus` (Firefox) | Required, from 1.4.0 only if measured to add no install or update warning (gate P3) | The right-click items to sleep a tab, other tabs, keep a tab awake and never sleep a site. ADR-069 |
 | `offscreen` | Never | Not needed. The background writes a file through a data URL on Chromium and a blob URL on Gecko, and the clipboard is only ever written from a page: ADR-021 supersedes ADR-015 |
 | `https://tabspack-support.palworks.ai/*` | Optional host, requested when the user presses Send in the Support pane, since 1.0.0 | Delivers a support message the user wrote and read. ADR-039 |
 | `https://tabspack-sync.palworks.ai/*` | Optional host, requested when the user presses Sign in for sync, since 1.3.0 | Signs in by emailed code and stores this device's encrypted copy of its open tabs, and reads the other devices' encrypted copies. Nothing readable leaves the machine. ADR-051 |
