@@ -25,6 +25,7 @@ import { initThemeSwitch } from "../shared/theme-switch.js";
 import { tabs as tabsPhrase } from "../shared/wording.js";
 import { recovered, stampOf } from "../manager/sessions-model.js";
 import { initSleepLine } from "./sleep-line.js";
+import { initSortRow } from "./sort-row.js";
 import { initSyncSection } from "./sync-section.js";
 
 const adapter = realAdapter;
@@ -80,6 +81,8 @@ async function start(): Promise<void> {
 
   // ADR-068: when the tab in front will sleep, or why it stays awake.
   initSleepLine(adapter, (tone, text) => (tone === "success" ? renderSuccess(ui.report, text) : renderError(ui.report, text)));
+  // ADR-070: Sort tabs, with Undo for 30 seconds.
+  initSortRow(adapter, (tone, text) => (tone === "success" ? renderSuccess(ui.report, text) : renderError(ui.report, text)));
 
   // A start that lost tabs, B-102. The manager holds the offer and the preview.
   void readOffer(adapter).then((offer) => {

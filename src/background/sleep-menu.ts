@@ -21,6 +21,7 @@ import {
   toggleKeepAwake,
   type SleepScope,
 } from "../core/sleep-run.js";
+import { applySort, undoSort, type SortOutcome } from "../core/sort-run.js";
 
 export const SLEEP_COMMANDS = ["sleep-tab", "sleep-others", "sleep-right", "sleep-other-windows", "keep-awake"] as const;
 
@@ -29,7 +30,36 @@ const MENU = {
   sleepOthers: "sleep-others",
   keepAwake: "keep-awake",
   neverSite: "never-site",
+  sortWindow: "sort-window",
 } as const;
+
+export const SORT_COMMANDS = ["sort-window", "undo-sort"] as const;
+
+/** Sort this window, or Undo, from the keyboard or a right-click: ADR-070. */
+export async function runSortAction(
+  adapter: BrowserAdapter,
+  action: (typeof SORT_COMMANDS)[number],
+  via: "command" | "menu",
+  target?: MenuTarget,
+): Promise<SleepOutcome> {
+  let outcome: SortOutcome;
+  if (action === "undo-sort") {
+    outcome = await undoSort(adapter);
+  } else {
+    const tab = await resolve(adapter, target);
+    if (!tab) return { tabs: 0, detail: adapter.getMessage("sortExpired") };
+    outcome = await applySort(adapter, tab.windowId);
+    if (outcome.ok) void track(adapter, "sort_used", { via });
+  }
+  if (!outcome.ok) {
+    return { tabs: 0, detail: outcome.reason === "busy" ? adapter.getMessage("sortBusy") : adapter.getMessage("sortExpired") };
+  }
+  const count = String(outcome.result.moved);
+  return {
+    tabs: outcome.result.moved,
+    detail: action === "undo-sort" ? adapter.getMessage("sortUndone") : adapter.getMessage("sortDone", [count]),
+  };
+}
 
 export interface SleepOutcome {
   tabs: number;
@@ -84,6 +114,7 @@ export async function installMenu(adapter: BrowserAdapter): Promise<void> {
     { id: MENU.sleepOthers, title: adapter.getMessage("sleepOthers"), contexts },
     { id: MENU.keepAwake, title: adapter.getMessage("sleepKeepThis"), type: "checkbox", checked: false, contexts },
     { id: MENU.neverSite, title: adapter.getMessage("menuNeverSiteAny"), type: "checkbox", checked: false, contexts },
+    { id: MENU.sortWindow, title: adapter.getMessage("menuSortWindow"), contexts },
   ]);
   await refreshMenu(adapter);
 }
@@ -115,6 +146,7 @@ export async function onMenuClicked(adapter: BrowserAdapter, id: string, checked
   if (id === MENU.sleepTab) return await runSleepAction(adapter, "sleep-tab", "menu", target);
   if (id === MENU.sleepOthers) return await runSleepAction(adapter, "sleep-others", "menu", target);
   if (id === MENU.keepAwake) return await runSleepAction(adapter, "keep-awake", "menu", target);
+  if (id === MENU.sortWindow) return await runSortAction(adapter, "sort-window", "menu", target);
   if (id === MENU.neverSite) {
     const tab = await resolve(adapter, target);
     if (!tab) return null;

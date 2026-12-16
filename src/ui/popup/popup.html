@@ -79,6 +79,18 @@
           </div>
         </details>
       </div>
+      <div class="sort-row">
+        <button id="sort-tabs" class="btn btn-secondary" type="button" data-i18n="sortTabs">Sort tabs</button>
+        <select id="sort-mode" data-i18n-attr="aria-label:sortBy">
+          <option value="site" data-i18n="sortModeSite">By site</option>
+          <option value="title" data-i18n="sortModeTitle">By title</option>
+          <option value="custom" data-i18n="sortModeCustom">Keep my site order</option>
+        </select>
+      </div>
+      <div id="sort-result" class="sort-result" role="status" aria-live="polite" hidden>
+        <p id="sort-text" class="sort-text"></p>
+        <button id="sort-undo" class="btn btn-text" type="button" data-i18n="sortUndo">Undo</button>
+      </div>
       <div id="report" class="report" role="status" aria-live="polite"></div>
 
       <section id="sync" class="hub" aria-labelledby="sync-heading" hidden>

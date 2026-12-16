@@ -14,7 +14,7 @@ import { collectSession } from "../core/collect.js";
 import { loadSettings } from "../core/settings.js";
 import { countSession } from "../types/session.js";
 import { saveFromBackground } from "./save-file.js";
-import { SLEEP_COMMANDS, runSleepAction } from "./sleep-menu.js";
+import { SLEEP_COMMANDS, SORT_COMMANDS, runSleepAction, runSortAction } from "./sleep-menu.js";
 
 export const COMMANDS = {
   exportAll: "export-all-windows",
@@ -37,6 +37,12 @@ export async function runCommand(adapter: BrowserAdapter, command: string): Prom
   const sleepCommand = (SLEEP_COMMANDS as readonly string[]).find((name) => name === command) as (typeof SLEEP_COMMANDS)[number] | undefined;
   if (sleepCommand) {
     const outcome = await runSleepAction(adapter, sleepCommand, "command");
+    return { ok: outcome.tabs > 0, command, tabs: outcome.tabs, detail: outcome.detail };
+  }
+  // ADR-070: sort this window, and its Undo.
+  const sortCommand = (SORT_COMMANDS as readonly string[]).find((name) => name === command) as (typeof SORT_COMMANDS)[number] | undefined;
+  if (sortCommand) {
+    const outcome = await runSortAction(adapter, sortCommand, "command");
     return { ok: outcome.tabs > 0, command, tabs: outcome.tabs, detail: outcome.detail };
   }
   const settings = await loadSettings(adapter);

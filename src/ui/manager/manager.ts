@@ -23,6 +23,7 @@ import { initTabs, type TabSet } from "../shared/tabs.js";
 import { initGroupsCallout } from "../shared/groups-callout.js";
 import { initSettingsPanel } from "./settings-panel.js";
 import { initSleepPanel, type SleepPanel } from "./sleep-panel.js";
+import { initSortPanel } from "./sort-panel.js";
 import { initSyncPanel, type SyncPanel } from "./sync-panel.js";
 import { syncStatus } from "../../core/sync/engine.js";
 import { initSupportPanel } from "./support-panel.js";
@@ -115,6 +116,7 @@ async function start(): Promise<void> {
   const recovery = initRecoveryPanel(adapter, settings, { open: (session, label) => sessions?.open(session, label) ?? Promise.resolve() });
   const settingsPanel = initSettingsPanel(adapter, settings, settingsBar);
   sleepPanel = initSleepPanel(adapter, settings, settingsBar);
+  const sortPanel = initSortPanel(adapter, settings, settingsBar);
   naming = initNamingCard(must<HTMLElement>("#naming-card"), adapter, {
     done: (saved) => {
       if (saved) sayHere({ tone: "success", text: t("namingSaved", saved.profile, saved.computer) });
@@ -151,6 +153,7 @@ async function start(): Promise<void> {
       themeSwitch(settings.theme);
       settingsPanel.paint(settings);
       sleepPanel?.paint(settings);
+      sortPanel.paint(settings);
       recovery.paint(settings);
       sessions?.paint(settings);
     })();

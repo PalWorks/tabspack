@@ -638,3 +638,34 @@ body.popup {
   width: 100%;
   min-height: 40px;
 }
+
+/* ADR-070: Sort tabs and the mode beside it, evenly split on a phone; the result line with Undo. */
+.sort-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sort-row > * {
+  flex: 1 1 0;
+  min-height: 40px;
+}
+
+.sort-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sort-result[hidden] {
+  display: none;
+}
+
+.sort-text {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-caption);
+}
+
+.sort-result .btn {
+  min-height: 40px;
+}

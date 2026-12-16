@@ -341,6 +341,48 @@
               </div>
             </section>
 
+            <section id="sorting" class="sec" aria-labelledby="sorting-title">
+              <div class="sechead"><h2 id="sorting-title" data-i18n="sortingTitle">Sorting</h2></div>
+              <div class="slist">
+                <div class="set">
+                  <div class="stx">
+                    <label class="set-label" for="sort-mode-setting" data-i18n="sortModeLabel">Sort tabs</label>
+                    <span class="set-desc" id="sort-mode-desc" data-i18n="sortModeHint">What Sort tabs in the popup does. Only the window in front is sorted, and Undo lasts 30 seconds.</span>
+                  </div>
+                  <select id="sort-mode-setting" aria-describedby="sort-mode-desc">
+                    <option value="site" data-i18n="sortModeSite">By site</option>
+                    <option value="title" data-i18n="sortModeTitle">By title</option>
+                    <option value="custom" data-i18n="sortModeCustom">Keep my site order</option>
+                  </select>
+                </div>
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" id="sort-inside-label" data-i18n="sortInsideLabel">Also sort inside each site</span>
+                    <span class="set-desc" id="sort-inside-desc" data-i18n="sortInsideHint">For Keep my site order: sites stay in your order, their tabs are sorted.</span>
+                  </div>
+                  <button id="sort-inside" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sort-inside-label" aria-describedby="sort-inside-desc"><span class="switch-thumb" aria-hidden="true"></span></button>
+                </div>
+                <div class="set">
+                  <div class="stx"><span class="set-label" id="sort-pinned-label" data-i18n="sortPinnedLabel">Sort pinned tabs too</span></div>
+                  <button id="sort-pinned" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sort-pinned-label"><span class="switch-thumb" aria-hidden="true"></span></button>
+                </div>
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" id="sort-groups-label" data-i18n="sortGroupsLabel">Order tab groups by name</span>
+                    <span class="set-desc" id="sort-groups-desc" data-i18n="sortGroupsHint">Groups first, by title; a number in front, like 1. Work, sorts first. Otherwise groups stay where they are.</span>
+                  </div>
+                  <button id="sort-groups" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sort-groups-label" aria-describedby="sort-groups-desc"><span class="switch-thumb" aria-hidden="true"></span></button>
+                </div>
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" id="sort-dupes-label" data-i18n="sortDupesLabel">Close duplicates while sorting</span>
+                    <span class="set-desc" id="sort-dupes-desc" data-i18n="sortDupesHint">Keeps the first copy. Undo reopens a closed tab with its address but not its history, scroll or typed text.</span>
+                  </div>
+                  <button id="sort-dupes" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sort-dupes-label" aria-describedby="sort-dupes-desc"><span class="switch-thumb" aria-hidden="true"></span></button>
+                </div>
+              </div>
+            </section>
+
             <section class="sec" aria-labelledby="usage-title">
               <div class="sechead"><h2 id="usage-title" data-i18n="aboutPrivacy">Privacy</h2></div>
               <div class="slist">
