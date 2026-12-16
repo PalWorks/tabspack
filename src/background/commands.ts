@@ -14,6 +14,7 @@ import { collectSession } from "../core/collect.js";
 import { loadSettings } from "../core/settings.js";
 import { countSession } from "../types/session.js";
 import { saveFromBackground } from "./save-file.js";
+import { SLEEP_COMMANDS, runSleepAction } from "./sleep-menu.js";
 
 export const COMMANDS = {
   exportAll: "export-all-windows",
@@ -32,6 +33,12 @@ export interface CommandOutcome {
 const MANAGER_PAGE = "manager.html";
 
 export async function runCommand(adapter: BrowserAdapter, command: string): Promise<CommandOutcome> {
+  // ADR-068: sleep from the keyboard, no default keys.
+  const sleepCommand = (SLEEP_COMMANDS as readonly string[]).find((name) => name === command) as (typeof SLEEP_COMMANDS)[number] | undefined;
+  if (sleepCommand) {
+    const outcome = await runSleepAction(adapter, sleepCommand, "command");
+    return { ok: outcome.tabs > 0, command, tabs: outcome.tabs, detail: outcome.detail };
+  }
   const settings = await loadSettings(adapter);
 
   if (command === COMMANDS.saveSnapshot) {

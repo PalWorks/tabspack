@@ -106,6 +106,8 @@ export interface FakeAdapter extends BrowserAdapter {
   permissionsRemovedListeners: (() => void)[];
   /** Scheduled alarms by name, as the worker left them. */
   alarms: Map<string, { delayInMinutes?: number; periodInMinutes?: number }>;
+  /** The right-click items as last set, ADR-069. */
+  menus: import("../../src/core/adapter/types.js").MenuItem[];
   restoredClosed: string[];
   /** `storage.session`: empty again after `restartBrowser()`. */
   sessionStore: Record<string, unknown>;
@@ -195,6 +197,7 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     storageListeners: [],
     permissionsRemovedListeners: [],
     alarms: new Map(),
+    menus: [],
     restoredClosed: [],
     dataCollectionAsked: [],
     sessionStore: {},
@@ -543,6 +546,16 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
     },
     async sessionSet(values: Record<string, unknown>) {
       Object.assign(adapter.sessionStore, values);
+    },
+    menuSupport() {
+      return { menus: true, tabContext: state.gecko === true };
+    },
+    async menusReplace(items) {
+      adapter.menus = items.map((item) => ({ ...item }));
+    },
+    async menusUpdate(id, props) {
+      const item = adapter.menus.find((m) => m.id === id);
+      if (item) Object.assign(item, props);
     },
     async alarmGet(name: string) {
       const found = adapter.alarms.get(name);

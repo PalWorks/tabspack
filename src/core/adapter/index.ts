@@ -8,6 +8,7 @@ import type {
   BadgeTone,
   BrowserAdapter,
   Capabilities,
+  MenuTarget,
   ClosedItem,
   CreateTabRequest,
   CreateWindowRequest,
@@ -568,6 +569,34 @@ export const realAdapter: BrowserAdapter = {
     await browser.storage.session?.set(values).catch(() => undefined);
   },
 
+  menuSupport() {
+    const api = browser.menus ?? browser.contextMenus;
+    return { menus: typeof api?.create === "function", tabContext: typeof browser.menus?.ContextType?.["TAB"] === "string" };
+  },
+
+  async menusReplace(items) {
+    const api = browser.menus ?? browser.contextMenus;
+    if (!api) return;
+    await api.removeAll();
+    const tabContext = typeof browser.menus?.ContextType?.["TAB"] === "string";
+    for (const item of items) {
+      const contexts = item.contexts.filter((context) => context !== "tab" || tabContext);
+      // A duplicate id after a worker restart is answered through lastError; it is harmless.
+      api.create({ id: item.id, title: item.title, type: item.type ?? "normal", ...(item.type === "checkbox" ? { checked: item.checked === true } : {}), contexts }, () => void browser.runtime.lastError);
+    }
+  },
+
+  async menusUpdate(id, props) {
+    const api = browser.menus ?? browser.contextMenus;
+    if (!api) return;
+    try {
+      await api.update(id, compact(props as Record<string, unknown>));
+      await api.refresh?.();
+    } catch {
+      /* an item that is not there is not an error worth reporting */
+    }
+  },
+
   async alarmGet(name: string) {
     const found = await browser.alarms?.get(name);
     return found ? { name: found.name, scheduledTime: found.scheduledTime, ...(found.periodInMinutes ? { periodInMinutes: found.periodInMinutes } : {}) } : null;
@@ -738,6 +767,17 @@ export const events = {
     } catch {
       /* no permission: the setting that needs it is off */
     }
+  },
+  /** A right-click item chosen, with the tab it was used on. */
+  onMenuClicked(handler: (id: string, checked: boolean | undefined, target: MenuTarget) => void): void {
+    const api = browser.menus ?? browser.contextMenus;
+    api?.onClicked.addListener((info, tab) =>
+      handler(String(info.menuItemId), info.checked, { tabId: tab?.id ?? null, url: tab?.url ?? null, windowId: tab?.windowId ?? null }),
+    );
+  },
+  /** Gecko only: the menu is about to show, for the tab it was opened on, which may not be the tab in front. */
+  onMenuShown(handler: (target: MenuTarget) => void): void {
+    browser.menus?.onShown?.addListener((_info, tab) => handler({ tabId: tab?.id ?? null, url: tab?.url ?? null, windowId: null }));
   },
   onTabsChanged(handler: (change: { closing: boolean }) => void): void {
     const tabs = browser.tabs;

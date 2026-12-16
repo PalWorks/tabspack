@@ -3448,5 +3448,59 @@
         "content": "$1"
       }
     }
+  },
+  "cmdSleepTab": {
+    "message": "Sleep this tab"
+  },
+  "cmdSleepOthers": {
+    "message": "Sleep other tabs in this window"
+  },
+  "cmdSleepRight": {
+    "message": "Sleep tabs to the right"
+  },
+  "cmdSleepOtherWindows": {
+    "message": "Sleep all other windows"
+  },
+  "cmdKeepAwake": {
+    "message": "Keep this tab awake, or let it sleep again"
+  },
+  "menuSleepTab": {
+    "message": "Sleep this tab"
+  },
+  "menuNeverSite": {
+    "message": "Never sleep $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "menuNeverSiteAny": {
+    "message": "Never sleep this site"
+  },
+  "badgeSleptTabs": {
+    "message": "Put $tabs$ to sleep",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "badgeKeptAwake": {
+    "message": "This tab stays awake"
+  },
+  "badgeAllowed": {
+    "message": "This tab can sleep again"
+  },
+  "sleepWindow": {
+    "message": "Sleep window $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepWindowTip": {
+    "message": "Sleep this window's tabs. Pinned, playing and never-sleep tabs stay awake."
   }
 }

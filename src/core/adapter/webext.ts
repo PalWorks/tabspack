@@ -61,6 +61,8 @@ export interface WebExtApi {
     update(windowId: number, props: Record<string, unknown>): Promise<unknown>;
     onFocusChanged?: Listener<[number]>;
   };
+  menus?: MenusApi;
+  contextMenus?: MenusApi;
   tabGroups?: {
     query(query: Record<string, unknown>): Promise<unknown[]>;
     update(groupId: number, props: Record<string, unknown>): Promise<unknown>;
@@ -117,3 +119,15 @@ export interface WebExtApi {
  * narrow surface above rather than typed `any` at every call site.
  */
 export const browser = polyfill as unknown as WebExtApi;
+
+/** `menus` on Gecko, `contextMenus` on Chromium: the same shape for what TabsPack uses. */
+export interface MenusApi {
+  create(props: Record<string, unknown>, done?: () => void): unknown;
+  update(id: string, props: Record<string, unknown>): Promise<void> | void;
+  removeAll(): Promise<void> | void;
+  refresh?(): Promise<void> | void;
+  onClicked: Listener<[{ menuItemId: string | number; checked?: boolean }, { id?: number; url?: string; windowId?: number; index?: number } | undefined]>;
+  onShown?: Listener<[{ contexts?: string[] }, { id?: number; url?: string } | undefined]>;
+  ContextType?: Record<string, string>;
+}
+

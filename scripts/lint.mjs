@@ -276,7 +276,12 @@ async function ruleManifests() {
     // the browser's own cached icon for a page from `/_favicon/`, a local
     // address, so a tab list shows icons without any remote image. No install
     // warning. Firefox has no such permission and would reject the key. ADR-055.
-    const required = target === "chrome" ? [...base, "favicon"] : base;
+    //
+    // The right-click items since 1.4.0, ADR-069: `contextMenus` on Chromium,
+    // `menus` on Gecko. Measured with no install warning on Chrome 158, Edge
+    // 158 (getPermissionWarningsByManifest) and Firefox 161 (no prompt string
+    // for it), 2026-12-16.
+    const required = target === "chrome" ? [...base, "favicon", "contextMenus"] : [...base, "menus"];
     const file = `manifest.${target}.json`;
     const manifest = JSON.parse(await readFile(path.join(root, file), "utf8"));
     if (manifest.manifest_version !== 3) fail(file, 1, "manifest", "manifest_version must be 3");

@@ -430,3 +430,34 @@ export async function runGroupSleep(adapter: BrowserAdapter, now = Date.now()): 
   const slept = await sleepTabs(adapter, ids, "bulk");
   return `group sleep: ${slept} tabs`;
 }
+
+/** Removes the lines of the never-sleep list that cover this address. */
+export function withoutSite(list: string, url: string): string {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return list;
+  }
+  return list
+    .split(/\r?\n/)
+    .filter((line) => {
+      const h = line.trim().toLowerCase();
+      if (!h || /[/*:]/.test(h)) return true;
+      return !(host === h || host.endsWith(`.${h}`));
+    })
+    .join("\n");
+}
+
+/** Takes this address's site off the never-sleep list. */
+export async function removeNeverSite(adapter: BrowserAdapter, url: string): Promise<void> {
+  const settings = await loadSettings(adapter);
+  const next = withoutSite(settings.sleepNeverSites, url);
+  if (next !== settings.sleepNeverSites) await saveSettings(adapter, { sleepNeverSites: next });
+}
+
+/** Whether this address is on the never-sleep list. */
+export async function onNeverList(adapter: BrowserAdapter, url: string): Promise<boolean> {
+  const settings = await loadSettings(adapter);
+  return compileSiteList(settings.sleepNeverSites)(url);
+}

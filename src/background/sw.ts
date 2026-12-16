@@ -24,6 +24,7 @@ import * as analytics from "./analytics.js";
 import * as durability from "./durability.js";
 import * as opened from "./opened.js";
 import * as sleep from "./sleep.js";
+import * as sleepMenu from "./sleep-menu.js";
 import * as sync from "./sync.js";
 import * as uninstall from "./uninstall.js";
 
@@ -45,8 +46,9 @@ events.onInstalled((reason) => {
   analytics.onInstalled(realAdapter, reason).catch(logFailure("usage counts"));
   // T-729: the page the browser opens if TabsPack is removed.
   uninstall.onStart(realAdapter, reason).catch(logFailure("uninstall page"));
-  // ADR-068: the auto sleep alarm, when the person has turned it on.
+  // ADR-068: the auto sleep alarm, when the person has turned it on, and the right-click items (ADR-069).
   sleep.onStart(realAdapter).catch(logFailure("auto sleep"));
+  sleepMenu.installMenu(realAdapter).catch(logFailure("sleep menu"));
 });
 
 events.onStartup(() => {
@@ -56,6 +58,7 @@ events.onStartup(() => {
   analytics.onStart(realAdapter).catch(logFailure("usage counts"));
   uninstall.onStart(realAdapter).catch(logFailure("uninstall page"));
   sleep.onStart(realAdapter).catch(logFailure("auto sleep"));
+  sleepMenu.installMenu(realAdapter).catch(logFailure("sleep menu"));
 });
 
 events.onTabCreated((tab) => {
@@ -70,6 +73,29 @@ events.onTabRemoved((tabId, windowClosing) => {
 // ADR-068: when the person leaves a tab is when it starts to be unused.
 events.onTabActivated((tabId, windowId) => {
   sleep.onTabActivated(realAdapter, tabId, windowId).catch(logFailure("auto sleep"));
+  sleepMenu.refreshMenu(realAdapter).catch(logFailure("sleep menu"));
+});
+
+events.onWindowFocusChanged((windowId) => {
+  if (windowId >= 0) sleepMenu.refreshMenu(realAdapter).catch(logFailure("sleep menu"));
+});
+
+events.onMenuShown((target) => {
+  sleepMenu.refreshMenu(realAdapter, target).catch(logFailure("sleep menu"));
+});
+
+events.onMenuClicked((id, checked, target) => {
+  void (async () => {
+    try {
+      const outcome = await sleepMenu.onMenuClicked(realAdapter, id, checked, target);
+      if (!outcome) return;
+      await realAdapter.setBadge(badgeFor(outcome.tabs), 4000, "success");
+      await realAdapter.setActionTitle(outcome.detail);
+    } catch (error) {
+      await realAdapter.setBadge("!", 6000, "failure");
+      console.error(`[TabsPack] menu ${id} failed:`, error);
+    }
+  })();
 });
 
 events.onTabReplaced((added, removed) => {

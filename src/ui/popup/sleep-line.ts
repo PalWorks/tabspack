@@ -9,11 +9,12 @@
  */
 import type { BrowserAdapter } from "../../core/adapter/types.js";
 import { track } from "../../core/analytics.js";
-import { loadSettings, saveSettings, type Settings } from "../../core/settings.js";
+import { loadSettings, type Settings } from "../../core/settings.js";
 import { SLEEP_CAP, dueCount, heldByFloor, minutesUntilSleep, whyAwake, type SleepContext, type SleepTab } from "../../core/sleep.js";
 import {
   pauseSleep,
   pausedUntil,
+  removeNeverSite,
   sleepAvailable,
   sleepContext,
   sleepScope,
@@ -91,24 +92,6 @@ const ACTION_KEYS: Record<Exclude<LineAction, null>, string> = {
   resume: "sleepResume",
 };
 
-/** Removes the lines of the never-sleep list that cover this address. */
-export function withoutSite(list: string, url: string): string {
-  let host = "";
-  try {
-    host = new URL(url).hostname.toLowerCase();
-  } catch {
-    return list;
-  }
-  return list
-    .split(/\r?\n/)
-    .filter((line) => {
-      const h = line.trim().toLowerCase();
-      if (!h || /[/*:]/.test(h)) return true;
-      return !(host === h || host.endsWith(`.${h}`));
-    })
-    .join("\n");
-}
-
 export function initSleepLine(adapter: BrowserAdapter, say: (tone: "success" | "error", text: string) => void): void {
   const ui = {
     root: must<HTMLDivElement>("#sleep-line"),
@@ -183,8 +166,7 @@ export function initSleepLine(adapter: BrowserAdapter, say: (tone: "success" | "
         return t("sleepAllowed");
       }
       if (action === "removeSite") {
-        const settings = await loadSettings(adapter);
-        await saveSettings(adapter, { sleepNeverSites: withoutSite(settings.sleepNeverSites, target.url) });
+        await removeNeverSite(adapter, target.url);
         return t("sleepSiteRemoved", new URL(target.url).hostname);
       }
       const outcome = await sleepThisTab(adapter, target.id);

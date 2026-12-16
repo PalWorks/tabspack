@@ -106,6 +106,23 @@ export interface Capabilities {
   sessionStorage: boolean;
 }
 
+/** A right-click item, ADR-069. */
+export interface MenuItem {
+  id: string;
+  title: string;
+  type?: "normal" | "checkbox";
+  checked?: boolean;
+  /** Where it shows: the page, the toolbar button, and on Gecko the tab strip. */
+  contexts: ("page" | "action" | "tab")[];
+}
+
+/** The tab a right-click item was used on: the clicked tab on Gecko's tab strip, else the tab in front. */
+export interface MenuTarget {
+  tabId: number | null;
+  url: string | null;
+  windowId: number | null;
+}
+
 /** A scheduled wake up of the worker. */
 export interface AlarmInfo {
   name: string;
@@ -340,6 +357,11 @@ export interface BrowserAdapter {
    */
   sessionGet(key: string): Promise<unknown>;
   sessionSet(values: Record<string, unknown>): Promise<void>;
+  /** Whether right-click items can be added, and whether the tab strip is one of the places: ADR-069. */
+  menuSupport(): { menus: boolean; tabContext: boolean };
+  /** Replaces every item of this extension's with these. */
+  menusReplace(items: MenuItem[]): Promise<void>;
+  menusUpdate(id: string, props: { title?: string; checked?: boolean; visible?: boolean }): Promise<void>;
   alarmGet(name: string): Promise<AlarmInfo | null>;
   /** Replaces an alarm of the same name. */
   alarmCreate(name: string, when: { delayInMinutes?: number; periodInMinutes?: number }): Promise<void>;
