@@ -57,6 +57,13 @@ in today's meeting.
   year out of the export, so you can archive it and close it. A pinned tab is
   never called old, and a tab your browser gives no date for is counted apart
   and never dropped.
+- Put unused tabs to sleep, from 1.4.0. Off until you turn it on; after the time
+  you choose, a tab you have not used is put to sleep with your browser's own
+  tab sleep, which frees its memory and keeps it in place. Pinned tabs, tabs
+  playing sound and sites on your never-sleep list stay awake, and the popup
+  says why the tab in front will or will not sleep. No page is ever read.
+- Sort the window you are in, from 1.4.0: by site, by title or in your own site
+  order, with Undo for 30 seconds. Pinned tabs and tab groups keep their place.
 - Keep named snapshots inside the extension for the days you do not want to think
   about where a file goes.
 - Keyboard shortcuts for exporting and for saving a snapshot.

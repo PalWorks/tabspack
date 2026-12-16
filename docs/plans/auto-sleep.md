@@ -2,6 +2,8 @@
 
 Written 2026-12-16T16:57:38+00:00. Owner chose Option C on 2026-12-16: phase 1 now with no host permission, phase 2 (page-level protections) later as an opt-in. Source study: The Marvellous Suspender, Auto Tab Discard, The Great Suspender Reloaded, Tab Wrangler (an auto-closer with a restore list) and, added by the owner 2026-12-16, Super Tab Sorter (sorts the tabs of the current window), read from their shipped source. Ideas only: every one of them is GPL or carries no licence, so no code is copied.
 
+**Status, 2026-12-16T19:02:11+00:00:** both parts are built and merged to main (part A PR #20, part B PR #21) and ship together in 1.4.0; the relay accepts the new counts and the site's privacy page is 1.12 (PR #22). Left: MANUAL-CHECKS rows 17 to 19 for a person, then the 1.4.0 store release. Phase 2 (T-736) stays blocked on an ADR.
+
 Two parts, two releases (owner, 2026-12-16, gate uc2): **A. Auto sleep** (sections 1 to 9) ships first; **B. Sort this window** (section 10) ships as the next release straight after, without waiting for usage data. They share the popup's new "This window" area, the commands, the right-click menu and its one new permission.
 
 ## Implementation plan
