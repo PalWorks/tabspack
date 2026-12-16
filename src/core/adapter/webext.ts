@@ -41,6 +41,8 @@ export interface WebExtApi {
     onMoved?: Listener<[number, unknown]>;
     onAttached?: Listener<[number, unknown]>;
     onDetached?: Listener<[number, unknown]>;
+    onActivated?: Listener<[{ tabId: number; windowId: number }]>;
+    onReplaced?: Listener<[number, number]>;
   };
   alarms?: {
     get(name: string): Promise<{ name: string; scheduledTime: number; periodInMinutes?: number } | undefined>;
@@ -57,10 +59,12 @@ export interface WebExtApi {
     getCurrent(props: Record<string, unknown>): Promise<unknown>;
     create(props: Record<string, unknown>): Promise<unknown>;
     update(windowId: number, props: Record<string, unknown>): Promise<unknown>;
+    onFocusChanged?: Listener<[number]>;
   };
   tabGroups?: {
     query(query: Record<string, unknown>): Promise<unknown[]>;
     update(groupId: number, props: Record<string, unknown>): Promise<unknown>;
+    onUpdated?: Listener<[{ id: number; collapsed?: boolean }]>;
   };
   storage: {
     onChanged?: Listener<[Record<string, unknown>, string]>;

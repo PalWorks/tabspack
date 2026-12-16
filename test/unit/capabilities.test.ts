@@ -5,6 +5,8 @@ import { capabilityNotices, describeCapabilities } from "../../src/core/capabili
 import type { Capabilities } from "../../src/core/adapter/types.js";
 
 const full: Capabilities = {
+  discard: true,
+  sessionStorage: true,
   tabGroups: true,
   containers: false,
   downloads: true,

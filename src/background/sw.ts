@@ -23,6 +23,7 @@ import { runCommand } from "./commands.js";
 import * as analytics from "./analytics.js";
 import * as durability from "./durability.js";
 import * as opened from "./opened.js";
+import * as sleep from "./sleep.js";
 import * as sync from "./sync.js";
 import * as uninstall from "./uninstall.js";
 
@@ -44,6 +45,8 @@ events.onInstalled((reason) => {
   analytics.onInstalled(realAdapter, reason).catch(logFailure("usage counts"));
   // T-729: the page the browser opens if TabsPack is removed.
   uninstall.onStart(realAdapter, reason).catch(logFailure("uninstall page"));
+  // ADR-068: the auto sleep alarm, when the person has turned it on.
+  sleep.onStart(realAdapter).catch(logFailure("auto sleep"));
 });
 
 events.onStartup(() => {
@@ -52,6 +55,7 @@ events.onStartup(() => {
   sync.onStart(realAdapter).catch(logFailure("sync inbox alarm"));
   analytics.onStart(realAdapter).catch(logFailure("usage counts"));
   uninstall.onStart(realAdapter).catch(logFailure("uninstall page"));
+  sleep.onStart(realAdapter).catch(logFailure("auto sleep"));
 });
 
 events.onTabCreated((tab) => {
@@ -60,6 +64,20 @@ events.onTabCreated((tab) => {
 
 events.onTabRemoved((tabId, windowClosing) => {
   opened.onTabRemoved(realAdapter, tabId, windowClosing).catch(logFailure("opened note"));
+  sleep.onTabRemoved(realAdapter, tabId).catch(logFailure("auto sleep"));
+});
+
+// ADR-068: when the person leaves a tab is when it starts to be unused.
+events.onTabActivated((tabId, windowId) => {
+  sleep.onTabActivated(realAdapter, tabId, windowId).catch(logFailure("auto sleep"));
+});
+
+events.onTabReplaced((added, removed) => {
+  sleep.onTabReplaced(realAdapter, added, removed).catch(logFailure("auto sleep"));
+});
+
+events.onGroupCollapsed((groupId, collapsed) => {
+  sleep.onGroupCollapsed(realAdapter, groupId, collapsed).catch(logFailure("auto sleep"));
 });
 
 events.onTabsChanged((change) => {
@@ -69,6 +87,13 @@ events.onTabsChanged((change) => {
 });
 
 events.onAlarm((name) => {
+  if (name === sleep.ALARM_SLEEP || name === sleep.ALARM_SLEEP_GROUPS) {
+    sleep
+      .onAlarm(realAdapter, name)
+      .then((detail) => console.info(`[TabsPack] ${detail}`))
+      .catch(logFailure(name));
+    return;
+  }
   if (name === analytics.ALARM_FLUSH || name === analytics.ALARM_DAILY) {
     analytics
       .onAlarm(realAdapter, name)
@@ -101,7 +126,10 @@ events.onAlarm((name) => {
 });
 
 realAdapter.onStorageChanged((keys) => {
-  if (keys.includes("settings")) durability.onSettingsChanged(realAdapter).catch(logFailure("alarms"));
+  if (keys.includes("settings")) {
+    durability.onSettingsChanged(realAdapter).catch(logFailure("alarms"));
+    sleep.onSettingsChanged(realAdapter).catch(logFailure("auto sleep"));
+  }
   if (keys.includes(ANALYTICS_KEY)) analytics.onSwitchChanged(realAdapter).catch(logFailure("usage counts"));
   uninstall.onStorageChanged(realAdapter, keys).catch(logFailure("uninstall page"));
 });

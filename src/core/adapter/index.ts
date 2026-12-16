@@ -120,6 +120,8 @@ export const realAdapter: BrowserAdapter = {
       commands: typeof browser.commands?.getAll === "function",
       alarms: typeof browser.alarms?.create === "function",
       sessions: typeof browser.sessions?.getRecentlyClosed === "function",
+      discard: typeof browser.tabs?.discard === "function",
+      sessionStorage: typeof browser.storage?.session?.get === "function",
       // No API reports whether tabs.create accepts `discarded`. Resolved when a
       // restore first needs it, in M2.
       discardOnCreate: null,
@@ -714,6 +716,28 @@ export const events = {
   /** A tab removed, and whether its window was closing with it. */
   onTabRemoved(handler: (tabId: number, windowClosing: boolean) => void): void {
     browser.tabs.onRemoved?.addListener((id, info) => handler(id, Boolean(info?.isWindowClosing)));
+  },
+  /** The person switching tabs, which is when the tab they left stops being used: ADR-068. */
+  onTabActivated(handler: (tabId: number, windowId: number) => void): void {
+    browser.tabs.onActivated?.addListener((info) => handler(info.tabId, info.windowId));
+  },
+  /** Chromium replaces a tab when it unloads it; this names the old id and the new. */
+  onTabReplaced(handler: (added: number, removed: number) => void): void {
+    browser.tabs.onReplaced?.addListener((added, removed) => handler(added, removed));
+  },
+  /** A window gaining focus, or -1 when the browser itself loses it. */
+  onWindowFocusChanged(handler: (windowId: number) => void): void {
+    browser.windows.onFocusChanged?.addListener((windowId) => handler(windowId));
+  },
+  /** A tab group collapsed or expanded. Needs `tabGroups`; silent without it. */
+  onGroupCollapsed(handler: (groupId: number, collapsed: boolean) => void): void {
+    try {
+      browser.tabGroups?.onUpdated?.addListener((group: { id: number; collapsed?: boolean }) =>
+        handler(group.id, group.collapsed === true),
+      );
+    } catch {
+      /* no permission: the setting that needs it is off */
+    }
   },
   onTabsChanged(handler: (change: { closing: boolean }) => void): void {
     const tabs = browser.tabs;

@@ -29,9 +29,17 @@ export interface RawTab {
   discarded?: boolean;
   openerTabId?: number;
   cookieStoreId?: string;
-  /** Epoch milliseconds, not reported by every browser. */
+  /**
+   * Epoch milliseconds, not reported by every browser. When the tab last
+   * became active, not when it was last looked at: measured on Chrome, Edge
+   * and Firefox, 2026-12-16 (ADR-068).
+   */
   lastAccessed?: number;
   incognito?: boolean;
+  /** Playing sound now. */
+  audible?: boolean;
+  /** False when the person, the browser or an extension asked the browser not to unload this tab. */
+  autoDiscardable?: boolean;
 }
 
 /** A window as the browser reports it. */
@@ -92,6 +100,10 @@ export interface Capabilities {
   alarms: boolean;
   /** The browser's own recently closed list. Present only once the optional permission is granted. */
   sessions: boolean;
+  /** `tabs.discard`, which auto sleep needs: ADR-068. */
+  discard: boolean;
+  /** `storage.session`, where auto sleep keeps its clock between wakes. */
+  sessionStorage: boolean;
 }
 
 /** A scheduled wake up of the worker. */
@@ -140,6 +152,8 @@ export interface CreateWindowRequest {
 
 export interface UpdateTabRequest {
   active?: boolean;
+  /** False keeps the browser from unloading the tab on its own; how Keep this tab awake is stored. ADR-068. */
+  autoDiscardable?: boolean;
   openerTabId?: number;
   muted?: boolean;
   pinned?: boolean;

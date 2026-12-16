@@ -125,6 +125,8 @@ const DEFAULT_CAPABILITIES: Capabilities = {
   discardOnCreate: null,
   alarms: true,
   sessions: false,
+  discard: true,
+  sessionStorage: true,
 };
 
 const DEFAULT_PLATFORM: PlatformInfo = {
@@ -336,6 +338,7 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
         normalise(win);
       }
       if (request.url !== undefined) tab.url = request.url;
+      if (request.autoDiscardable !== undefined) tab.autoDiscardable = request.autoDiscardable;
     },
 
     async removeTabs(tabIds: number[]) {

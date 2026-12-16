@@ -91,6 +91,24 @@ export interface Settings {
   autoSnapshotMinutes: number;
   /** How many automatic snapshots are kept. Older ones are removed: ADR-047. */
   autoSnapshotKeep: number;
+
+  /* Auto sleep, ADR-068. */
+  /**
+   * Put unused tabs to sleep with the browser's own discard. Off by default on
+   * every install: a sleeping tab reloads when the person returns to it, and
+   * anything typed and not saved is lost, which phase 1 cannot see.
+   */
+  sleepEnabled: boolean;
+  /** Minutes a tab may go unused before it sleeps, 1 to 10080. */
+  sleepAfterMinutes: number;
+  /** Tabs kept awake in each window by automatic sleep, 0 for none. */
+  sleepKeepAwake: number;
+  /** Never sleep a pinned tab automatically. */
+  sleepSkipPinned: boolean;
+  /** Sleep a tab group's tabs a minute after the group is collapsed. Needs `tabGroups`. */
+  sleepCollapsedGroups: boolean;
+  /** One site or address pattern per line that never sleeps automatically. */
+  sleepNeverSites: string;
 }
 
 /**
@@ -110,6 +128,12 @@ export const AUTO_SNAPSHOT_KEEP_MAX = 50;
  * delete automatic snapshots the person chose to keep on the next run.
  */
 export const AUTO_SNAPSHOT_KEEP_STORED_MAX = 100;
+
+/** The "after" choices the Settings card offers, in minutes; any whole number in range is the custom choice. */
+export const SLEEP_AFTER_PRESETS = [15, 30, 60, 120, 240, 1440] as const;
+export const SLEEP_AFTER_MIN = 1;
+export const SLEEP_AFTER_MAX = 10080;
+export const SLEEP_KEEP_AWAKE_MAX = 100;
 
 export const DEFAULT_SETTINGS: Settings = {
   scope: "all_windows",
@@ -139,6 +163,13 @@ export const DEFAULT_SETTINGS: Settings = {
   recoveryCopy: true,
   autoSnapshotMinutes: 30,
   autoSnapshotKeep: 10,
+
+  sleepEnabled: false,
+  sleepAfterMinutes: 60,
+  sleepKeepAwake: 0,
+  sleepSkipPinned: true,
+  sleepCollapsedGroups: false,
+  sleepNeverSites: "",
 };
 
 /**
@@ -183,6 +214,8 @@ const NUMERIC_LIMITS: Record<string, { min: number; max: number }> = {
   restoreDelayMs: { min: 0, max: 5_000 },
   autoSnapshotMinutes: { min: AUTO_SNAPSHOT_MINUTES_MIN, max: AUTO_SNAPSHOT_MINUTES_MAX },
   autoSnapshotKeep: { min: AUTO_SNAPSHOT_KEEP_MIN, max: AUTO_SNAPSHOT_KEEP_STORED_MAX },
+  sleepAfterMinutes: { min: SLEEP_AFTER_MIN, max: SLEEP_AFTER_MAX },
+  sleepKeepAwake: { min: 0, max: SLEEP_KEEP_AWAKE_MAX },
 };
 
 /**
