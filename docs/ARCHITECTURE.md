@@ -35,7 +35,10 @@ src/
     durability.ts         tab, start and alarm listeners for M9: ADR-048
     analytics.ts          install, update and daily events, and the flush alarm: ADR-063
     sleep.ts              the sleep-check and sleep-groups alarms and the tab, window and group listeners: ADR-068
-    sleep-menu.ts         the five sleep commands and the right-click items: ADR-068, ADR-069
+    sleep-menu.ts         the five sleep commands and the right-click items: ADR-068, ADR-069;
+                          also the Sort this window item: ADR-070
+    commands.ts           the keyboard commands, including Sort the tabs of this window and
+                          Undo the last sort: ADR-070
   core/
     adapter/              the only code allowed to touch browser.*
       types.ts            BrowserAdapter interface, Raw* shapes, Capabilities
@@ -58,6 +61,10 @@ src/
                           first, the site list: ADR-068
     sleep-run.ts          auto sleep on the adapter: the checks, the clock and the
                           keys it keeps in storage.session: ADR-068
+    sort-window.ts        sort this window, pure: the plan, the site rule, the duplicates to
+                          close, stable: ADR-070
+    sort-run.ts           applySort and undoSort on the adapter, and the storage.session
+                          keys sortLock, sortUndo and sortResult: ADR-070
     durability.ts         recovery copy, start check, recent sessions,
                           automatic snapshots, the rolling limits and the
                           alarms: ADR-047, ADR-048, ADR-049
@@ -111,6 +118,7 @@ src/
                           devices' tabs opened here asleep: T-727, ADR-062
       hub-model.ts        the status line's rules, tested on their own
       sleep-line.ts       the line about the tab in front, its one fix and More: ADR-068
+      sort-row.ts         the Sort tabs button, the mode menu and the result line with Undo: ADR-070
       popup.css
     manager/
       manager.ts          the shell: four pages on one rail, the theme icon, hashes
@@ -123,6 +131,7 @@ src/
       recovery-panel.ts   the recovery offer, now reopening asleep: B-101, B-102
       settings-panel.ts   automatic saving, the shortcut, reset: ADR-058
       sleep-panel.ts      the Sleep card in Settings: switch, after, More: ADR-068
+      sort-panel.ts       the Sorting card in Settings: mode and four switches: ADR-070
       sync-panel.ts       the two-line sign in, approvals, devices by computer
                           and profile
       support-panel.ts    subject, email, attachments, send or fall back: ADR-061
@@ -274,6 +283,18 @@ What each context does instead:
   and take the tab they were used on. The popup line (`ui/popup/sleep-line.ts`)
   and the Settings card (`ui/manager/sleep-panel.ts`) read the same rules and
   write the same settings.
+- Since T-737 and T-738 a person can also **sort the window** (ADR-070), with no
+  message and no new permission. `src/core/sort-window.ts` is pure: it plans the
+  order, holds the site rule and picks the duplicates to close. `src/core/sort-run.ts`
+  does the work through the adapter: `applySort` moves the tabs one by one, repairs
+  group membership, reads the window back and counts the tabs that did not land
+  where planned; `undoSort` restores the relative order. They keep three keys in
+  `storage.session`: `sortLock` (one sort per window at a time), `sortUndo` (30
+  seconds) and `sortResult` (5 minutes). The popup button (`ui/popup/sort-row.ts`)
+  and the Settings card (`ui/manager/sort-panel.ts`) call it directly; the two
+  commands in `background/commands.ts` and the right-click item in
+  `background/sleep-menu.ts` call the same functions in the worker. It is not a
+  transaction.
 - Pages that need to know about each other's work watch `storage.onChanged`. That
   is how the snapshot list follows a snapshot saved by a keyboard command, and how
   an open manager page follows a setting changed in another tab of it. The data is

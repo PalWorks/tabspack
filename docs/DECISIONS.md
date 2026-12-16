@@ -1378,5 +1378,5 @@ Date 2026-12-16 (written 2026-12-16T17:35:23+00:00). Status accepted; the next r
 
 **What was given up.** A closed duplicate comes back without its history, scroll or typed text; the Settings help line says so. Sorting all windows (T-741).
 
-**Consequence.** New `core/sort-window.ts`, `background/sort.ts`, a Sorting card and a popup button.
+**Consequence.** New `core/sort-window.ts` (pure planning), `core/sort-run.ts` (apply and Undo, run where asked, no message protocol), a Sorting card and a popup button.
 
