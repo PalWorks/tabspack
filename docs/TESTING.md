@@ -227,6 +227,7 @@ came from is not a fact about the product.
 | Containers | not applicable | not applicable | pass, the field is carried as `firefox-default` |
 | Sync sign-in by emailed code, a two-device sync and the approve flow (match number, Approve, Not me, Start fresh), T-719 and T-720 | not run, needs the deployed sync worker, a real inbox and the host prompt answered by a person: [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 7 | not run | not run, the same, and Firefox's `browsingActivity` consent is part of the prompt |
 | The popup as a sync hub opening a real device's tab asleep, the real code filled in by the browser's one-time-code suggestion, T-727 | not run, smoke covers it against a stand-in server and `scripts/e2e-sync.mjs` against a local worker; the deployed worker, a real inbox and an unloaded tab a person clicks are [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 13 | not run | not run |
+| Auto sleep with a 1 minute custom timeout (T-733, T-734, ADR-068): a background tab sleeps, and the active, pinned, audible and keep awake tabs stay awake | to add to `scripts/matrix.mjs`, not yet automated | to add, not yet automated | to add to `scripts/matrix-firefox.mjs`, not yet automated |
 
 **The matrix has not been rerun against 1.3.0** (noted 2026-12-13T14:51:35+00:00). The totals below are 1.1.0's; the rerun is [MANUAL-CHECKS.md](MANUAL-CHECKS.md) Table M1 row 8, and the sync row above is not counted in them.
 

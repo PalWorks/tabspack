@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Privacy policy — TabsPack</title>
-    <meta name="description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.11, 16 December 2026." />
+    <meta name="description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.12, 16 December 2026." />
     <link rel="canonical" href="https://palworks.github.io/tabspack/privacy/" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="author" content="palworks.ai" />
@@ -19,7 +19,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TabsPack" />
     <meta property="og:title" content="TabsPack privacy policy" />
-    <meta property="og:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.11, 16 December 2026." />
+    <meta property="og:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.12, 16 December 2026." />
     <meta property="og:url" content="https://palworks.github.io/tabspack/privacy/" />
     <meta property="og:image" content="https://palworks.github.io/tabspack/assets/img/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -29,7 +29,7 @@
     <meta property="article:modified_time" content="2026-12-16" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="TabsPack privacy policy" />
-    <meta name="twitter:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.11, 16 December 2026." />
+    <meta name="twitter:description" content="What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.12, 16 December 2026." />
     <meta name="twitter:image" content="https://palworks.github.io/tabspack/assets/img/og.png" />
 
     <link rel="icon" href="../assets/img/icon-128.png" type="image/png" />
@@ -41,7 +41,7 @@
         "@type": "PrivacyPolicy",
         "name": "TabsPack privacy policy",
         "url": "https://palworks.github.io/tabspack/privacy/",
-        "version": "1.11",
+        "version": "1.12",
         "datePublished": "2026-09-24",
         "dateModified": "2026-12-16",
         "inLanguage": "en",
@@ -92,7 +92,7 @@
             "@id": "https://palworks.github.io/tabspack/privacy/#page",
             "url": "https://palworks.github.io/tabspack/privacy/",
             "name": "Privacy policy — TabsPack",
-            "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.11, 16 December 2026.",
+            "description": "What TabsPack sends: a support message you write, optional end to end encrypted sync, and anonymous usage counts you can switch off, and why you left if you tell us. No tabs, sites or email in counts. Version 1.12, 16 December 2026.",
             "inLanguage": "en",
             "isPartOf": {
               "@id": "https://palworks.github.io/tabspack/#site"
@@ -157,7 +157,7 @@
           <span class="eyebrow">Legal</span>
           <h1>Privacy policy</h1>
           <p class="page-meta">
-            Version 1.11, dated 16 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
+            Version 1.12, dated 16 December 2026. Applies to the TabsPack browser extension for Chrome, Edge
             and Firefox, and to this website. This is both the plain answer and the policy the browser stores
             require.
           </p>
@@ -178,6 +178,7 @@
               <li><a href="#support">The support form</a></li>
               <li><a href="#sync">Sync</a></li>
               <li><a href="#usage">Anonymous usage counts</a></li>
+              <li><a href="#autosleep">Automatic tab sleep</a></li>
               <li><a href="#counted">Counted links</a></li>
               <li><a href="#third">Third parties</a></li>
               <li><a href="#site">This website</a></li>
@@ -233,6 +234,8 @@
                 <tr><th scope="row">The icon of a tab on another device, on Chrome and Edge</th><td>Shown next to the tab on the Sessions page</td><td>Read from the browser's own local icon cache, through the <code>favicon</code> permission, at the extension's own address. Nothing is fetched from the internet and no site is contacted. Firefox, and tabs the cache has no icon for, show a letter instead</td></tr>
                 <tr><th scope="row">Your settings and saved sessions</th><td>To remember your preferences and saved sessions</td><td>Your browser's local extension storage, on this machine only</td></tr>
                 <tr><th scope="row">Your choice about usage counts, a random installation number, the day of the last daily count, and counts waiting to be sent</th><td>To honour the switch and to send counts in batches</td><td>Your browser's local extension storage. The number and the waiting counts are deleted the moment you turn the switch off</td></tr>
+                <tr><th scope="row">Automatic tab sleep, only if you turn it on, and the sleep buttons: when you last left each tab, the tab in front in each window, "keep awake" marks where the browser cannot hold the mark itself, the time until which you paused auto sleep, tab groups waiting to be put to sleep after you collapsed them, and the clock it counts from</th><td>So a tab you have not used for the time you chose can be put to sleep with the browser's own sleep, and so the time counts only from when you left a tab</td><td>Your browser's session storage, on this machine only. The browser clears it when it closes. Nothing here is sent anywhere. See <a href="#autosleep">Automatic tab sleep</a></td></tr>
+                <tr><th scope="row">Your never-sleep list of sites (part of your settings), and today's count of tabs auto sleep put to sleep</th><td>To keep those sites awake, and to send one counted range a day if usage counts are on</td><td>Your browser's local extension storage, on this machine only. The list is never sent. The count is sent only as a range, and only while the usage counts switch is on</td></tr>
                 <tr><th scope="row">The computer and profile names you chose for sync, on a session you save</th><td>So a saved session says where it came from</td><td>In that saved session, on this machine, and in any file you export from it</td></tr>
                 <tr><th scope="row">The recovery copy, your recent sessions and automatic saves, always on (every 30 minutes by default, or the interval you choose)</th><td>So your tabs can be brought back after a crash, from one of your last five browser sessions, or from earlier in the day</td><td>Your browser's local extension storage, on this machine only. The recovery copy is one entry, replaced when your tabs change. Recent sessions are that copy as it stood when each of your last five browser sessions ended; the oldest goes when a new one arrives. Automatic saves keep the newest ones and remove older automatic ones; a session you saved or renamed is never removed</td></tr>
               </tbody>
@@ -277,7 +280,8 @@
               <tbody>
                 <tr><th scope="row"><code>tabs</code></th><td>To read the address and title of your open tabs. The extension cannot work without it</td></tr>
                 <tr><th scope="row"><code>storage</code></th><td>To save your settings, your saved sessions, the recovery copy, your recent sessions and automatic saves, on this machine</td></tr>
-                <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, to take automatic saves on the interval you chose, and, only while you are signed in to sync, to check every 5 minutes for tabs you copied or moved to this device from another of yours</td></tr>
+                <tr><th scope="row"><code>contextMenus</code> on Chrome and Edge, <code>menus</code> on Firefox</th><td>To add the right-click items Sleep this tab, Sleep other tabs, Keep this tab awake and Never sleep this site, on the page and the toolbar button, and on the tab strip in Firefox. They act only when you click one. It reads no tab, page or site by itself. Chrome 158, Edge 158 and Firefox 161 showed no extra install or update warning for it (measured 2026-12-16)</td></tr>
+                <tr><th scope="row"><code>alarms</code></th><td>To update the recovery copy about half a minute after your tabs change, to take automatic saves on the interval you chose, to check every 1 to 5 minutes for tabs to put to sleep, only while you have turned automatic sleep on, and, only while you are signed in to sync, to check every 5 minutes for tabs you copied or moved to this device from another of yours</td></tr>
                 <tr><th scope="row"><code>favicon</code>, Chrome and Edge only</th><td>To show a tab's icon on the Sessions page from the browser's own local cache, with no request to any website. Firefox does not use it and shows letters instead</td></tr>
                 <tr><th scope="row"><code>downloads</code></th><td>To write the export file you asked for</td></tr>
                 <tr><th scope="row"><code>tabGroups</code>, optional</th><td>Requested the first time you use a feature involving tab groups, and only then</td></tr>
@@ -434,8 +438,8 @@
                 <tr><th scope="row">Extension version</th><td>Such as 1.3.0</td></tr>
                 <tr><th scope="row">Browser family</th><td>Chrome, Edge, Firefox or other. Not the version</td></tr>
                 <tr><th scope="row">Interface language</th><td>Such as <code>en</code> or <code>pt-BR</code></td></tr>
-                <tr><th scope="row">Event</th><td>One name from a fixed list: installed, updated, active today, popup opened, a page of TabsPack opened (and which of its four pages), session saved, session opened, export done, import done, sync sign in started, signed in to sync, browser approved, tabs copied, tabs moved, support message sent, a setting changed, an error shown</td></tr>
-                <tr><th scope="row">A few details of the event</th><td>Each from a fixed list: a count of tabs as a range (1, 2 to 5, 6 to 20, 21 to 100, more than 100), never the exact number; an export or import format; whether tabs went to this browser or another of yours; how a support message went; which setting changed, by name only, never its value; and the code of an error, such as <code>sync_offline</code></td></tr>
+                <tr><th scope="row">Event</th><td>One name from a fixed list: installed, updated, active today, popup opened, a page of TabsPack opened (and which of its four pages), session saved, session opened, export done, import done, sync sign in started, signed in to sync, browser approved, tabs copied, tabs moved, support message sent, a setting changed, a sleep button or menu used, automatic sleep turned on or off, a daily count of tabs automatic sleep put to sleep, an error shown</td></tr>
+                <tr><th scope="row">A few details of the event</th><td>Each from a fixed list: a count of tabs as a range (1, 2 to 5, 6 to 20, 21 to 100, more than 100), never the exact number; an export or import format; whether tabs went to this browser or another of yours; how a support message went; which setting changed, by name only, never its value (the one exception is the automatic sleep switch, whose own event says whether you turned it on or off); where a sleep button was used (popup, keyboard command, right-click menu or Sessions page); the number of tabs automatic sleep put to sleep the day before, as a range; and the code of an error, such as <code>sync_offline</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -465,6 +469,25 @@
           <p>
             <strong>Sync stays end to end encrypted.</strong> Counts never contain your tabs or anything from the
             encrypted sync copy, and turning counts on or off changes nothing about sync.
+          </p>
+
+          <h2 id="autosleep">Automatic tab sleep</h2>
+          <p>
+            From version 1.12 of this policy, TabsPack can put tabs you have not used for a while to sleep, using
+            only your browser's own tab sleep (<code>tabs.discard</code>). It is off until you turn it on in Settings,
+            under Sleep, and the sleep buttons, keyboard commands and right-click items work either way when you use
+            them. A sleeping tab reloads when you return to it, and anything typed and not saved is lost.
+          </p>
+          <p>
+            TabsPack puts no page of its own in place of a tab, runs no script in any page and asks for no host
+            permission. To work out which tab is unused, it keeps a few notes in your browser's session storage, on
+            this machine: when you last left each tab, the tab in front in each window, keep awake marks where the
+            browser cannot hold the mark itself, the time until which you paused auto sleep, tab groups waiting to be
+            put to sleep after you collapsed them, and the clock it counts from. Your never-sleep list of sites is
+            part of your settings, in local storage. Today's count of tabs auto sleep put to sleep is kept in local
+            storage too. None of this is sent anywhere. It leaves your machine only as the counted events listed under
+            <a href="#usage">Anonymous usage counts</a>, and only while that switch is on. See ADR-068 and ADR-069 in
+            the decision log.
           </p>
 
           <h2 id="uninstall">When you remove TabsPack</h2>
@@ -611,7 +634,7 @@
             in our support mailbox (ADR-061). It adds the computer and profile names you choose to the encrypted device
             label (ADR-059), and encrypted instructions to copy or move tabs between your own devices, held on our
             server for at most 14 days (ADR-060). The recovery copy and automatic saves are now always on, and still
-            never leave your machine (ADR-058). Version 1.10 adds the page your browser opens when you remove TabsPack, which asks why: its address carries rough details as ranges and, while usage counts are on, the installation number; an answer you choose to send is kept for one year, its reason and details go to PostHog, and our team is told in Google Chat or, for a long answer, by email. See ADR-064. Version 1.11 adds the Start fresh notice email, deletes a sync account and its email address once it has no device and no sign-in left, and stops Google Analytics from loading on the uninstall page, so the installation number never reaches Google. See ADR-067.
+            never leave your machine (ADR-058). Version 1.10 adds the page your browser opens when you remove TabsPack, which asks why: its address carries rough details as ranges and, while usage counts are on, the installation number; an answer you choose to send is kept for one year, its reason and details go to PostHog, and our team is told in Google Chat or, for a long answer, by email. See ADR-064. Version 1.11 adds the Start fresh notice email, deletes a sync account and its email address once it has no device and no sign-in left, and stops Google Analytics from loading on the uninstall page, so the installation number never reaches Google. See ADR-067. Version 1.12 adds automatic tab sleep and the right-click menu, with the <code>contextMenus</code> permission on Chrome and Edge and <code>menus</code> on Firefox. It adds no new transmission beyond new counted events (a sleep button used, automatic sleep turned on or off, a daily range of tabs automatically put to sleep, and the names of the new settings); everything else it reads or stores stays on your machine. See ADR-068 and ADR-069.
           </p>
 
           <h2 id="contact">Contact</h2>

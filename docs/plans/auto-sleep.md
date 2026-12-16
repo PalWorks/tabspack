@@ -125,6 +125,18 @@ Set before building from the existing usage counts (enablement at day 7 and day 
 
 Five premises are unverified (P2 is settled) and each gates its task: P5 `tabs.group` with an existing `groupId` works without `tabGroups` (gates regrouping in T-737), P6 `autoDiscardable` settable on Firefox (gates "Allow sleep" there; else the fix link is hidden on that engine). P1 `lastAccessed` on all three engines (gates T-733; fallback in section 5 if absent), P3 no install warning for `contextMenus`/`menus` (gates the menu in T-734; if a warning appears, the menu is dropped, taste T5), P4 a moved asleep tab stays asleep (gates T-737). Firefox `tabGroups` collapse events and regrouping are probed in `capabilities.ts`; where absent, collapsed-group sleep and group-aware sorting are off on that engine, the matrix skips those checks there, and LIMITATIONS gains a row.
 
+**Gate results, measured 2026-12-16 on headless Chrome 158, Edge 158 and Firefox 161 (recorded 2026-12-16T17:58:59+00:00).** All five gates are confirmed on all three engines.
+
+| Gate | Result on Chrome 158, Edge 158 and Firefox 161 |
+|---|---|
+| P1 `lastAccessed` | Present on all three. It is the time the tab last became active, not when it was left, so TabsPack keeps its own "left at" time (section 4.1) |
+| P3 no install warning for `contextMenus` or `menus` | None on Chrome 158 and Edge 158 (`chrome.management.getPermissionWarningsByManifest` gave the same warnings with and without it). None on Firefox 161 (it has no permission prompt string for menus). The menu stays: ADR-069 |
+| P4 a moved asleep tab stays asleep | Confirmed on all three |
+| P5 `tabs.group` into an existing group | Works without the `tabGroups` permission on all three |
+| P6 `autoDiscardable` settable | `tabs.update` with `autoDiscardable` works on all three, so "Keep this tab awake" is stored on the tab itself on all three, and "Allow sleep" is offered on Firefox too |
+
+Also measured the same day: Chromium changes the tab id on discard and Firefox keeps it (section 4.2 already handles the replacement).
+
 ### 9. Done when
 
 `npm run verify` passes; matrix green on Chrome, Edge, Firefox; docs in section 5 updated in the same change; the popup line and Settings card checked at 360 px and desktop; "Sleep this window" on the Sessions page renders at 360 px and desktop and leaves every eligible tab asleep (E1); the analytics allow-list tests cover the new events and keys (E2); no new install warning measured on Chrome, Edge and Firefox.
