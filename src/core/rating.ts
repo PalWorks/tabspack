@@ -101,13 +101,14 @@ export function settle(state: RatingState): RatingState {
  *
  * So the listings are written down here, once, and each is added only when its
  * store has actually accepted a submission. A browser with no listing is shown
- * nothing at all. Chrome's went live with 1.0.0, confirmed 2026-09-28; Edge and
- * Firefox follow their first acceptance, with the store URLs in the README.
+ * nothing at all. Chrome's went live with 1.0.0, confirmed 2026-09-28. Firefox's
+ * went live with 1.1.0, approved by AMO on 2026-10-01 and confirmed through
+ * AMO's public API on 2026-12-16. Edge follows its first acceptance.
  */
 const LISTINGS: { match: string; url: string }[] = [
   { match: "chrome", url: "https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm/reviews" },
   // { match: "edge", url: "https://microsoftedge.microsoft.com/addons/detail/<id>" },
-  // { match: "firefox", url: "https://addons.mozilla.org/firefox/addon/tabspack/reviews/" },
+  { match: "firefox", url: "https://addons.mozilla.org/firefox/addon/tabspack/reviews/" },
 ];
 
 export function reviewUrl(browserName: string): string | null {

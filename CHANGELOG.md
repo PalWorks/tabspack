@@ -8,6 +8,8 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ## [1.3.0] - 2026-12-16
 
+Submitted to the Chrome Web Store on 2026-12-15 and to Firefox Add-ons on 2026-12-16T08:42:17+00:00, both pending review. The Firefox package was built from commit 6047332, which differs from the Chrome package only in the Firefox review link below; Chrome behaves identically.
+
 Optional end to end encrypted sync, copy and move between devices, the Sessions redesign, anonymous usage counts with a switch, the uninstall page and the T mark, plus the fixes of the 1.3.0 audit. Everything since 1.1.0 is listed below.
 
 ### Security
@@ -22,6 +24,10 @@ Optional end to end encrypted sync, copy and move between devices, the Sessions 
 
 ### Fixed
 
+- **Firefox sends reviews to Firefox Add-ons** (2026-12-16T08:42:17+00:00, T-509). The AMO listing has been live since 1.1.0 (approved 2026-10-01), but the rating ask stayed silent in Firefox and the Support page's review card sent Firefox users to the Chrome Web Store. Both now use the AMO listing, and the card's button reads "Review on Firefox Add-ons". Edge, with no listing of its own, still goes to the Chrome Web Store
+- **The website links the Firefox listing** (2026-12-16T08:42:17+00:00, T-509). Add to Firefox beside Add to Chrome on the home, pricing and founding pages, and the FAQ, `llms.txt` and `llms-full.txt` no longer say the listing will follow
+- **The Firefox matrix runs on Firefox 161 again** (2026-12-16T08:42:17+00:00). Firefox 161 needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` before a test may drive its chrome context, export now goes through the manager's export panel, and the tab group row checks colour and collapsed state as well as the title. Headless with `--grant-groups`: 25 of 25 rows pass
+- **The AMO listing caught up** (2026-12-16T08:42:17+00:00). Description, privacy policy (1.4 to 1.11), screenshots and icon replaced with the 1.3.0 ones; the licence for 1.3.0 set to AGPL 3.0 only (1.1.0 keeps MIT, the licence it was published under)
 - **Titles with a colon survive a titled text export** (2026-12-15T19:35:42+00:00, T-732). A line is read as an address only with `//` or a known scheme, so "Amazon.com: Sony headphones" stays a title and `localhost:3000` is a host
 - **Every importer says what it left out** (2026-12-15T19:35:42+00:00, T-732). Session files from other tab managers report how many entries had no address, as the CSV reader already did
 - **Firefox containers that do not exist here no longer fail a restore** (2026-12-15T19:35:42+00:00, T-732). The tab opens without its container and the restore says how many lost theirs; a private window restored as an ordinary one drops the private store; neither turns off opening tabs asleep

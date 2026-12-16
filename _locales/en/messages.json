@@ -3014,6 +3014,9 @@
   "rateButton": {
     "message": "Review on the Chrome Web Store"
   },
+  "rateButtonFirefox": {
+    "message": "Review on Firefox Add-ons"
+  },
   "aboutVersion": {
     "message": "TabsPack $version$",
     "placeholders": {
