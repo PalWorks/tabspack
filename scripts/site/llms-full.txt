@@ -242,7 +242,7 @@ TabsPack is live and free on the Chrome Web Store, at
 https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm
 and on Firefox Add-ons, at https://addons.mozilla.org/firefox/addon/tabspack/
 Microsoft Edge and other Chromium browsers can install it from the Chrome Web
-Store. A Microsoft Edge Add-ons listing follows. The whole source is public.
+Store. The whole source is public.
 
 Note for Firefox users: release Firefox refuses to install any extension Mozilla
 has not signed and reports the refusal as the file appearing "corrupt". Install
