@@ -108,6 +108,9 @@ async function start(profileDir, options = {}) {
       download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true },
       savefile: { default_directory: downloads },
       profile: { default_content_setting_values: { automatic_downloads: 1 } },
+      // Edge 158 disables an unpacked build on relaunch (DISABLE_UNSUPPORTED_DEVELOPER_EXTENSION)
+      // unless developer mode is on, the switch a person flips on edge://extensions to load one.
+      extensions: { ui: { developer_mode: true } },
       // 1 is "continue where you left off", which the clean restart row needs.
       ...(options.restoreSession ? { session: { restore_on_startup: 1 } } : {}),
     }),
@@ -120,7 +123,12 @@ async function start(profileDir, options = {}) {
     "--disable-background-timer-throttling",
     `--user-data-dir=${profileDir}`,
     `--remote-debugging-port=${port}`,
-    ...(headed ? [] : ["--headless=new"]),
+    /*
+     * Headless Chrome's virtual screen is 800x600, which clamps every window to
+     * it and would make the bounds row measure the rig. A larger screen is given
+     * so a 900x700 window from a pack can be applied as asked.
+     */
+    ...(headed ? [] : ["--headless=new", "--screen-info={0,0 1920x1080}"]),
     ...(plan.how === "switch"
       ? [`--load-extension=${extension}`, `--disable-extensions-except=${extension}`]
       : []),
@@ -188,12 +196,37 @@ async function start(profileDir, options = {}) {
   const worker = async (fn, argument) => {
     const workers = context.serviceWorkers();
     let sw = workers.find((candidate) => candidate.url().includes(id));
-    if (!sw) {
-      // The worker starts on demand: opening a page of the extension wakes it.
+    /*
+     * The worker starts on demand: opening a page of the extension wakes it.
+     * Straight after a relaunch Edge can refuse the page (ERR_BLOCKED_BY_CLIENT)
+     * while it is still loading the unpacked build, so the wake is retried.
+     */
+    let lastError = null;
+    for (let attempt = 0; attempt < 20 && !sw; attempt += 1) {
       const waker = await context.newPage();
-      await waker.goto(`chrome-extension://${id}/popup.html`);
+      try {
+        await waker.goto(`chrome-extension://${id}/popup.html`);
+      } catch (error) {
+        lastError = error;
+      }
       await waker.close();
       sw = context.serviceWorkers().find((candidate) => candidate.url().includes(id));
+      if (!sw) await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    if (!sw && lastError) {
+      // Say what the browser itself thinks of the extension, so a block is not a guess.
+      const probe = await context.newPage();
+      await probe.goto("chrome://extensions-internals").catch(() => undefined);
+      const state = await probe
+        .evaluate((wanted) => {
+          const parsed = JSON.parse(document.body.innerText);
+          const list = Array.isArray(parsed) ? parsed : Object.values(parsed).flat();
+          const hit = list.find((item) => item?.id === wanted);
+          return hit ? JSON.stringify({ disable_reasons: hit.disable_reasons, location: hit.location, blocklist: hit.blocklist_state }) : "not loaded";
+        }, id)
+        .catch((error) => `unreadable: ${String(error).split("\n")[0]}`);
+      await probe.close();
+      throw new Error(`${String(lastError).split("\n")[0]} · extension state ${state}`);
     }
     if (!sw) throw new Error("no service worker");
     return await sw.evaluate(fn, argument);
@@ -237,6 +270,8 @@ async function seed() {
     }
     const second = await chrome.windows.create({ url: "https://example.net/second", focused: false });
     let grouped = false;
+    // Without the optional `tabGroups` permission no page can name or read a group.
+    const groupsApi = typeof chrome.tabGroups?.query === "function";
     const inReading = ids.filter((entry) => entry.group === "Reading").map((entry) => entry.id);
     if (chrome.tabs.group && inReading.length > 0) {
       try {
@@ -250,7 +285,7 @@ async function seed() {
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
-    return { windowId, second: second.id, grouped };
+    return { windowId, second: second.id, grouped, groupsApi };
   }, SEED);
 }
 
@@ -264,15 +299,35 @@ async function newExtensionPage(page) {
 
 /* Row: export all windows ------------------------------------------------ */
 
-const popup = await newExtensionPage("popup.html");
-await popup.waitForFunction(() => !document.querySelector("#export")?.hasAttribute("disabled"), {
-  timeout: 20_000,
-});
-const downloadPromise = rig.context.waitForEvent("page", { timeout: 1 }).catch(() => null);
-await popup.click("#export");
-await popup.waitForSelector("#report .headline", { timeout: 30_000 });
-const exportReport = (await popup.textContent("#report")) ?? "";
-await downloadPromise;
+/** What the Sessions page's feedback bar says now (T-722: every outcome is said there). */
+const barText = async (page) => (await page.textContent("#feedback-bar .fb-text").catch(() => "")) ?? "";
+
+/** Waits until the bar's words match, or the time runs out; answers the last words seen. */
+async function waitForBar(page, pattern, ms) {
+  await page
+    .waitForFunction(
+      ([source, flags]) => new RegExp(source, flags).test(document.querySelector("#feedback-bar .fb-text")?.textContent ?? ""),
+      [pattern.source, pattern.flags],
+      { timeout: ms },
+    )
+    .catch(() => undefined);
+  return await barText(page);
+}
+
+/** A file into Saved through the Import icon's file input, as the Sessions page takes it. */
+const importFile = (page, filePath) => page.setInputFiles("#import-input", filePath);
+
+/** Presses Open on a Saved row by its name: it opens at once, asleep (ADR-057). */
+const openSaved = (page, name) => page.click(`#saved .session-row button[aria-label="Open ${name}"]`);
+
+// T-727: the popup no longer exports; Export lives behind the Sessions page's Export icon.
+const popup = await newExtensionPage("manager.html");
+await popup.waitForSelector("#export-toggle", { timeout: 20_000 });
+await popup.click("#export-toggle");
+await popup.waitForSelector("#export-panel:not([hidden])", { timeout: 10_000 });
+const exportTitle = (await popup.textContent("#export-title")) ?? "";
+await popup.click("#export-run");
+const exportReport = `${exportTitle} · ${await waitForBar(popup, /\S/, 30_000)}`;
 
 /*
  * The file itself, read from disk, is the only proof that matters. Where it
@@ -314,25 +369,32 @@ row(
 );
 row(
   "groups are captured with title, colour and collapsed state",
-  seeded.grouped
-    ? Boolean(exported?.windows?.some((win) => win.groups?.some((group) => group.title === "Reading" && group.color === "green")))
-    : false,
-  seeded.grouped ? JSON.stringify(exported?.windows?.flatMap((win) => win.groups ?? [])) : "the seed could not group tabs",
+  !seeded.groupsApi
+    ? "skip"
+    : seeded.grouped
+      ? Boolean(exported?.windows?.some((win) => win.groups?.some((group) => group.title === "Reading" && group.color === "green" && group.collapsed === true)))
+      : false,
+  !seeded.groupsApi
+    ? "tabGroups is optional and not granted, run with --grant-groups"
+    : seeded.grouped
+      ? JSON.stringify(exported?.windows?.flatMap((win) => win.groups ?? []))
+      : "the seed could not group tabs",
 );
 await popup.close();
 
 /* Row: clipboard from a page --------------------------------------------- */
 
 const manager = await newExtensionPage("manager.html");
-await manager.waitForFunction(() => !document.querySelector("#export")?.hasAttribute("disabled"), {
-  timeout: 20_000,
-});
+await manager.waitForSelector("#export-toggle", { timeout: 20_000 });
 await rig.session.send("Browser.grantPermissions", {
   origin: `chrome-extension://${rig.id}`,
   permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
 });
-await manager.click("#copy");
-await manager.waitForSelector("#report .headline", { timeout: 20_000 });
+// Copy sits beside Export in the same panel now.
+await manager.click("#export-toggle");
+await manager.waitForSelector("#export-panel:not([hidden])", { timeout: 10_000 });
+await manager.click("#export-copy");
+await waitForBar(manager, /^Copied/, 20_000);
 const copied = await manager.evaluate(() => navigator.clipboard.readText().catch(() => ""));
 row(
   "copy puts the pack on the clipboard, from the page",
@@ -373,28 +435,35 @@ const pack = {
 };
 await writeFile(packPath, JSON.stringify(pack, null, 2), "utf8");
 
-await manager.click("#tab-import");
-await manager.setInputFiles("#file", packPath);
-await manager.waitForSelector("#preview:not([hidden])", { timeout: 20_000 });
-const fileMeta = (await manager.textContent("#file-meta")) ?? "";
+// T-722: Import is an icon on the Sessions page; the file joins Saved and nothing opens until Open.
+await importFile(manager, packPath);
+const imported = await waitForBar(manager, /^Added "Matrix pack" to Saved/, 20_000);
+/*
+ * The bar no longer counts recovered tabs, so the saved body is read instead:
+ * the suspender's address must be gone and the page it stood for kept.
+ */
+const savedBody = await rig.worker(async () => {
+  const all = await chrome.storage.local.get(null);
+  const index = Array.isArray(all.snapshots) ? all.snapshots : [];
+  const meta = index.find((item) => item.name === "Matrix pack");
+  return meta ? String(all[`snapshot:${meta.id}`] ?? "") : "";
+});
 row(
   "a suspended tab is recovered on import",
-  /1 recovered from a tab suspender/.test(fileMeta),
-  fileMeta.slice(0, 120),
+  savedBody.includes("https://example.com/r-was-suspended") && !savedBody.includes("suspended.html"),
+  imported.slice(0, 120),
 );
 
-const unloadDefault = await manager.isChecked("#opt-unload");
-row("restored tabs are unloaded by default", unloadDefault);
+row(
+  "restored tabs are unloaded by default",
+  "skip",
+  "no control any more: always on since ADR-058, measured by the unloaded rows below",
+);
 
 const windowsBefore = await rig.worker(async () => (await chrome.windows.getAll({})).length);
-await manager.click("#restore");
-await manager
-  .waitForFunction(() => /Restored/.test(document.querySelector("#restore-report")?.textContent ?? ""), {
-    timeout: 120_000,
-  })
-  .catch(() => undefined);
-const restoreReport = (await manager.textContent("#restore-report")) ?? "";
-row("restore reports its outcome", /Restored \d+ tabs?/.test(restoreReport), restoreReport.slice(0, 120));
+await openSaved(manager, "Matrix pack");
+const restoreReport = await waitForBar(manager, /^Opened \d+ tabs?|could not open|already open/i, 120_000);
+row("restore reports its outcome", /^Opened \d+ tabs? asleep/.test(restoreReport), restoreReport.slice(0, 120));
 
 /*
  * The report appears when the engine has finished asking, which is a moment
@@ -453,8 +522,8 @@ row(
 const restoredGroup = after.groups.find((group) => group.title === "Restored group");
 row(
   "the group came back with its title, colour and collapsed state",
-  Boolean(restoredGroup && restoredGroup.color === "purple" && restoredGroup.collapsed === true),
-  JSON.stringify(after.groups),
+  !seeded.groupsApi ? "skip" : Boolean(restoredGroup && restoredGroup.color === "purple" && restoredGroup.collapsed === true),
+  !seeded.groupsApi ? "tabGroups is optional and not granted, run with --grant-groups" : JSON.stringify(after.groups),
 );
 
 const restoredTabs = after.tabs.filter((tab) => tab.url.includes("/r-"));
@@ -464,11 +533,30 @@ row(
   unloaded.length >= restoredTabs.length - 2,
   `${unloaded.length} of ${restoredTabs.length} unloaded`,
 );
-const reportedUnloaded = Number(/(\d+) left asleep/.exec(restoreReport)?.[1] ?? "-1");
+/*
+ * The full report ("N left asleep") is behind the bar's Details button, which is
+ * there only when the restore has notes; otherwise the bar's own words are the
+ * report, and "Opened N tabs asleep" claims all N.
+ */
+let reportedUnloaded = -1;
+let reportSource = "bar";
+const detailsButton = manager.locator("#feedback-bar .fb-btn", { hasText: /details/i });
+if ((await detailsButton.count()) > 0) {
+  await detailsButton.first().click();
+  await manager.waitForTimeout(500);
+  const detailsText = await manager.evaluate(() => document.body.innerText);
+  const match = /(\d+) left asleep/.exec(detailsText);
+  if (match) {
+    reportedUnloaded = Number(match[1]);
+    reportSource = "details";
+  }
+  await manager.keyboard.press("Escape");
+}
+if (reportSource === "bar") reportedUnloaded = Number(/^Opened (\d+) tabs? asleep/.exec(restoreReport)?.[1] ?? "-1");
 row(
   "the report's unloaded count is what the browser actually shows",
   reportedUnloaded === unloaded.length,
-  `${reportedUnloaded} reported, ${unloaded.length} in the browser`,
+  `${reportedUnloaded} reported (${reportSource}), ${unloaded.length} in the browser`,
 );
 
 /* Row: a large restore with unloading on ---------------------------------- */
@@ -479,6 +567,7 @@ if (restoreWanted > 0) {
     format: "tabspack",
     schemaVersion: 1,
     exportedAt: "2026-09-25T08:00:00.000Z",
+    name: "Matrix large",
     counts: { windows: 1, tabs: restoreWanted, groups: 0 },
     windows: [
       {
@@ -503,29 +592,16 @@ if (restoreWanted > 0) {
   await writeFile(bigPath, JSON.stringify(big), "utf8");
 
   const started = Date.now();
-  await manager.setInputFiles("#file", bigPath);
-  await manager.waitForFunction(
-    (count) => new RegExp(`${count} tabs`).test(document.querySelector("#file-meta")?.textContent ?? ""),
-    restoreWanted,
-    { timeout: 60_000 },
-  );
-  await manager.click("#restore");
-  let outcome = "";
-  try {
-    await manager.waitForFunction(
-      () => /Restored/.test(document.querySelector("#restore-report")?.textContent ?? ""),
-      { timeout: 300_000 },
-    );
-    outcome = (await manager.textContent("#restore-report")) ?? "";
-  } catch (error) {
-    outcome = `no outcome: ${String(error).split("\n")[0]}`;
-  }
+  await importFile(manager, bigPath);
+  await waitForBar(manager, /^Added "Matrix large" to Saved/, 60_000);
+  await openSaved(manager, "Matrix large");
+  const outcome = await waitForBar(manager, /^Opened \d+ tabs?|could not open/, 300_000);
   const alive = await rig
     .worker(async () => (await chrome.tabs.query({})).length)
     .catch(() => null);
   row(
     `restoring ${restoreWanted} tabs with unloading on does not take the browser down`,
-    alive !== null && /Restored/.test(outcome),
+    alive !== null && /^Opened/.test(outcome),
     `${Math.round((Date.now() - started) / 1000)}s · ${alive ?? "browser gone"} tabs open · ${outcome.slice(0, 60)}`,
   );
 
@@ -603,6 +679,7 @@ if (restoreWanted > 0) {
       format: "tabspack",
       schemaVersion: 1,
       exportedAt: "2026-09-25T08:00:00.000Z",
+      name: "Matrix slow",
       counts: { windows: 1, tabs: SLOW_TABS, groups: 0 },
       windows: [
         {
@@ -620,23 +697,10 @@ if (restoreWanted > 0) {
     "utf8",
   );
 
-  await manager.setInputFiles("#file", slowPath);
-  await manager.waitForFunction(
-    (count) => new RegExp(`${count} tabs`).test(document.querySelector("#file-meta")?.textContent ?? ""),
-    SLOW_TABS,
-    { timeout: 60_000 },
-  );
-  await manager.click("#restore");
-  let slowOutcome = "";
-  try {
-    await manager.waitForFunction(
-      () => /Restored/.test(document.querySelector("#restore-report")?.textContent ?? ""),
-      { timeout: 300_000 },
-    );
-    slowOutcome = (await manager.textContent("#restore-report")) ?? "";
-  } catch (error) {
-    slowOutcome = `no outcome: ${String(error).split("\n")[0]}`;
-  }
+  await importFile(manager, slowPath);
+  await waitForBar(manager, /^Added "Matrix slow" to Saved/, 60_000);
+  await openSaved(manager, "Matrix slow");
+  const slowOutcome = await waitForBar(manager, /^Opened \d+ tabs?|could not open/, 300_000);
 
   const slow = await rig
     .worker(async (port) => {
@@ -651,7 +715,7 @@ if (restoreWanted > 0) {
     "a page slow to commit keeps its address through the unload",
     slow !== null && slow.blank === 0 && slow.held === SLOW_TABS,
     slow
-      ? `${slow.held} of ${SLOW_TABS} addresses held · ${slow.blank} blank · ${slow.unloaded} unloaded`
+      ? `${slow.held} of ${SLOW_TABS} addresses held · ${slow.blank} blank · ${slow.unloaded} unloaded · ${slowOutcome.slice(0, 60)}`
       : "browser gone",
   );
   server.close();
@@ -659,27 +723,26 @@ if (restoreWanted > 0) {
 
 /* Row: snapshots survive a browser restart -------------------------------- */
 
-const snapshotName = `matrix-${Date.now()}`;
-await manager.click("#tab-snapshots");
-await manager.fill("#snapshot-name", snapshotName);
-await manager.click("#save-snapshot");
-await manager
-  .waitForFunction(
-    (name) => (document.querySelector("#snapshot-list")?.textContent ?? "").includes(name),
-    snapshotName,
-    { timeout: 30_000 },
-  )
-  .catch(() => undefined);
-const snapshotReport = (await manager.textContent("#snapshot-report")) ?? "";
+// T-722 retired the Snapshots pane: Save on this browser's row in Open writes a saved session, named by the time.
+const countSnapshots = () =>
+  rig.worker(async () => {
+    const index = (await chrome.storage.local.get("snapshots")).snapshots;
+    return Array.isArray(index) ? index.length : 0;
+  });
+const snapshotsBefore = await countSnapshots();
+await manager.waitForSelector("#open-now [data-f^='sa:']", { timeout: 20_000 });
+await manager.click("#open-now [data-f^='sa:']");
+const snapshotReport = await waitForBar(manager, /^Saved \d+ tabs?/, 30_000);
 const storedBefore = await rig.worker(async () => {
-  const all = await chrome.storage.local.get(null);
-  const index = all["snapshots"];
-  return { count: Array.isArray(index) ? index.length : 0, keys: Object.keys(all) };
+  const index = (await chrome.storage.local.get("snapshots")).snapshots;
+  const list = Array.isArray(index) ? index : [];
+  return { count: list.length, newest: list[0]?.name ?? null };
 });
+const snapshotName = storedBefore.newest;
 row(
   "a snapshot is written to local storage",
-  storedBefore.count > 0,
-  `${snapshotReport.slice(0, 80)} · ${JSON.stringify(storedBefore.keys)}`,
+  storedBefore.count === snapshotsBefore + 1,
+  `${snapshotsBefore} before, ${storedBefore.count} after · ${snapshotReport.slice(0, 80)}`,
 );
 
 await manager.close();
@@ -699,7 +762,7 @@ const storedAfter = await rig.worker(async (name) => {
 }, snapshotName);
 row(
   "snapshots survive a browser restart",
-  storedAfter.count >= storedBefore.count && storedBefore.count > 0,
+  storedAfter.count >= storedBefore.count && storedBefore.count > 0 && storedAfter.named,
   JSON.stringify(storedAfter),
 );
 

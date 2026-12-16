@@ -6,6 +6,10 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Chrome and Edge matrix runs on the redesigned pages** (2026-12-16T14:39:10+00:00, T-507). `scripts/matrix.mjs` drove the pre-redesign popup and manager; it now exports, copies, imports, restores and snapshots through the current Sessions page, gives headless Chrome a 1920x1080 screen so window bounds survive, and turns on developer mode in Edge 158's test profile so the unpacked build stays enabled after a relaunch. Chromium, Chrome and Edge: 25 passed, 3 skipped (two group rows without `--grant-groups`, and the unload setting that ADR-058 removed), 0 failed.
+
 ## [1.3.0] - 2026-12-16
 
 Submitted to the Chrome Web Store on 2026-12-15 and to Firefox Add-ons on 2026-12-16T08:42:17+00:00; both approved and live on 2026-12-16 (checked 2026-12-16T13:19:10+00:00). The promo video is Public and added to the Chrome listing, and the AMO licence of 1.3.0 is AGPL 3.0. An Edge Add-ons listing is deferred (2026-12-16T12:32:36+00:00): Edge installs from the Chrome Web Store, and the site no longer says an Edge listing follows. The Firefox package was built from commit 6047332, which differs from the Chrome package only in the Firefox review link below; Chrome behaves identically.
