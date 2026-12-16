@@ -2790,3 +2790,18 @@ textarea.input {
     flex: 1 1 100%;
   }
 }
+
+/* ADR-068: the Sleep card's More holds whole rows; they sit flush with the card's text. */
+#sleep details > summary {
+  min-height: 40px;
+  line-height: 40px;
+  cursor: pointer;
+}
+
+#sleep details .set {
+  justify-content: space-between;
+}
+
+#sleep details .set {
+  padding-inline: 0;
+}

@@ -23,6 +23,7 @@
  * clock again, so restored tabs with old timestamps never sleep in a crowd.
  */
 import type { BrowserAdapter, RawTab, RawWindow, TabMove } from "./adapter/types.js";
+import { bucket, track } from "./analytics.js";
 import { loadSettings, saveSettings, type Settings } from "./settings.js";
 import {
   checkPeriodMinutes,
@@ -269,7 +270,29 @@ export async function runSleepCheck(adapter: BrowserAdapter, now = Date.now()): 
   if (picked.length === 0) return "auto sleep: nothing due";
   const ids = await stillSleepable(adapter, picked, { ...ctx, resumedAt, firstSeen: seen }, "auto");
   const moved = await discardInBatches(adapter, ids);
+  await countAutoSleep(adapter, moved.length, now);
   return `auto sleep: ${moved.length} of ${picked.length} due put to sleep`;
+}
+
+/** Where the day's automatic sleep count is kept: `storage.local`, so a restart neither repeats nor loses it. */
+const AUTO_COUNT_KEY = "sleepAutoCount";
+
+/**
+ * Adds to today's count, and when a new day starts, reports yesterday's as one
+ * `sleep_auto` usage count, bucketed, which `track` drops unless the person
+ * turned usage counts on (ADR-063).
+ */
+async function countAutoSleep(adapter: BrowserAdapter, slept: number, now: number): Promise<void> {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const stored = (await adapter.storageGet({ [AUTO_COUNT_KEY]: { day: today, count: 0 } }))[AUTO_COUNT_KEY] as { day?: string; count?: number };
+  const day = typeof stored?.day === "string" ? stored.day : today;
+  const count = typeof stored?.count === "number" ? stored.count : 0;
+  if (day !== today) {
+    if (count > 0) await track(adapter, "sleep_auto", { tabs: bucket(count) }).catch(() => undefined);
+    await adapter.storageSet({ [AUTO_COUNT_KEY]: { day: today, count: slept } });
+  } else if (slept > 0) {
+    await adapter.storageSet({ [AUTO_COUNT_KEY]: { day, count: count + slept } });
+  }
 }
 
 /** Puts these tabs to sleep at this strength. Answers how many actually slept. */

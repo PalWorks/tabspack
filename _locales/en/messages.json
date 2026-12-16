@@ -3229,5 +3229,224 @@
         "content": "$1"
       }
     }
+  },
+  "sleepTitle": {
+    "message": "Sleep"
+  },
+  "sleepNew": {
+    "message": "New"
+  },
+  "sleepSwitchLabel": {
+    "message": "Put unused tabs to sleep"
+  },
+  "sleepSwitchHint": {
+    "message": "Frees memory with your browser's own sleep. A sleeping tab reloads when you return to it; anything typed and not saved is lost."
+  },
+  "sleepUnavailable": {
+    "message": "This browser version cannot put tabs to sleep for TabsPack."
+  },
+  "sleepAfterLabel": {
+    "message": "After"
+  },
+  "sleepAfter15": {
+    "message": "15 minutes unused"
+  },
+  "sleepAfter30": {
+    "message": "30 minutes unused"
+  },
+  "sleepAfter60": {
+    "message": "1 hour unused"
+  },
+  "sleepAfter120": {
+    "message": "2 hours unused"
+  },
+  "sleepAfter240": {
+    "message": "4 hours unused"
+  },
+  "sleepAfter1440": {
+    "message": "1 day unused"
+  },
+  "sleepAfterCustom": {
+    "message": "Custom"
+  },
+  "sleepAfterMinutes": {
+    "message": "Minutes unused"
+  },
+  "sleepAfterError": {
+    "message": "Enter whole minutes from 1 to 10080 (a week)."
+  },
+  "sleepMore": {
+    "message": "More"
+  },
+  "sleepKeepLabel": {
+    "message": "Keep at least this many tabs awake in each window"
+  },
+  "sleepKeepHint": {
+    "message": "Applies to automatic sleep only. 0 keeps none."
+  },
+  "sleepKeepError": {
+    "message": "Enter a whole number from 0 to 100."
+  },
+  "sleepPinnedLabel": {
+    "message": "Never sleep pinned tabs"
+  },
+  "sleepGroupsLabel": {
+    "message": "Sleep a tab group a minute after I collapse it"
+  },
+  "sleepGroupsDeclined": {
+    "message": "Collapsed groups need permission to read tab groups. Nothing was changed."
+  },
+  "sleepSitesLabel": {
+    "message": "Never sleep these sites"
+  },
+  "sleepSitesHint": {
+    "message": "One per line. A site like example.com covers its pages and subdomains; an address with * matches any text."
+  },
+  "sleepOn": {
+    "message": "Unused tabs will sleep after $time$.",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepOff": {
+    "message": "Auto sleep is off."
+  },
+  "sleepIn": {
+    "message": "Sleeps about $time$ after you leave it",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepMinutes": {
+    "message": "$n$ min",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepHours": {
+    "message": "$n$ h",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepDue": {
+    "message": "Putting $count$ tabs to sleep, 20 every few minutes",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepAwakePinned": {
+    "message": "Stays awake: pinned"
+  },
+  "sleepAwakeAudible": {
+    "message": "Stays awake: playing sound"
+  },
+  "sleepAwakeKept": {
+    "message": "Stays awake: kept awake"
+  },
+  "sleepAwakeSite": {
+    "message": "Stays awake: on your never-sleep list"
+  },
+  "sleepAwakeFloor": {
+    "message": "Stays awake: one of the tabs kept awake in this window"
+  },
+  "sleepAwakeSpecial": {
+    "message": "This page can't sleep"
+  },
+  "sleepAwakeLoading": {
+    "message": "This page is still loading"
+  },
+  "sleepIsOff": {
+    "message": "Auto sleep is off"
+  },
+  "sleepPausedUntil": {
+    "message": "Auto sleep paused until $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepNow": {
+    "message": "Sleep now"
+  },
+  "sleepAnyway": {
+    "message": "Sleep anyway"
+  },
+  "sleepAllow": {
+    "message": "Allow sleep"
+  },
+  "sleepRemoveSite": {
+    "message": "Remove from list"
+  },
+  "sleepTurnOn": {
+    "message": "Turn on"
+  },
+  "sleepResume": {
+    "message": "Resume"
+  },
+  "sleepOthers": {
+    "message": "Sleep other tabs"
+  },
+  "sleepKeepThis": {
+    "message": "Keep this tab awake"
+  },
+  "sleepPauseHour": {
+    "message": "Pause auto sleep for 1 hour"
+  },
+  "sleepSleptOthers": {
+    "message": "Put $tabs$ to sleep.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepSleptThis": {
+    "message": "This tab is asleep."
+  },
+  "sleepOnlyTab": {
+    "message": "This is the only tab in the window, so it can't sleep."
+  },
+  "sleepRefused": {
+    "message": "The browser kept this tab awake."
+  },
+  "sleepKept": {
+    "message": "This tab stays awake."
+  },
+  "sleepAllowed": {
+    "message": "This tab can sleep again."
+  },
+  "sleepSiteRemoved": {
+    "message": "$site$ can sleep again.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "sleepPaused": {
+    "message": "Auto sleep paused for an hour."
+  },
+  "sleepResumed": {
+    "message": "Auto sleep is back on."
+  },
+  "sleepFailed": {
+    "message": "Couldn't put tabs to sleep: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
   }
 }

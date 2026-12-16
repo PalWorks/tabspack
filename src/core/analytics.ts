@@ -75,7 +75,13 @@ const IMPORT_FORMATS = [
   "other",
 ] as const;
 const TARGETS = ["same", "other"] as const;
-const SETTING_KEYS = ["autosave_interval", "autosave_keep", "theme", "reset"] as const;
+const SETTING_KEYS = [
+  "autosave_interval",
+  "autosave_keep",
+  "theme",
+  "reset",
+  "sleep_enabled", "sleep_after", "sleep_keep_awake", "sleep_groups", "sleep_pinned", "sleep_sites",
+] as const;
 /**
  * Every error the interface can report as an event. A sync failure is its
  * transport code with `sync_` in front; anything not listed becomes `other`.
@@ -135,6 +141,9 @@ export const EVENTS = {
   tabs_moved: { tabs: BUCKETS, target: TARGETS },
   support_sent: { route: ["relay", "mail_client", "clipboard"] },
   settings_changed: { key: SETTING_KEYS },
+  sleep_used: { via: ["popup", "command", "menu", "sessions"] },
+  sleep_auto: { tabs: BUCKETS },
+  sleep_toggled: { on: ["yes", "no"] },
   error_shown: { code: ERROR_CODES },
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 

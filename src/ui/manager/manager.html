@@ -291,6 +291,56 @@
               </div>
             </section>
 
+            <section id="sleep" class="sec" aria-labelledby="sleep-title">
+              <div class="sechead"><h2 id="sleep-title"><span data-i18n="sleepTitle">Sleep</span> <span id="sleep-new" class="tag" data-i18n="sleepNew" hidden>New</span></h2></div>
+              <div class="slist">
+                <div class="set">
+                  <div class="stx">
+                    <span class="set-label" id="sleep-label" data-i18n="sleepSwitchLabel">Put unused tabs to sleep</span>
+                    <span class="set-desc" id="sleep-desc" data-i18n="sleepSwitchHint">Frees memory with your browser's own sleep. A sleeping tab reloads when you return to it; anything typed and not saved is lost.</span>
+                    <span class="set-desc" id="sleep-unavailable" data-i18n="sleepUnavailable" hidden>This browser version cannot put tabs to sleep for TabsPack.</span>
+                  </div>
+                  <button id="sleep-switch" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sleep-label" aria-describedby="sleep-desc">
+                    <span class="switch-thumb" aria-hidden="true"></span>
+                  </button>
+                  <div class="subset set-wide">
+                    <label for="sleep-after" data-i18n="sleepAfterLabel">After</label>
+                    <select id="sleep-after">
+                      <option value="15" data-i18n="sleepAfter15">15 minutes unused</option>
+                      <option value="30" data-i18n="sleepAfter30">30 minutes unused</option>
+                      <option value="60" data-i18n="sleepAfter60">1 hour unused</option>
+                      <option value="120" data-i18n="sleepAfter120">2 hours unused</option>
+                      <option value="240" data-i18n="sleepAfter240">4 hours unused</option>
+                      <option value="1440" data-i18n="sleepAfter1440">1 day unused</option>
+                      <option value="custom" data-i18n="sleepAfterCustom">Custom</option>
+                    </select>
+                    <input id="sleep-after-number" class="number" type="number" inputmode="numeric" min="1" max="10080" step="1" hidden aria-describedby="sleep-after-error" data-i18n-attr="aria-label:sleepAfterMinutes" />
+                  </div>
+                  <span id="sleep-after-error" class="err set-wide" role="alert" hidden></span>
+                  <details class="sform-details set-wide">
+                    <summary data-i18n="sleepMore">More</summary>
+                    <div class="subset">
+                      <label for="sleep-keep" data-i18n="sleepKeepLabel">Keep at least this many tabs awake in each window</label>
+                      <input id="sleep-keep" class="number" type="number" inputmode="numeric" min="0" max="100" step="1" aria-describedby="sleep-keep-hint sleep-keep-error" />
+                      <span id="sleep-keep-hint" class="hint" data-i18n="sleepKeepHint">Applies to automatic sleep only. 0 keeps none.</span>
+                    </div>
+                    <span id="sleep-keep-error" class="err" role="alert" hidden></span>
+                    <div class="set">
+                      <span class="set-label" id="sleep-pinned-label" data-i18n="sleepPinnedLabel">Never sleep pinned tabs</span>
+                      <button id="sleep-pinned" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="sleep-pinned-label"><span class="switch-thumb" aria-hidden="true"></span></button>
+                    </div>
+                    <div class="set">
+                      <span class="set-label" id="sleep-groups-label" data-i18n="sleepGroupsLabel">Sleep a tab group a minute after I collapse it</span>
+                      <button id="sleep-groups" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="sleep-groups-label"><span class="switch-thumb" aria-hidden="true"></span></button>
+                    </div>
+                    <label class="set-label" for="sleep-sites" data-i18n="sleepSitesLabel">Never sleep these sites</label>
+                    <textarea id="sleep-sites" class="exclude" rows="4" spellcheck="false" aria-describedby="sleep-sites-hint"></textarea>
+                    <span id="sleep-sites-hint" class="hint" data-i18n="sleepSitesHint">One per line. A site like example.com covers its pages and subdomains; an address with * matches any text.</span>
+                  </details>
+                </div>
+              </div>
+            </section>
+
             <section class="sec" aria-labelledby="usage-title">
               <div class="sechead"><h2 id="usage-title" data-i18n="aboutPrivacy">Privacy</h2></div>
               <div class="slist">
