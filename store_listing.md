@@ -462,7 +462,7 @@ listed here, that is a question to answer and record, not a sentence to improvis
 | | Category | Workflow & Planning. Check it is still offered; the store has renamed categories before | Table S5 |
 | | Language | English | Table S5 |
 | | Store icon | `assets/store/store-icon-128.png` | Table S10 |
-| | Global promo video | `https://youtu.be/NX38kZvCjc0`, uploaded Unlisted on 2026-12-16. Add it once 1.3.0 is approved, so the second review does not hold up the first. Title and description in Table S15 | Table S15 |
+| | Global promo video | `https://www.youtube.com/watch?v=NX38kZvCjc0`. Made Public and entered in the Global promo video field on 2026-12-16T13:19:10+00:00, after 1.3.0 was approved; the listing change is pending review while 1.3.0 stays live. Title and description in Table S15 | Table S15 |
 | | Screenshots | The five, in the order in Table S10 | Table S10 |
 | | Small promo tile | `assets/store/promo-small-440x280.png` | Table S10 |
 | | Marquee promo tile | `assets/store/promo-marquee-1400x560.png` | Table S10 |
@@ -484,7 +484,7 @@ listed here, that is a question to answer and record, not a sentence to improvis
 
 ## Table S15: The YouTube upload for the promo video
 
-**Uploaded 2026-12-16T08:42:17+00:00** to the palworks ai channel as **https://youtu.be/NX38kZvCjc0**, Unlisted, with every field below, tags (tab manager, save tabs, restore tabs, export tabs, tab sync, browser extension, Chrome extension, Firefox add-on, Edge extension, session manager), language English, category Science and technology, no paid promotion, and "No" to the altered or synthetic content question. YouTube's checks found no issues. The description's link is not clickable until the channel completes YouTube's one-off phone verification. Make it Public when 1.3.0 is live, if it should also be found on YouTube.
+**Uploaded 2026-12-16T08:42:17+00:00** to the palworks ai channel as **https://youtu.be/NX38kZvCjc0**, Unlisted (made Public 2026-12-16T13:19:10+00:00), with every field below, tags (tab manager, save tabs, restore tabs, export tabs, tab sync, browser extension, Chrome extension, Firefox add-on, Edge extension, session manager), language English, category Science and technology, no paid promotion, and "No" to the altered or synthetic content question. YouTube's checks found no issues. The description's link is not clickable until the channel completes YouTube's one-off phone verification. Make it Public when 1.3.0 is live, if it should also be found on YouTube.
 
 | Field | Value |
 |---|---|

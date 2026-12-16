@@ -142,6 +142,8 @@ the listing is public.
 - `node scripts/firefox-load.mjs`: installs in Firefox 161. `node scripts/matrix-firefox.mjs --grant-groups`, headless: 25 of 25 rows.
 - AMO asks for the source after the version notes in its current flow, not before. The release notes and notes to reviewer as submitted are in store_listing.md Table S17.
 
+**1.3.0 is live on both stores (checked 2026-12-16T13:19:10+00:00).** The Chrome listing now carries the promo video (`NX38kZvCjc0`, Public), submitted as a listing-only update that is pending review. AMO had attached the MIT licence to 1.3.0; it was set to GNU AGPL v3.0 only from Manage Authors and Licence, and the public API now reports `AGPL-3.0-only`.
+
 **Edge has never been submitted.** A search of Edge Add-ons for TabsPack on 2026-12-16T08:42:17+00:00 found nothing. `dist/artifacts/tabspack-1.3.0-edge.zip` is the package for the first submission, from Partner Center, Table S16. On 2026-12-16T12:32:36+00:00 the maintainer deferred the listing until the usage counts show Edge demand.
 
 ## Where the release stands, updated 2026-09-28
