@@ -83,12 +83,14 @@ test("marking it asked is what stops it being shown twice in one session", () =>
  * An ask that leads nowhere is worse than no ask. The first version built the
  * Chrome link out of the runtime extension id, which every unpacked build also
  * has, so a development install linked confidently to a Web Store page that did
- * not exist. Now only a store that has accepted TabsPack is linked: Chrome.
+ * not exist. Now only a store that has accepted TabsPack is linked: Chrome and
+ * Firefox.
  */
 test("only a store that has accepted TabsPack gets a rating link", () => {
   assert.equal(anyListingKnown(), true, "the Chrome Web Store listing is live");
   assert.equal(reviewUrl("Google Chrome"), "https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm/reviews");
-  for (const name of ["Microsoft Edge", "Firefox", "Some Other Browser"]) {
+  assert.equal(reviewUrl("Firefox"), "https://addons.mozilla.org/firefox/addon/tabspack/reviews/");
+  for (const name of ["Microsoft Edge", "Some Other Browser"]) {
     assert.equal(reviewUrl(name), null, `${name} has nowhere to send a rating yet`);
   }
 });

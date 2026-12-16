@@ -104,7 +104,7 @@ export function initSupportPanel(adapter: BrowserAdapter, bar: FeedbackBar): voi
   );
   paintCount();
   void fillDiagnostics();
-  wireReview();
+  void wireReview();
 
   ui.message.addEventListener("input", () => {
     paintCount();
@@ -433,13 +433,20 @@ export function initSupportPanel(adapter: BrowserAdapter, bar: FeedbackBar): voi
 
   /* The review card -------------------------------------------------------------------- */
 
-  function wireReview(): void {
-    // The Chrome Web Store listing is the one that exists; it is where every review goes for now.
-    const url = reviewUrl("chrome");
+  async function wireReview(): Promise<void> {
+    /*
+     * Each browser's own listing where one exists, so Firefox sends people to
+     * AMO. A browser with none of its own, Edge for now, installs from the
+     * Chrome Web Store, so its reviews go there.
+     */
+    const browser = (await adapter.platform().catch(() => null))?.browser ?? "";
+    const own = reviewUrl(browser);
+    const url = own ?? reviewUrl("chrome");
     if (url === null) {
       ui.rateCard.hidden = true;
       return;
     }
+    if (own !== null && /firefox/i.test(browser)) ui.rate.textContent = t("rateButtonFirefox");
     const open = (): void => void adapter.openExternal(url).catch(() => undefined);
     ui.stars.addEventListener("click", open);
     ui.rate.addEventListener("click", open);

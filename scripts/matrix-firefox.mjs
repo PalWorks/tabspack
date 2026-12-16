@@ -118,7 +118,9 @@ const firefox = spawn(
     ...(headed ? [] : ["--headless"]),
     "about:blank",
   ],
-  { stdio: "ignore", detached: true },
+  // Firefox 161 also wants this variable before it lets a test drive its own
+  // chrome context, which is how the extension's pages are opened.
+  { stdio: "ignore", detached: true, env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" } },
 );
 
 // Marionette has to be listening before geckodriver attaches to it.
@@ -295,6 +297,7 @@ try {
       made.push({ id: tab.id, group: !!item.group });
     }
     let grouped = false;
+    let readBack = null;
     if (typeof browser.tabs.group === "function") {
       try {
         const groupId = await browser.tabs.group({ tabIds: made.filter((t) => t.group).map((t) => t.id) });
@@ -302,19 +305,27 @@ try {
           await browser.tabGroups.update(groupId, { title: "Reading", color: "green", collapsed: true });
         }
         grouped = true;
-      } catch {
-        grouped = false;
+        // What the engine itself now says about the group, the same call collect.ts makes.
+        const listed = typeof browser.tabGroups?.query === "function" ? await browser.tabGroups.query({ windowId: win.id }) : null;
+        readBack = listed === null ? "no tabGroups.query" : listed.map((g) => ({ title: g.title, color: g.color, collapsed: g.collapsed }));
+      } catch (error) {
+        readBack = `error: ${String(error)}`;
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
-    return { windowId: win.id, grouped, tabs: made.length };
+    return { windowId: win.id, grouped, tabs: made.length, readBack };
   });
   row("a window, a pinned tab and a group could be seeded", seeded.tabs === 3, JSON.stringify(seeded));
 
-  await go(`${base}/popup.html`);
-  await run(`document.querySelector("#export").click();`);
+  // T-727: the popup no longer exports; Export lives behind the Sessions page's Export icon.
+  await go(`${base}/manager.html`);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  await run(`document.querySelector("#export-toggle").click();`);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const exportTitle = String(await run(`return document.querySelector("#export-title")?.textContent ?? "";`));
+  await run(`document.querySelector("#export-run").click();`);
   await new Promise((resolve) => setTimeout(resolve, 3500));
-  const popupReport = await run(`return document.querySelector("#report")?.textContent ?? "";`);
+  const popupReport = `${exportTitle} · ${await barText()}`;
 
   let exported = null;
   let exportedName = null;
@@ -345,10 +356,19 @@ try {
   );
   row(
     "groups are captured with title, colour and collapsed state",
-    seeded.grouped
-      ? Boolean(exported?.windows?.some((win) => win.groups?.some((group) => group.title === "Reading")))
-      : "skip",
-    seeded.grouped ? JSON.stringify(exported?.windows?.flatMap((win) => win.groups ?? [])) : "this Firefox did not group the seed",
+    // `tabGroups` is an optional permission: without it no page can read a group's title, so the row needs --grant-groups.
+    !seeded.grouped || !Array.isArray(seeded.readBack)
+      ? "skip"
+      : Boolean(
+          exported?.windows?.some((win) =>
+            win.groups?.some((group) => group.title === "Reading" && group.color === "green" && group.collapsed === true),
+          ),
+        ),
+    !seeded.grouped
+      ? "this Firefox did not group the seed"
+      : !Array.isArray(seeded.readBack)
+        ? "tabGroups is optional and not granted, run with --grant-groups"
+        : JSON.stringify(exported?.windows?.flatMap((win) => win.groups ?? [])),
   );
 
   /* Row: import, restore, unloading ---------------------------------------- */
