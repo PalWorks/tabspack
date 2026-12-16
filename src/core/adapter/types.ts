@@ -241,8 +241,14 @@ export interface BrowserAdapter {
    * which id became which. A browser that keeps the id answers `from === to`.
    */
   discardTabs(tabIds: number[]): Promise<TabMove[]>;
-  /** Returns the new group id, or null when this browser cannot group tabs. */
-  groupTabs(request: { tabIds: number[]; windowId?: number }): Promise<number | null>;
+  /**
+   * Returns the group id, or null when this browser cannot group tabs. With
+   * `groupId` the tabs join that group, which needs no `tabGroups` permission:
+   * measured on Chrome 158, Edge 158 and Firefox 161, 2026-12-16.
+   */
+  groupTabs(request: { tabIds: number[]; windowId?: number; groupId?: number }): Promise<number | null>;
+  /** Takes tabs out of their groups. Best effort. */
+  ungroupTabs(tabIds: number[]): Promise<void>;
   updateGroup(groupId: number, request: UpdateGroupRequest): Promise<void>;
   updateWindow(windowId: number, request: UpdateWindowRequest): Promise<void>;
   /** Whether the browser lets this extension open `file://` URLs. */

@@ -213,15 +213,21 @@ export const realAdapter: BrowserAdapter = {
     return moved;
   },
 
-  async groupTabs(request: { tabIds: number[]; windowId?: number }): Promise<number | null> {
+  async groupTabs(request: { tabIds: number[]; windowId?: number; groupId?: number }): Promise<number | null> {
     if (typeof browser.tabs.group !== "function" || request.tabIds.length === 0) return null;
     try {
       const options: Record<string, unknown> = { tabIds: request.tabIds };
-      if (request.windowId !== undefined) options["createProperties"] = { windowId: request.windowId };
+      if (request.groupId !== undefined) options["groupId"] = request.groupId;
+      else if (request.windowId !== undefined) options["createProperties"] = { windowId: request.windowId };
       return await browser.tabs.group(options);
     } catch {
       return null;
     }
+  },
+
+  async ungroupTabs(tabIds: number[]): Promise<void> {
+    if (typeof browser.tabs.ungroup !== "function" || tabIds.length === 0) return;
+    await browser.tabs.ungroup(tabIds).catch(() => undefined);
   },
 
   async updateGroup(groupId: number, request: UpdateGroupRequest): Promise<void> {

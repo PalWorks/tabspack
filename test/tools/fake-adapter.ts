@@ -436,8 +436,14 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
       return moved;
     },
 
-    async groupTabs(request: { tabIds: number[]; windowId?: number }) {
+    async groupTabs(request: { tabIds: number[]; windowId?: number; groupId?: number }) {
       adapter.calls.push({ method: "groupTabs", detail: request });
+      if (request.groupId !== undefined) {
+        // Joining an existing group needs no permission: measured on all three engines.
+        if (!state.groups.some((g) => g.id === request.groupId)) throw new Error(`No group with id ${request.groupId}.`);
+        for (const tabId of request.tabIds) findTab(tabId).tab.groupId = request.groupId;
+        return request.groupId;
+      }
       if (!caps().tabGroups || request.tabIds.length === 0) return null;
       const owners = new Set(request.tabIds.map((tabId) => findTab(tabId).win.id));
       if (owners.size > 1) throw new Error("A tab group cannot span windows.");
@@ -446,6 +452,11 @@ export function createFakeAdapter(state: FakeState): FakeAdapter {
       for (const tabId of request.tabIds) findTab(tabId).tab.groupId = groupId;
       state.groups.push({ id: groupId, windowId, title: "", color: "grey", collapsed: false });
       return groupId;
+    },
+
+    async ungroupTabs(tabIds: number[]) {
+      adapter.calls.push({ method: "ungroupTabs", detail: tabIds });
+      for (const tabId of tabIds) findTab(tabId).tab.groupId = -1;
     },
 
     async updateGroup(groupId: number, request: UpdateGroupRequest) {
