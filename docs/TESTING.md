@@ -160,6 +160,7 @@ Worth stating plainly, because the difference is where the remaining risk lives.
 | Chrome 154 | `--load-extension` is ignored entirely since Chrome 137. The CDP command `Extensions.loadUnpacked` is the supported replacement and works | 2026-09-25 |
 | Edge 153 | Still honours `--load-extension` | 2026-09-25 |
 | Firefox 156 | geckodriver's `POST /session/{id}/moz/addon/install` with `temporary: true`, against a Firefox started by hand with `--marionette -remote-allow-system-access`, because geckodriver will not pass that switch through capabilities. The extension's own pages cannot be navigated to directly at all: the run pins `extensions.webextensions.uuids` so their address is known, and opens them from the chrome context with the system principal | 2026-09-25 |
+| Firefox 161 | As Firefox 156, and the Firefox process also needs the environment variable `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`, which `matrix-firefox.mjs` now sets. Headless with `--grant-groups`: 25 of 25 rows on 2026-12-16T08:42:17+00:00 | 2026-12-16 |
 
 ## Cross browser matrix
 

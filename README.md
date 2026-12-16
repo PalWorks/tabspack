@@ -7,9 +7,9 @@
 [![Spec](https://img.shields.io/badge/format-tabspack%20v1%20draft-lightgrey)](docs/SPEC.md)
 [![Browsers](https://img.shields.io/badge/browsers-Chrome%20%7C%20Edge%20%7C%20Firefox-informational)](PLAN.md#5-browsers)
 
-> **Project status: 1.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm), and 1.1.0 is pending review there as an update.** Milestones M0 to M9 are done. 1.1.0 adds the export preview, automatic snapshots, crash recovery, recent sessions and the snapshot tools, and is the first version Edge and AMO will receive. The extension exports your tabs to `.tabspack.json`, a URL list or the clipboard, imports a pack back, reads the export files of seven other tab tools, restores 200 tabs without taking the browser down, keeps saved sessions, and has keyboard commands, settings, a theme and a translation layer. The next release, 1.3.0, adds optional encrypted sync, one Sessions page with copy and move between devices, always-on saving and support attachments: see the CHANGELOG. The cross browser matrix is green on Chrome, Edge and Firefox, there is a public site with the legal pages, and a support form that reaches us without a mail client.
+> **Project status (updated 2026-12-16T08:42:17+00:00): 1.1.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm) and on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabspack/), and 1.3.0 is submitted to both and pending review.** Milestones M0 to M9 are done. 1.3.0 adds optional encrypted sync, one Sessions page with copy and move between devices, always-on saving, support attachments, anonymous usage counts with a switch, and a new icon: see the CHANGELOG. The extension exports your tabs to `.tabspack.json`, a URL list or the clipboard, imports a pack back, reads the export files of seven other tab tools, restores 200 tabs without taking the browser down, keeps saved sessions, and has keyboard commands, settings, a theme and a translation layer. The cross browser matrix is green on Chrome, Edge and Firefox, there is a public site with the legal pages, and a support form that reaches us without a mail client.
 >
-> What is left is what a machine cannot do: [the manual checks](docs/MANUAL-CHECKS.md), and the Edge and Firefox submissions, which each need a developer account. The [`tabspack` npm package](https://www.npmjs.com/package/tabspack) is published. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> What is left is what a machine cannot do: [the manual checks](docs/MANUAL-CHECKS.md), and the first Edge Add-ons submission, which needs the maintainer's Partner Center session. The [`tabspack` npm package](https://www.npmjs.com/package/tabspack) is published. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contents
 
@@ -139,7 +139,7 @@ Two models, deliberately: `TabsPackFile` is the public wire format, `Session` is
 |---|---|
 | Chrome, and Brave, Vivaldi or any Chromium browser that installs from it | [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm) |
 | Edge | The Chrome Web Store link above, after allowing extensions from other stores. Edge Add-ons follows |
-| Firefox | addons.mozilla.org follows. Until then, load it as a temporary add-on, as [docs/PLAYBOOK.md](docs/PLAYBOOK.md) describes |
+| Firefox | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabspack/) |
 | Code that reads or writes the format | `npm install tabspack`, [npmjs.com/package/tabspack](https://www.npmjs.com/package/tabspack) |
 
 ## Getting started

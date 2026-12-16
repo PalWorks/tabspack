@@ -462,7 +462,7 @@ listed here, that is a question to answer and record, not a sentence to improvis
 | | Category | Workflow & Planning. Check it is still offered; the store has renamed categories before | Table S5 |
 | | Language | English | Table S5 |
 | | Store icon | `assets/store/store-icon-128.png` | Table S10 |
-| | Global promo video | The YouTube link to `tabspack-promo-1080p.mp4`, uploaded as Public or Unlisted (a Private video will not play on the listing). Title and description in Table S15 | Table S10 |
+| | Global promo video | `https://youtu.be/NX38kZvCjc0`, uploaded Unlisted on 2026-12-16. Add it once 1.3.0 is approved, so the second review does not hold up the first. Title and description in Table S15 | Table S15 |
 | | Screenshots | The five, in the order in Table S10 | Table S10 |
 | | Small promo tile | `assets/store/promo-small-440x280.png` | Table S10 |
 | | Marquee promo tile | `assets/store/promo-marquee-1400x560.png` | Table S10 |
@@ -483,6 +483,8 @@ listed here, that is a question to answer and record, not a sentence to improvis
 | | Verified contact email | Must be verified before the first submission is accepted | Your developer account |
 
 ## Table S15: The YouTube upload for the promo video
+
+**Uploaded 2026-12-16T08:42:17+00:00** to the palworks ai channel as **https://youtu.be/NX38kZvCjc0**, Unlisted, with every field below, tags (tab manager, save tabs, restore tabs, export tabs, tab sync, browser extension, Chrome extension, Firefox add-on, Edge extension, session manager), language English, category Science and technology, no paid promotion, and "No" to the altered or synthetic content question. YouTube's checks found no issues. The description's link is not clickable until the channel completes YouTube's one-off phone verification. Make it Public when 1.3.0 is live, if it should also be found on YouTube.
 
 | Field | Value |
 |---|---|
@@ -507,7 +509,7 @@ most people will ever see of it.
 
 ## Table S16: Edge Add-ons, field by field
 
-For 1.1.0, the first version Edge receives. The limits marked [Unverified] are from memory of the Partner Center form and must be checked on the form itself.
+**Edge has never received a version** (checked 2026-12-16T08:42:17+00:00: Edge Add-ons search finds no TabsPack). The first will be 1.3.0, from `dist/artifacts/tabspack-1.3.0-edge.zip`, the same build as Chrome's. The limits marked [Unverified] are from memory of the Partner Center form and must be checked on the form itself.
 
 | Section | Field | What to enter | Source |
 |---|---|---|---|
@@ -545,6 +547,42 @@ For 1.1.0, the first version Edge receives. The limits marked [Unverified] are f
 | Privacy policy | Paste `PRIVACY.md`, or its site URL if the form takes one | `PRIVACY.md` |
 | Homepage | `https://palworks.github.io/tabspack/` | |
 | Screenshots | The five 1280 by 800 PNGs | Table S10 |
-| Notes to reviewer | "Build: Node 20 or later, `npm ci && npm run build`, output in `dist/firefox`. The build is reproducible: the source archive rebuilds byte identical to the package. Data collection: nothing required; a support message the user writes is optional personal communications, asked for with the relay's address at the moment Send is pressed; anonymous usage counts are optional technical and interaction data, off by default, and asked for through permissions.request({ data_collection: ['technicalAndInteraction'] }) when the user turns them on in Settings. Nothing is sent before that consent, and revoking it in Firefox stops sending." | `docs/store/submission.md` |
+| Notes to reviewer | The text submitted with 1.3.0, kept below this table: the build (Node 22, `npm ci && npm run build`, byte identical), then what is new for review (sync and its data consent, usage counts off by default, support, the uninstall page), then how to test | `docs/store/submission.md` |
+| Release notes | The text submitted with 1.3.0, kept below this table | CHANGELOG.md |
+| Compatibility | Firefox only. Not Firefox for Android: it has no windows and no tab groups, so most of TabsPack has nothing to work on | |
 | Data collection | Declared in the manifest, and the form reads it from there: required `none`; optional `technicalAndInteraction` (usage counts, ADR-063, off until the user turns it on), `browsingActivity` (sync), `personalCommunications` and `personallyIdentifyingInfo` (support) | ADR-048, ADR-063 |
 
+**Submitted 2026-12-16T08:42:17+00:00** as version 1.3.0 (AMO version id 6869175), Firefox only, with the source archive. AMO's validator: 0 errors, 60 warnings, every one the Firefox 115 compatibility note explained in docs/store/submission.md. In the same session the listing was brought up to date: description from the block above, privacy policy 1.11 pasted from PRIVACY.md (AMO had 1.4), the five screenshots of Table S10 with captions, the T icon, and the licence for 1.3.0 set to GNU AGPL 3.0 only (1.1.0 was published as MIT and keeps it).
+
+Release notes, as submitted:
+
+```text
+Version 1.3.0
+
+- Optional sync, encrypted on your device: sign in with a code sent to your email, see every device's tabs on one page, and copy or move tabs between them. Nothing is sent until you sign in.
+- One Sessions page for everything you saved. Saved tabs open asleep, so a large session does not slow the browser.
+- With sync on, the toolbar popup lists the tabs of your other devices.
+- Saving is always on: a recovery copy of your open tabs, and automatic snapshots.
+- Support messages take a subject, a reply address and up to three screenshots or a recording.
+- Anonymous usage counts, off by default in Firefox and asked for through Firefox's own data consent.
+- A Firefox container that does not exist on this computer no longer stops a restore; the tab opens without it.
+- A new icon, and many fixes. The full list: https://github.com/PalWorks/tabspack/blob/main/CHANGELOG.md
+```
+
+Notes to reviewer, as submitted:
+
+```text
+BUILD
+Node 22 LTS with npm 10 (CI also builds on Node 20). In the source archive: npm ci && npm run build. The Firefox package is the folder dist/firefox; the uploaded .xpi is that folder zipped by npm run pack. On 2026-12-16 the source archive was unpacked into an empty folder, built, and diff -r found no difference from the uploaded package. The source archive is attached to this version.
+
+WHAT IS NEW IN 1.3.0 FOR REVIEW
+1. Optional sync, off until the user signs in on the Settings page with a six digit code sent to their email. Pressing Sign in calls permissions.request for the optional host https://tabspack-sync.palworks.ai/* together with data_collection ["browsingActivity", "personallyIdentifyingInfo"] (retried without the data_collection key on Firefox 115 to 139, which predate it). Tabs are encrypted on the device with AES-GCM before upload; the data key is created on the first device and passed to the user's other devices only wrapped with ECDH after the user approves them, so the server stores ciphertext it cannot read. Server source: server/sync-worker in the archive.
+2. Anonymous usage counts: optional technicalAndInteraction, OFF by default in Firefox, requested with permissions.request({ data_collection: ["technicalAndInteraction"] }) when the user turns the switch on in Settings. Event names from a fixed list, a random installation number and tab counts as ranges; never an address, title, site or email. Sent to our relay, https://tabspack-support.palworks.ai, which answers CORS (no host permission) and forwards without the IP address. Revoking the consent in Firefox stops sending.
+3. Support messages (unchanged since 1.1.0): optional personalCommunications and personallyIdentifyingInfo, requested with the relay host when the user presses Send.
+4. runtime.setUninstallURL opens a short optional survey page on our own site. The installation number is added to that address only while the usage count consent is held.
+
+No remote code, no eval, no content scripts; the CSP is script-src 'self'. The 60 linter warnings are expected: tabGroups, tabs.group and commands.openShortcutSettings arrived after Firefox 115, and every call sits behind a capability probe, so Firefox 115 to 138 run everything except tab group titles and colours.
+
+TESTING
+No account is needed for export, import, restore, Sessions and snapshots. Sync needs any email address that can receive the code; testing it on two Firefox profiles shows the device approval and copy or move between them.
+```
