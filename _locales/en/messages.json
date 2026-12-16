@@ -2186,6 +2186,33 @@
       }
     }
   },
+  "openedSomeAsleep": {
+    "message": "Opened $tabs$ in $windows$, $asleep$ asleep",
+    "description": "After opening a saved session where the browser loaded some tabs (the tab in front, pinned tabs). $3 is a plain number of tabs left unloaded.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "windows": {
+        "content": "$2"
+      },
+      "asleep": {
+        "content": "$3"
+      }
+    }
+  },
+  "openedAwake": {
+    "message": "Opened $tabs$ in $windows$",
+    "description": "After opening a saved session where the browser loaded every tab.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "windows": {
+        "content": "$2"
+      }
+    }
+  },
   "openPartial": {
     "message": "$tabs$ opened, $failed$ could not open",
     "placeholders": {
