@@ -873,6 +873,57 @@ const until = async (probe, ms) => {
 };
 const stored = (key) => rig.worker(async (name) => (await chrome.storage.local.get(name))[name] ?? null, key);
 
+/* Rows: auto sleep, ADR-068 ------------------------------------------------ */
+
+/*
+ * Real discard cannot run in the smoke run's headless Chromium, so the rows
+ * live here. Auto sleep is turned on with a one-minute timeout; the clock
+ * restarts when it is turned on, so a background tab sleeps about two checks
+ * later, while the tab in front, a pinned tab and a tab kept awake stay
+ * loaded. Measured gates behind the code (2026-12-16): lastAccessed is the
+ * time a tab became active, and Chromium changes a tab's id when it sleeps,
+ * so tabs are found again by address.
+ */
+{
+  const made = await rig.worker(async () => {
+    const win = await chrome.windows.create({ url: "https://example.com/sleep-front", focused: true });
+    const pinned = await chrome.tabs.create({ windowId: win.id, url: "https://example.com/sleep-pinned", pinned: true, active: false });
+    await chrome.tabs.create({ windowId: win.id, url: "https://example.com/sleep-plain", active: false });
+    const kept = await chrome.tabs.create({ windowId: win.id, url: "https://example.com/sleep-kept", active: false });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await chrome.tabs.update(kept.id, { autoDiscardable: false });
+    const current = (await chrome.storage.local.get("settings")).settings ?? {};
+    await chrome.storage.local.set({ settings: { ...current, sleepEnabled: true, sleepAfterMinutes: 1, sleepSkipPinned: true } });
+    return { windowId: win.id, pinned: pinned.id };
+  });
+  const state = () =>
+    rig.worker(async (windowId) => {
+      const tabs = await chrome.tabs.query({ windowId });
+      const by = (part) => tabs.find((tab) => (tab.url ?? "").includes(part));
+      return {
+        front: by("sleep-front")?.discarded === true,
+        pinned: by("sleep-pinned")?.discarded === true,
+        plain: by("sleep-plain")?.discarded === true,
+        kept: by("sleep-kept")?.discarded === true,
+        alarm: Boolean(await chrome.alarms.get("sleep-check")),
+      };
+    }, made.windowId);
+  const slept = await until(async () => ((await state()).plain ? await state() : null), 240_000);
+  const final = slept ?? (await state());
+  row("auto sleep: the alarm is set once it is turned on", final.alarm, final.alarm ? "sleep-check" : "no alarm");
+  row("auto sleep: an unused background tab goes to sleep", final.plain, slept ? "asleep within four minutes" : "still awake after four minutes");
+  row(
+    "auto sleep: the tab in front, a pinned tab and a kept-awake tab stay awake",
+    !final.front && !final.pinned && !final.kept,
+    `front ${final.front ? "asleep" : "awake"}, pinned ${final.pinned ? "asleep" : "awake"}, kept ${final.kept ? "asleep" : "awake"}`,
+  );
+  await rig.worker(async (windowId) => {
+    const current = (await chrome.storage.local.get("settings")).settings ?? {};
+    await chrome.storage.local.set({ settings: { ...current, sleepEnabled: false } });
+    await chrome.windows.remove(windowId);
+  }, made.windowId);
+}
+
 {
   await rig.worker(async () => {
     const current = (await chrome.storage.local.get("settings")).settings ?? {};

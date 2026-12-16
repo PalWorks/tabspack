@@ -22,6 +22,7 @@ import { initThemeSwitch } from "../shared/theme-switch.js";
 import { initTabs, type TabSet } from "../shared/tabs.js";
 import { initGroupsCallout } from "../shared/groups-callout.js";
 import { initSettingsPanel } from "./settings-panel.js";
+import { initSleepPanel, type SleepPanel } from "./sleep-panel.js";
 import { initSyncPanel, type SyncPanel } from "./sync-panel.js";
 import { syncStatus } from "../../core/sync/engine.js";
 import { initSupportPanel } from "./support-panel.js";
@@ -46,6 +47,7 @@ let settings: Settings;
 let sessions: SessionsPage | null = null;
 let syncPanel: SyncPanel | null = null;
 let naming: NamingCard | null = null;
+let sleepPanel: SleepPanel | null = null;
 let shownPane = "";
 
 void start().catch((error: unknown) => {
@@ -112,6 +114,7 @@ async function start(): Promise<void> {
   });
   const recovery = initRecoveryPanel(adapter, settings, { open: (session, label) => sessions?.open(session, label) ?? Promise.resolve() });
   const settingsPanel = initSettingsPanel(adapter, settings, settingsBar);
+  sleepPanel = initSleepPanel(adapter, settings, settingsBar);
   naming = initNamingCard(must<HTMLElement>("#naming-card"), adapter, {
     done: (saved) => {
       if (saved) sayHere({ tone: "success", text: t("namingSaved", saved.profile, saved.computer) });
@@ -147,6 +150,7 @@ async function start(): Promise<void> {
       applyTheme(settings.theme);
       themeSwitch(settings.theme);
       settingsPanel.paint(settings);
+      sleepPanel?.paint(settings);
       recovery.paint(settings);
       sessions?.paint(settings);
     })();
@@ -242,6 +246,12 @@ async function runHashAction(tabs: TabSet, hash: string): Promise<void> {
     history.replaceState(null, "", location.pathname);
     tabs.select("sessions");
     await exportOnArrival(match[1] as Scope);
+    return;
+  }
+  if (hash === "#settings=sleep") {
+    history.replaceState(null, "", "#settings");
+    tabs.select("settings");
+    sleepPanel?.reveal();
     return;
   }
   if (hash === "#settings=sync") {

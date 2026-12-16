@@ -5,7 +5,7 @@ for it.** Copy from here rather than writing it again in the form: the wording
 below is the wording that has been checked against what the extension actually
 does, and against [PRIVACY.md](PRIVACY.md), which the stores also read.
 
-Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-15T16:54:04+00:00 for the T mark and recaptured artwork (T-730, ADR-065). Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Updated 2026-12-15T07:48:23+00:00 for anonymous usage counts (T-728, ADR-063) and the popup as a sync hub (T-727, ADR-062). Covers the Chrome Web Store, Microsoft Edge
+Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-16T17:58:59+00:00 for auto sleep and the right-click menu (T-733, T-734, ADR-068, ADR-069). Updated 2026-12-15T16:54:04+00:00 for the T mark and recaptured artwork (T-730, ADR-065). Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Updated 2026-12-15T07:48:23+00:00 for anonymous usage counts (T-728, ADR-063) and the popup as a sync hub (T-727, ADR-062). Covers the Chrome Web Store, Microsoft Edge
 Add-ons and addons.mozilla.org.
 
 > **The support relay is live** at `tabspack-support.palworks.ai`, so every
@@ -214,6 +214,14 @@ Restored tabs open asleep. They sit in the tab strip with their title and addres
 
 A restore of 200 real pages takes about nine seconds and leaves 199 of them unloaded. That was measured in a real browser, not estimated. It is always on, so a thousand tabs never load at once.
 
+PUT UNUSED TABS TO SLEEP, IF YOU WANT
+
+Auto sleep is off until you turn it on in Settings. Then a tab you have not used for 15 minutes, an hour, a day or a time you choose goes to sleep with your browser's own sleep, on Chrome, Edge and Firefox. TabsPack puts no page of its own in its place and reads no page.
+
+The popup says why the tab in front is staying awake: pinned, playing sound, kept awake, on your never-sleep list, or a browser page. One button fixes it. You can keep a tab awake, never sleep a site, pause for an hour, or sleep other tabs, a window or the tabs to your right with a keyboard command or a right-click.
+
+A sleeping tab reloads when you come back to it, and anything you typed and had not saved is lost. That is why it is off until you choose it.
+
 ⏳ SEE WHICH TABS DIED MONTHS AGO
 
 TabsPack shows when each open tab was opened and how long it has been open, and can leave anything untouched for a month, three months, six months or a year out of an export, so you can archive it and close it with a clear conscience.
@@ -285,7 +293,8 @@ a rejection or a slow review. Each row says **what** the permission does and
 |---|---|---|
 | `tabs` | Required | Reads the address and title of the tabs the user has open. This is the extension's entire function: exporting them to a file and restoring them from one. It is never used to read page content, and no content script is injected anywhere. Tab addresses and titles leave the device only if the user signs in to optional sync, and then only encrypted on the device with a key our server never has. |
 | `storage` | Required | Stores the user's own settings, the snapshots they save, one recovery copy of their open tabs with their last five browser sessions, and automatic saves on the interval they chose, both always on so a crash never costs their tabs. All of it is in local extension storage on that machine only. None of it is synced or sent anywhere; optional sync keeps its sign-in state here too. |
-| `alarms` | Required | Wakes the extension's background worker later: about half a minute after the tabs change, to update the recovery copy; on the interval the user chose, every 30 minutes by default, to take an automatic save; and, only while the user is signed in to optional sync, every 5 minutes to check for tabs the user copied or moved to this device from another of their own. It is not used to run anything on a timer otherwise. |
+| `contextMenus` on Chrome and Edge, `menus` on Firefox | Required | Adds the right-click items Sleep this tab, Sleep other tabs, Keep this tab awake and Never sleep this site, on the page and the toolbar button, and on the tab strip in Firefox. An item acts only when the user clicks it, on the tab they clicked. It reads no tab, page or site by itself. Measured 2026-12-16: no install or update warning on Chrome 158, Edge 158 or Firefox 161. |
+| `alarms` | Required | Wakes the extension's background worker later: about half a minute after the tabs change, to update the recovery copy; on the interval the user chose, every 30 minutes by default, to take an automatic save; and, only while the user is signed in to optional sync, every 5 minutes to check for tabs the user copied or moved to this device from another of their own. Only if the user turns on auto sleep, every 1 to 5 minutes to check for tabs they have not used for the time they chose and put them to sleep with the browser's own tab sleep. It is not used to run anything on a timer otherwise. |
 | `favicon` | Required on Chrome and Edge only, not on Firefox | Shows the small site icon next to each tab in the list of another of the user's own devices, so the tabs can be told apart. It reads the icons the browser has already stored on that machine, through the extension's own address, and never asks any website for an icon. It reads no page content and sends nothing anywhere. Where the browser has no stored icon, a letter is shown instead. |
 | `downloads` | Required | Writes the export file the user asked for, with a meaningful filename, without a save dialog on every export. Only files the user explicitly requested are ever written. |
 | `tabGroups` | Optional, requested in-product | Reads and restores a tab group's title, colour and collapsed state. Without it the browser does not expose the tab groups API at all, so a group's name cannot be read and an export would silently contain unnamed groups. It is requested from a button before an export, which is the point at which the information would otherwise be lost. Declining is fully supported: the tabs still restore grouped, just unnamed. |

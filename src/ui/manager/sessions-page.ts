@@ -31,6 +31,7 @@ import { errors, warnings } from "../../core/issues.js";
 import { loadOpened } from "../../core/opened.js";
 import { describeRestore } from "../../core/report.js";
 import { restoreSession, type RestoreReport } from "../../core/restore.js";
+import { sleepScope } from "../../core/sleep-run.js";
 import { judgeUrl } from "../../core/urls.js";
 import type { Settings } from "../../core/settings.js";
 import {
@@ -687,6 +688,20 @@ export function initSessionsPage(adapter: BrowserAdapter, initial: Settings, hoo
     const acts = el("div", { class: "acts" });
     if (profile.self) {
       acts.appendChild(iconButton("save", t("saveWindow", ordinal), t("saveTip"), `ws:${key}`, () => void act(`ws:${key}`, () => saveViews(profile, [win]))));
+      // ADR-068, E1: the window's eligible tabs to sleep; pinned, sound, never-sleep and the tab in front stay awake.
+      if (win.windowId !== undefined) {
+        const windowId = win.windowId;
+        acts.appendChild(
+          iconButton("moon", t("sleepWindow", ordinal), t("sleepWindowTip"), `wz:${key}`, () =>
+            void act(`wz:${key}`, async () => {
+              const count = await sleepScope(adapter, "window", windowId);
+              void track(adapter, "sleep_used", { via: "sessions" });
+              say({ tone: "success", text: t("sleepSleptOthers", tabsPhrase(count)) });
+              await refresh();
+            }),
+          ),
+        );
+      }
       acts.appendChild(
         iconButton("exportDown", t("exportWindow", ordinal), t("exportTip"), `we:${key}`, () =>
           exportPanel.open(

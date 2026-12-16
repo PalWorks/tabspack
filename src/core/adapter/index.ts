@@ -8,6 +8,7 @@ import type {
   BadgeTone,
   BrowserAdapter,
   Capabilities,
+  MenuTarget,
   ClosedItem,
   CreateTabRequest,
   CreateWindowRequest,
@@ -120,6 +121,8 @@ export const realAdapter: BrowserAdapter = {
       commands: typeof browser.commands?.getAll === "function",
       alarms: typeof browser.alarms?.create === "function",
       sessions: typeof browser.sessions?.getRecentlyClosed === "function",
+      discard: typeof browser.tabs?.discard === "function",
+      sessionStorage: typeof browser.storage?.session?.get === "function",
       // No API reports whether tabs.create accepts `discarded`. Resolved when a
       // restore first needs it, in M2.
       discardOnCreate: null,
@@ -566,6 +569,34 @@ export const realAdapter: BrowserAdapter = {
     await browser.storage.session?.set(values).catch(() => undefined);
   },
 
+  menuSupport() {
+    const api = browser.menus ?? browser.contextMenus;
+    return { menus: typeof api?.create === "function", tabContext: typeof browser.menus?.ContextType?.["TAB"] === "string" };
+  },
+
+  async menusReplace(items) {
+    const api = browser.menus ?? browser.contextMenus;
+    if (!api) return;
+    await api.removeAll();
+    const tabContext = typeof browser.menus?.ContextType?.["TAB"] === "string";
+    for (const item of items) {
+      const contexts = item.contexts.filter((context) => context !== "tab" || tabContext);
+      // A duplicate id after a worker restart is answered through lastError; it is harmless.
+      api.create({ id: item.id, title: item.title, type: item.type ?? "normal", ...(item.type === "checkbox" ? { checked: item.checked === true } : {}), contexts }, () => void browser.runtime.lastError);
+    }
+  },
+
+  async menusUpdate(id, props) {
+    const api = browser.menus ?? browser.contextMenus;
+    if (!api) return;
+    try {
+      await api.update(id, compact(props as Record<string, unknown>));
+      await api.refresh?.();
+    } catch {
+      /* an item that is not there is not an error worth reporting */
+    }
+  },
+
   async alarmGet(name: string) {
     const found = await browser.alarms?.get(name);
     return found ? { name: found.name, scheduledTime: found.scheduledTime, ...(found.periodInMinutes ? { periodInMinutes: found.periodInMinutes } : {}) } : null;
@@ -714,6 +745,39 @@ export const events = {
   /** A tab removed, and whether its window was closing with it. */
   onTabRemoved(handler: (tabId: number, windowClosing: boolean) => void): void {
     browser.tabs.onRemoved?.addListener((id, info) => handler(id, Boolean(info?.isWindowClosing)));
+  },
+  /** The person switching tabs, which is when the tab they left stops being used: ADR-068. */
+  onTabActivated(handler: (tabId: number, windowId: number) => void): void {
+    browser.tabs.onActivated?.addListener((info) => handler(info.tabId, info.windowId));
+  },
+  /** Chromium replaces a tab when it unloads it; this names the old id and the new. */
+  onTabReplaced(handler: (added: number, removed: number) => void): void {
+    browser.tabs.onReplaced?.addListener((added, removed) => handler(added, removed));
+  },
+  /** A window gaining focus, or -1 when the browser itself loses it. */
+  onWindowFocusChanged(handler: (windowId: number) => void): void {
+    browser.windows.onFocusChanged?.addListener((windowId) => handler(windowId));
+  },
+  /** A tab group collapsed or expanded. Needs `tabGroups`; silent without it. */
+  onGroupCollapsed(handler: (groupId: number, collapsed: boolean) => void): void {
+    try {
+      browser.tabGroups?.onUpdated?.addListener((group: { id: number; collapsed?: boolean }) =>
+        handler(group.id, group.collapsed === true),
+      );
+    } catch {
+      /* no permission: the setting that needs it is off */
+    }
+  },
+  /** A right-click item chosen, with the tab it was used on. */
+  onMenuClicked(handler: (id: string, checked: boolean | undefined, target: MenuTarget) => void): void {
+    const api = browser.menus ?? browser.contextMenus;
+    api?.onClicked.addListener((info, tab) =>
+      handler(String(info.menuItemId), info.checked, { tabId: tab?.id ?? null, url: tab?.url ?? null, windowId: tab?.windowId ?? null }),
+    );
+  },
+  /** Gecko only: the menu is about to show, for the tab it was opened on, which may not be the tab in front. */
+  onMenuShown(handler: (target: MenuTarget) => void): void {
+    browser.menus?.onShown?.addListener((_info, tab) => handler({ tabId: tab?.id ?? null, url: tab?.url ?? null, windowId: null }));
   },
   onTabsChanged(handler: (change: { closing: boolean }) => void): void {
     const tabs = browser.tabs;

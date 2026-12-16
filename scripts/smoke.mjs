@@ -226,6 +226,9 @@ try {
   check("signed out, the popup offers Turn on sync", ((await popup.textContent("#turn-on")) ?? "") === "Turn on sync");
   check("with Save open tabs and Open TabsPack beside each other", (await popup.isVisible("#save")) && (await popup.isVisible("#open-manager")));
   check("popup loads without a console error", errors.length === 0, errors[0]);
+  // ADR-068: one line about the tab in front. Auto sleep is off on a fresh install.
+  await popup.waitForSelector("#sleep-line:not([hidden])", { timeout: 10_000 });
+  check("the popup's sleep line says auto sleep is off, with Turn on", ((await popup.textContent("#sleep-text")) ?? "") === "Auto sleep is off" && ((await popup.textContent("#sleep-action")) ?? "") === "Turn on");
 
   await popup.screenshot({ path: path.join(shots, "popup-light.png") });
   await popup.emulateMedia({ colorScheme: "dark" });
@@ -1010,6 +1013,22 @@ try {
   await reread();
   await showEverything();
   const parkedRow = manager.locator("#open-now .trow[data-k]", { hasText: "example.org/parked-article" });
+  /*
+   * The Sessions page builds its rows again whenever it refreshes, and a row
+   * caught mid-rebuild is detached under a scroll. The locator finds the new
+   * row on the next try, so a detached element is tried again, twice at most.
+   */
+  const reveal = async (locator) => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await locator.scrollIntoViewIfNeeded({ timeout: 5_000 });
+        return;
+      } catch (error) {
+        if (attempt >= 2 || !/not attached/.test(String(error))) throw error;
+        await manager.waitForTimeout(300);
+      }
+    }
+  };
   await parkedRow.waitFor({ timeout: 5_000 }).catch(() => undefined);
   const parked = await parkedRow.evaluate((node) => ({
     address: node.querySelector(".dm-text")?.textContent ?? "",
@@ -1026,13 +1045,13 @@ try {
   );
   check("it keeps the moon, whose tooltip says a suspender parked it", /parked by a tab suspender/.test(parked.moon ?? ""), parked.moon);
   check("its site icon is looked up by the real page: initials of the real title, not of the suspender", parked.icon === "PA", parked.icon);
-  await parkedRow.scrollIntoViewIfNeeded();
+  await reveal(parkedRow);
   await parkedRow.hover();
   await manager.screenshot({ path: path.join(shots, "sessions-parked-1280.png") });
   await manager.setViewportSize({ width: 360, height: 800 });
   // The page repaints when it crosses the phone width; the row is found again after.
   await manager.waitForTimeout(300);
-  await parkedRow.scrollIntoViewIfNeeded();
+  await reveal(parkedRow);
   await manager.screenshot({ path: path.join(shots, "sessions-parked-360.png") });
   await manager.setViewportSize({ width: 1280, height: 900 });
   await manager.waitForTimeout(300);
@@ -1152,9 +1171,18 @@ try {
       .sort(),
   );
   check(
-    "all three commands are declared with a shortcut the browser accepted",
+    "the three file commands have their shortcuts, and the five sleep commands none (ADR-068)",
     JSON.stringify(declared) ===
-      JSON.stringify(["export-all-windows:Alt+Shift+E", "export-current-window:Alt+Shift+D", "save-snapshot:Alt+Shift+S"]),
+      JSON.stringify([
+        "export-all-windows:Alt+Shift+E",
+        "export-current-window:Alt+Shift+D",
+        "keep-awake:",
+        "save-snapshot:Alt+Shift+S",
+        "sleep-other-windows:",
+        "sleep-others:",
+        "sleep-right:",
+        "sleep-tab:",
+      ]),
     JSON.stringify(declared),
   );
   check("the Sessions page threw nothing during the run", managerErrors.length === 0, managerErrors.join(" | "));
@@ -1168,6 +1196,24 @@ try {
   await options.waitForSelector("#autosave");
   await options.setViewportSize({ width: 1100, height: 1000 });
   check("the settings pane loads without a console error", optionErrors.length === 0, optionErrors[0]);
+  // ADR-068: the Sleep card, off by default, with its sentence; nothing cut on a phone.
+  const sleepCard = await options.evaluate(() => ({
+    on: document.querySelector("#sleep-switch")?.getAttribute("aria-checked"),
+    sentence: document.querySelector("#sleep-desc")?.textContent ?? "",
+    after: document.querySelector("#sleep-after")?.value,
+  }));
+  check(
+    "Settings has a Sleep card, off by default, saying a sleeping tab loses unsaved typing",
+    sleepCard.on === "false" && /anything typed and not saved is lost/.test(sleepCard.sentence) && sleepCard.after === "60",
+    JSON.stringify(sleepCard),
+  );
+  await options.setViewportSize({ width: 360, height: 900 });
+  await settle(options);
+  const sleepWide = await options.evaluate(() => document.documentElement.scrollWidth);
+  check("the Sleep card fits a 360 px phone with no sideways scroll", sleepWide <= 360, String(sleepWide));
+  await options.locator("#sleep").screenshot({ path: path.join(shots, "settings-sleep-360.png") });
+  await options.setViewportSize({ width: 1100, height: 1000 });
+  await settle(options);
   check(
     "an address with #settings arrives on the settings pane",
     await options.evaluate(() => document.querySelector("#panel-settings")?.hasAttribute("hidden") === false),

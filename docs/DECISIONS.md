@@ -1339,3 +1339,44 @@ Date 2026-12-16 (written 2026-12-15T19:35:42+00:00). Status accepted, the owner'
 **What was given up.** Convenience after Start fresh: every other device needs one press to rejoin. And a little reach for new addresses on a day the mail cap is nearly used.
 
 **Consequence.** Changes across both workers, `src/core`, `src/ui` and `scripts`, about 40 new tests, PRIVACY.md 1.11, docs/SYNC.md, SECURITY.md, and redeployed workers (sync 3fd08e97, relay a5c53bcb). Left for later, in ROADMAP Table R1: the envelope's version and flags bytes in the authenticated data (next envelope version), the `web-ext` 10 upgrade for the remaining dev-only audit warnings, and a UI for the recovery copy's storage-full state.
+
+## ADR-068: Auto sleep with the browser's own discard, off by default, explained
+
+Date 2026-12-16 (written 2026-12-16T17:35:23+00:00). Status accepted, the owner's Option C of 2026-12-16 and the /autoplan gate of the same day. Tasks T-733 to T-736, T-742, T-743. Plan: [plans/auto-sleep.md](plans/auto-sleep.md).
+
+**Context.** A restored tab opens asleep (ADR-024 to ADR-027) and then stays loaded forever once woken. Five extensions were read from their shipped source (The Marvellous Suspender, Auto Tab Discard, The Great Suspender Reloaded, Tab Wrangler, Super Tab Sorter); all are GPL or unlicensed, so ideas were taken and no code. The suspenders that stand their own page in for a tab carry health checks, recovery pages and lose tabs on uninstall; all of them are moving to the browser's discard.
+
+**Decision.**
+1. Only `tabs.discard`. No page of our own, no screenshot, no favicon store, no content script, no host permission (ADR-023 already forbids writing our address into a tab).
+2. Off by default on every install, because a discarded tab loses unsaved typing and phase 1 cannot see typing; the Settings card says so.
+3. One alarm, period `clamp(timeout / 6, 1, 5)` minutes; at most 20 tabs per check; each tab re-read before its discard.
+4. Idle time is `now - max(lastAccessed, leftAt, resumedAt)`. `resumedAt` is set when `storage.session` is found empty (a browser restart; `onStartup` is not relied on, ADR-048), when the gap since the last check exceeds `max(2 * period, 10 minutes)` (system sleep), at the end of a pause, and when the feature or its timeout changes. No `idle` permission.
+5. Strengths: `auto` checks every protection; `bulk` (the person's many-tab actions) skips the timer and the keep-N floor only; `single` (the person's one-tab action) also skips pinned, never-sleep, keep awake and sound. No strength sleeps a browser page, an unsettled tab or the active tab.
+6. Keep awake is the tab's own `autoDiscardable = false` where an extension may set it, else a `storage.session` mark.
+
+**What was given up.** Protection for unsaved typing and paused video until phase 2 (T-736), which needs an ADR superseding AGENTS.md hard rule 4. Per-tab marks do not survive a browser restart where `autoDiscardable` cannot be set.
+
+**Consequence.** New `core/sleep.ts`, `background/sleep.ts`, adapter additions, a Settings card, a popup line, LIMITATIONS and SECURITY rows.
+
+## ADR-069: The right-click menu, only if it costs no install warning
+
+Date 2026-12-16 (written 2026-12-16T17:35:23+00:00). Status accepted on a condition. Task T-734.
+
+**Context.** Every studied extension exposes sleep from a right-click menu, which needs `contextMenus` (Chrome, Edge) or `menus` (Firefox). AGENTS.md hard rule 4 asks an ADR for any new permission. [Unverified] the permission is believed to show no install or update warning.
+
+**Decision.** Declare it as required only after gate P3 measures no install or update warning on Chrome, Edge and Firefox, as `alarms` was measured (ADR-048). If a warning appears, the menu is dropped and sleep ships with commands and the popup only. Chrome has no tab-strip context; Firefox's `tab` context is used where the API reports it.
+
+**Consequence.** PLAN.md Table P8 row; LIMITATIONS row for Chrome's missing tab-strip menu.
+
+## ADR-070: Sort the current window, stable, with Undo
+
+Date 2026-12-16 (written 2026-12-16T17:35:23+00:00). Status accepted; the next release after auto sleep, the owner's gate answer of 2026-12-16. Tasks T-737, T-738.
+
+**Context.** `sortTabs` orders only an export file. Super Tab Sorter shows both the demand and the trap: a version that sorted every window when one was asked, and no Undo.
+
+**Decision.** Current window only. Modes by site, by title, and keep my site order (sites in the order each first appears). Stable, so sorting twice changes nothing. Pinned tabs move only if asked; groups keep their place and are sorted inside; group titles and moves need `tabGroups`, asked only in the click that turns on Order groups by name. The site key comes from our own two- and three-label rule with a short list of shared hosting suffixes, not a public suffix list (no new dependency). Close duplicates while sorting stays as the owner chose (off by default), never closing an active, pinned or audible tab or one with credentials in its address, and Undo reopens closed tabs asleep in their window, place, group and container. Undo restores relative order, not stored indexes.
+
+**What was given up.** A closed duplicate comes back without its history, scroll or typed text; the Settings help line says so. Sorting all windows (T-741).
+
+**Consequence.** New `core/sort-window.ts`, `background/sort.ts`, a Sorting card and a popup button.
+

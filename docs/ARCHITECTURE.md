@@ -34,6 +34,8 @@ src/
     save-file.ts          writing a file from the background: blob, data URL, page
     durability.ts         tab, start and alarm listeners for M9: ADR-048
     analytics.ts          install, update and daily events, and the flush alarm: ADR-063
+    sleep.ts              the sleep-check and sleep-groups alarms and the tab, window and group listeners: ADR-068
+    sleep-menu.ts         the five sleep commands and the right-click items: ADR-068, ADR-069
   core/
     adapter/              the only code allowed to touch browser.*
       types.ts            BrowserAdapter interface, Raw* shapes, Capabilities
@@ -52,6 +54,10 @@ src/
     settings.ts           defaults, merge on read, storage round trip
     snapshots.ts          the metadata index, one body per snapshot, quota
     compare.ts            signature, lost tabs, diff, tidy, overlap, combine: M9
+    sleep.ts              auto sleep rules, pure: why a tab stays awake, who sleeps
+                          first, the site list: ADR-068
+    sleep-run.ts          auto sleep on the adapter: the checks, the clock and the
+                          keys it keeps in storage.session: ADR-068
     durability.ts         recovery copy, start check, recent sessions,
                           automatic snapshots, the rolling limits and the
                           alarms: ADR-047, ADR-048, ADR-049
@@ -104,6 +110,7 @@ src/
       sync-section.ts     the sync hub: account, status, approvals, other
                           devices' tabs opened here asleep: T-727, ADR-062
       hub-model.ts        the status line's rules, tested on their own
+      sleep-line.ts       the line about the tab in front, its one fix and More: ADR-068
       popup.css
     manager/
       manager.ts          the shell: four pages on one rail, the theme icon, hashes
@@ -115,6 +122,7 @@ src/
       feedback-bar.ts     the one bar for choosing and for every result
       recovery-panel.ts   the recovery offer, now reopening asleep: B-101, B-102
       settings-panel.ts   automatic saving, the shortcut, reset: ADR-058
+      sleep-panel.ts      the Sleep card in Settings: switch, after, More: ADR-068
       sync-panel.ts       the two-line sign in, approvals, devices by computer
                           and profile
       support-panel.ts    subject, email, attachments, send or fall back: ADR-061
@@ -251,6 +259,21 @@ What each context does instead:
   being terminated afterwards costs nothing. The logic is `src/core/durability.ts`
   and `src/core/compare.ts`, pure apart from the adapter, and the listeners are
   in `src/background/durability.ts`.
+- Since T-733 the background also runs **auto sleep** (ADR-068), again with no
+  message. The rules are `src/core/sleep.ts`, pure; `src/core/sleep-run.ts`
+  does the work through the adapter; `src/background/sleep.ts` holds the
+  listeners. One alarm, `sleep-check`, fires every 1 to 5 minutes and ensures
+  itself on every worker start; a second, `sleep-groups`, is armed to the
+  earliest collapsed group due. Between wakes the worker holds nothing in
+  memory: `storage.session` keeps when each tab was last left, the tab in
+  front of each window, keep awake marks where `autoDiscardable` cannot be set,
+  the pause end, groups due to sleep and the clock (`lastCheckAt`, `resumedAt`),
+  which a browser restart clears on purpose. `src/background/sleep-menu.ts`
+  runs the five sleep commands and the right-click items (`contextMenus` on
+  Chrome and Edge, `menus` on Firefox: ADR-069); they act on a person's click
+  and take the tab they were used on. The popup line (`ui/popup/sleep-line.ts`)
+  and the Settings card (`ui/manager/sleep-panel.ts`) read the same rules and
+  write the same settings.
 - Pages that need to know about each other's work watch `storage.onChanged`. That
   is how the snapshot list follows a snapshot saved by a keyboard command, and how
   an open manager page follows a setting changed in another tab of it. The data is

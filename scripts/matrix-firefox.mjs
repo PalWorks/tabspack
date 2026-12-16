@@ -733,6 +733,51 @@ try {
     }
   }
 
+  /* Rows: auto sleep, ADR-068, the same rows as scripts/matrix.mjs --------- */
+  {
+    const made = await background(async (browser) => {
+      const win = await browser.windows.create({ url: "https://example.com/sleep-front", focused: false });
+      await browser.tabs.create({ windowId: win.id, url: "https://example.com/sleep-pinned", pinned: true, active: false });
+      await browser.tabs.create({ windowId: win.id, url: "https://example.com/sleep-plain", active: false });
+      const kept = await browser.tabs.create({ windowId: win.id, url: "https://example.com/sleep-kept", active: false });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await browser.tabs.update(kept.id, { autoDiscardable: false });
+      const current = (await browser.storage.local.get("settings")).settings ?? {};
+      await browser.storage.local.set({ settings: { ...current, sleepEnabled: true, sleepAfterMinutes: 1, sleepSkipPinned: true } });
+      return { windowId: win.id };
+    });
+    const state = async () =>
+      await background(async (browser, windowId) => {
+        const tabs = await browser.tabs.query({ windowId });
+        const by = (part) => tabs.find((tab) => (tab.url ?? "").includes(part));
+        return {
+          front: by("sleep-front")?.discarded === true,
+          pinned: by("sleep-pinned")?.discarded === true,
+          plain: by("sleep-plain")?.discarded === true,
+          kept: by("sleep-kept")?.discarded === true,
+          alarm: Boolean(await browser.alarms.get("sleep-check")),
+        };
+      }, made.windowId);
+    let final = await state();
+    const deadline = Date.now() + 240_000;
+    while (!final.plain && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      final = await state();
+    }
+    row("auto sleep: the alarm is set once it is turned on", final.alarm, final.alarm ? "sleep-check" : "no alarm");
+    row("auto sleep: an unused background tab goes to sleep", final.plain, final.plain ? "asleep within four minutes" : "still awake after four minutes");
+    row(
+      "auto sleep: the tab in front, a pinned tab and a kept-awake tab stay awake",
+      !final.front && !final.pinned && !final.kept,
+      `front ${final.front ? "asleep" : "awake"}, pinned ${final.pinned ? "asleep" : "awake"}, kept ${final.kept ? "asleep" : "awake"}`,
+    );
+    await background(async (browser, windowId) => {
+      const current = (await browser.storage.local.get("settings")).settings ?? {};
+      await browser.storage.local.set({ settings: { ...current, sleepEnabled: false } });
+      await browser.windows.remove(windowId);
+    }, made.windowId);
+  }
+
   const commands = await background(async (browser) => await browser.commands.getAll());
   row(
     "every keyboard command is declared with the shortcut the browser accepted",

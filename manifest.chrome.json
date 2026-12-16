@@ -27,7 +27,8 @@
     "storage",
     "downloads",
     "alarms",
-    "favicon"
+    "favicon",
+    "contextMenus"
   ],
   "optional_permissions": [
     "tabGroups"
@@ -57,6 +58,21 @@
         "default": "Alt+Shift+S"
       },
       "description": "__MSG_cmdSaveSnapshot__"
+    },
+    "sleep-tab": {
+      "description": "__MSG_cmdSleepTab__"
+    },
+    "sleep-others": {
+      "description": "__MSG_cmdSleepOthers__"
+    },
+    "sleep-right": {
+      "description": "__MSG_cmdSleepRight__"
+    },
+    "sleep-other-windows": {
+      "description": "__MSG_cmdSleepOtherWindows__"
+    },
+    "keep-awake": {
+      "description": "__MSG_cmdKeepAwake__"
     }
   },
   "options_ui": {

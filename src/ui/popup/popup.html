@@ -67,6 +67,18 @@
           <span data-i18n="popupOpenManager">Open TabsPack</span>
         </button>
       </div>
+      <div id="sleep-line" class="sleep-line" hidden>
+        <p id="sleep-text" class="sleep-text" aria-live="polite"></p>
+        <button id="sleep-action" class="btn btn-text sleep-action" type="button" hidden></button>
+        <details id="sleep-more" class="sleep-more">
+          <summary class="btn btn-text sleep-more-summary" data-i18n="sleepMore">More</summary>
+          <div class="sleep-menu">
+            <button id="sleep-others" class="btn btn-secondary" type="button" data-i18n="sleepOthers">Sleep other tabs</button>
+            <button id="sleep-keep" class="btn btn-secondary" type="button" data-i18n="sleepKeepThis">Keep this tab awake</button>
+            <button id="sleep-pause" class="btn btn-secondary" type="button" data-i18n="sleepPauseHour">Pause auto sleep for 1 hour</button>
+          </div>
+        </details>
+      </div>
       <div id="report" class="report" role="status" aria-live="polite"></div>
 
       <section id="sync" class="hub" aria-labelledby="sync-heading" hidden>
