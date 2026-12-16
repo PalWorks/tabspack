@@ -9,7 +9,7 @@
 
 > **Project status (updated 2026-12-16T08:42:17+00:00): 1.1.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm) and on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabspack/), and 1.3.0 is submitted to both and pending review.** Milestones M0 to M9 are done. 1.3.0 adds optional encrypted sync, one Sessions page with copy and move between devices, always-on saving, support attachments, anonymous usage counts with a switch, and a new icon: see the CHANGELOG. The extension exports your tabs to `.tabspack.json`, a URL list or the clipboard, imports a pack back, reads the export files of seven other tab tools, restores 200 tabs without taking the browser down, keeps saved sessions, and has keyboard commands, settings, a theme and a translation layer. The cross browser matrix is green on Chrome, Edge and Firefox, there is a public site with the legal pages, and a support form that reaches us without a mail client.
 >
-> What is left is what a machine cannot do: [the manual checks](docs/MANUAL-CHECKS.md), and the first Edge Add-ons submission, which needs the maintainer's Partner Center session. The [`tabspack` npm package](https://www.npmjs.com/package/tabspack) is published. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> What is left is what a machine cannot do: [the manual checks](docs/MANUAL-CHECKS.md). An Edge Add-ons listing is deferred by the maintainer's decision (2026-12-16T12:32:36+00:00): Edge installs from the Chrome Web Store, and the usage counts show when Edge users are enough to justify one. The [`tabspack` npm package](https://www.npmjs.com/package/tabspack) is published. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contents
 
@@ -138,7 +138,7 @@ Two models, deliberately: `TabsPackFile` is the public wire format, `Session` is
 | Browser | Where |
 |---|---|
 | Chrome, and Brave, Vivaldi or any Chromium browser that installs from it | [Chrome Web Store](https://chromewebstore.google.com/detail/tabspack-cross-browser-ta/bgomldlmhkecjeceibdphdkoencnghjm) |
-| Edge | The Chrome Web Store link above, after allowing extensions from other stores. Edge Add-ons follows |
+| Edge | The Chrome Web Store link above, after allowing extensions from other stores. A separate Edge Add-ons listing is deferred until there is demand |
 | Firefox | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabspack/) |
 | Code that reads or writes the format | `npm install tabspack`, [npmjs.com/package/tabspack](https://www.npmjs.com/package/tabspack) |
 

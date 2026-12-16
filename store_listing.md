@@ -509,7 +509,7 @@ most people will ever see of it.
 
 ## Table S16: Edge Add-ons, field by field
 
-**Edge has never received a version** (checked 2026-12-16T08:42:17+00:00: Edge Add-ons search finds no TabsPack). The first will be 1.3.0, from `dist/artifacts/tabspack-1.3.0-edge.zip`, the same build as Chrome's. The limits marked [Unverified] are from memory of the Partner Center form and must be checked on the form itself.
+**Edge has never received a version** (checked 2026-12-16T08:42:17+00:00: Edge Add-ons search finds no TabsPack). **Deferred 2026-12-16T12:32:36+00:00 by the maintainer**: Edge users install from the Chrome Web Store, and the usage counts decide when to list. When it happens, the first version comes from `dist/artifacts/tabspack-1.3.0-edge.zip`, the same build as Chrome's. The limits marked [Unverified] are from memory of the Partner Center form and must be checked on the form itself.
 
 | Section | Field | What to enter | Source |
 |---|---|---|---|

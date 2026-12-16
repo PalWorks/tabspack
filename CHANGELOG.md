@@ -8,7 +8,7 @@ The file format has its own version, `schemaVersion` in [docs/SPEC.md](docs/SPEC
 
 ## [1.3.0] - 2026-12-16
 
-Submitted to the Chrome Web Store on 2026-12-15 and to Firefox Add-ons on 2026-12-16T08:42:17+00:00, both pending review. The Firefox package was built from commit 6047332, which differs from the Chrome package only in the Firefox review link below; Chrome behaves identically.
+Submitted to the Chrome Web Store on 2026-12-15 and to Firefox Add-ons on 2026-12-16T08:42:17+00:00, both pending review. An Edge Add-ons listing is deferred (2026-12-16T12:32:36+00:00): Edge installs from the Chrome Web Store, and the site no longer says an Edge listing follows. The Firefox package was built from commit 6047332, which differs from the Chrome package only in the Firefox review link below; Chrome behaves identically.
 
 Optional end to end encrypted sync, copy and move between devices, the Sessions redesign, anonymous usage counts with a switch, the uninstall page and the T mark, plus the fixes of the 1.3.0 audit. Everything since 1.1.0 is listed below.
 
