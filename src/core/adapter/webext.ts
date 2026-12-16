@@ -35,6 +35,7 @@ export interface WebExtApi {
     move(tabIds: number | number[], props: { windowId?: number; index: number }): Promise<unknown>;
     discard?(tabIds: number | number[]): Promise<unknown>;
     group?(options: Record<string, unknown>): Promise<number>;
+    ungroup?(tabIds: number | number[]): Promise<void>;
     onCreated?: Listener<[unknown]>;
     onRemoved?: Listener<[number, { isWindowClosing?: boolean; windowId?: number }]>;
     onUpdated?: Listener<[number, Record<string, unknown>, unknown]>;

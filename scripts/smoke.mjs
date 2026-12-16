@@ -228,6 +228,10 @@ try {
   check("popup loads without a console error", errors.length === 0, errors[0]);
   // ADR-068: one line about the tab in front. Auto sleep is off on a fresh install.
   await popup.waitForSelector("#sleep-line:not([hidden])", { timeout: 10_000 });
+  check(
+    "the popup offers Sort tabs, by site unless the person chose another way (ADR-070)",
+    ((await popup.textContent("#sort-tabs")) ?? "") === "Sort tabs" && (await popup.inputValue("#sort-mode")) === "site",
+  );
   check("the popup's sleep line says auto sleep is off, with Turn on", ((await popup.textContent("#sleep-text")) ?? "") === "Auto sleep is off" && ((await popup.textContent("#sleep-action")) ?? "") === "Turn on");
 
   await popup.screenshot({ path: path.join(shots, "popup-light.png") });
@@ -1171,7 +1175,7 @@ try {
       .sort(),
   );
   check(
-    "the three file commands have their shortcuts, and the five sleep commands none (ADR-068)",
+    "the three file commands have their shortcuts, and the sleep and sort commands none (ADR-068, ADR-070)",
     JSON.stringify(declared) ===
       JSON.stringify([
         "export-all-windows:Alt+Shift+E",
@@ -1182,6 +1186,8 @@ try {
         "sleep-others:",
         "sleep-right:",
         "sleep-tab:",
+        "sort-window:",
+        "undo-sort:",
       ]),
     JSON.stringify(declared),
   );
@@ -1212,6 +1218,12 @@ try {
   const sleepWide = await options.evaluate(() => document.documentElement.scrollWidth);
   check("the Sleep card fits a 360 px phone with no sideways scroll", sleepWide <= 360, String(sleepWide));
   await options.locator("#sleep").screenshot({ path: path.join(shots, "settings-sleep-360.png") });
+  await options.locator("#sorting").screenshot({ path: path.join(shots, "settings-sorting-360.png") });
+  const sortingCard = await options.evaluate(() => ({
+    mode: document.querySelector("#sort-mode-setting")?.value,
+    dupes: document.querySelector("#sort-dupes")?.getAttribute("aria-checked"),
+  }));
+  check("Settings has a Sorting card: by site, closing duplicates off", sortingCard.mode === "site" && sortingCard.dupes === "false", JSON.stringify(sortingCard));
   await options.setViewportSize({ width: 1100, height: 1000 });
   await settle(options);
   check(

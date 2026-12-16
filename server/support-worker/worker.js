@@ -552,11 +552,12 @@ export const EVENT_SCHEMA = {
   tabs_moved: { tabs: BUCKETS, target: TARGETS },
   support_sent: { route: ["relay", "mail_client", "clipboard"] },
   settings_changed: {
-    key: ["autosave_interval", "autosave_keep", "theme", "reset", "sleep_enabled", "sleep_after", "sleep_keep_awake", "sleep_groups", "sleep_pinned", "sleep_sites"],
+    key: ["autosave_interval", "autosave_keep", "theme", "reset", "sleep_enabled", "sleep_after", "sleep_keep_awake", "sleep_groups", "sleep_pinned", "sleep_sites", "sort_mode", "sort_inside", "sort_pinned", "sort_groups_by_name", "sort_dupes"],
   },
   sleep_used: { via: ["popup", "command", "menu", "sessions"] },
   sleep_auto: { tabs: BUCKETS },
   sleep_toggled: { on: ["yes", "no"] },
+  sort_used: { via: ["popup", "command", "menu"] },
   error_shown: {
     code: [
       "export_failed", "import_refused", "import_failed", "open_failed", "save_failed", "transfer_failed", "support_failed",

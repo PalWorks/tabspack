@@ -778,6 +778,63 @@ try {
     }, made.windowId);
   }
 
+  /* Rows: sort this window, ADR-070, the same rows as scripts/matrix.mjs ------ */
+  {
+    const made = await background(async (browser) => {
+      const current = (await browser.storage.local.get("settings")).settings ?? {};
+      await browser.storage.local.set({ settings: { ...current, sortMode: "site", sortDupes: true } });
+      const win = await browser.windows.create({ url: "https://example.org/z", focused: true });
+      const ids = {};
+      for (const url of ["https://example.org/y", "https://example.com/b", "https://example.com/a", "https://example.net/q", "https://example.org/y"]) {
+        const tab = await browser.tabs.create({ windowId: win.id, url, active: false });
+        ids[url] = (ids[url] ?? []).concat(tab.id);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const grouped = browser.tabs.group ? await browser.tabs.group({ tabIds: [ids["https://example.com/b"][0], ids["https://example.com/a"][0]], createProperties: { windowId: win.id } }).catch(() => -1) : -1;
+      await browser.tabs.discard(ids["https://example.net/q"][0]).catch(() => undefined);
+      return { windowId: win.id, grouped };
+    });
+    const read = async () =>
+      await background(async (browser, windowId) => {
+        const tabs = (await browser.tabs.query({ windowId })).sort((a, b) => a.index - b.index);
+        return tabs.filter((tab) => !(tab.url ?? "").includes("popup.html")).map((tab) => ({ url: tab.url, group: tab.groupId, asleep: tab.discarded }));
+      }, made.windowId);
+    const before = await read();
+    await go(`${base}/popup.html`);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await run(`document.querySelector("#sort-tabs").click(); return true;`);
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    const after = await read();
+    const order = after.map((tab) => tab.url).join(" ");
+    row(
+      "sort: the popup's Sort tabs puts the window in site order, groups kept in place",
+      order === "https://example.org/y https://example.org/z https://example.com/a https://example.com/b https://example.net/q",
+      order,
+    );
+    row("sort: the asleep tab is still asleep after moving", after.find((tab) => tab.url === "https://example.net/q")?.asleep === true);
+    row(
+      "sort: both grouped tabs are still in their group",
+      made.grouped < 0 ? "skip" : after.filter((tab) => tab.group === made.grouped).length === 2,
+      made.grouped < 0 ? "this browser could not group" : "",
+    );
+    row("sort: the duplicate is closed", after.filter((tab) => tab.url === "https://example.org/y").length === 1, `${before.length} tabs before, ${after.length} after`);
+    await run(`document.querySelector("#sort-undo").click(); return true;`);
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    const undone = (await read()).map((tab) => tab.url).join(" ");
+    row("sort: Undo puts the order and the closed duplicate back", undone === before.map((tab) => tab.url).join(" "), undone);
+    // The page that drives the rest must not live in the window about to close.
+    await background(async (browser, windowId) => {
+      const other = (await browser.windows.getAll()).find((win) => win.id !== windowId);
+      if (other) await browser.windows.update(other.id, { focused: true });
+    }, made.windowId);
+    await go(`${base}/manager.html`);
+    await background(async (browser, windowId) => {
+      const current = (await browser.storage.local.get("settings")).settings ?? {};
+      await browser.storage.local.set({ settings: { ...current, sortDupes: false } });
+      await browser.windows.remove(windowId);
+    }, made.windowId);
+  }
+
   const commands = await background(async (browser) => await browser.commands.getAll());
   row(
     "every keyboard command is declared with the shortcut the browser accepted",

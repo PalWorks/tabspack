@@ -5,7 +5,7 @@ for it.** Copy from here rather than writing it again in the form: the wording
 below is the wording that has been checked against what the extension actually
 does, and against [PRIVACY.md](PRIVACY.md), which the stores also read.
 
-Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-16T17:58:59+00:00 for auto sleep and the right-click menu (T-733, T-734, ADR-068, ADR-069). Updated 2026-12-15T16:54:04+00:00 for the T mark and recaptured artwork (T-730, ADR-065). Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Updated 2026-12-15T07:48:23+00:00 for anonymous usage counts (T-728, ADR-063) and the popup as a sync hub (T-727, ADR-062). Covers the Chrome Web Store, Microsoft Edge
+Version 1.0.0. Prepared 2026-09-26. Updated 2026-12-16T18:37:24+00:00 for Sort this window (T-737, T-738, ADR-070). Updated 2026-12-16T17:58:59+00:00 for auto sleep and the right-click menu (T-733, T-734, ADR-068, ADR-069). Updated 2026-12-15T16:54:04+00:00 for the T mark and recaptured artwork (T-730, ADR-065). Updated 2026-12-13T14:51:35+00:00 for 1.3.0, optional sync (T-719, ADR-051). Updated 2026-12-15T07:48:23+00:00 for anonymous usage counts (T-728, ADR-063) and the popup as a sync hub (T-727, ADR-062). Covers the Chrome Web Store, Microsoft Edge
 Add-ons and addons.mozilla.org.
 
 > **The support relay is live** at `tabspack-support.palworks.ai`, so every
@@ -221,6 +221,10 @@ Auto sleep is off until you turn it on in Settings. Then a tab you have not used
 The popup says why the tab in front is staying awake: pinned, playing sound, kept awake, on your never-sleep list, or a browser page. One button fixes it. You can keep a tab awake, never sleep a site, pause for an hour, or sleep other tabs, a window or the tabs to your right with a keyboard command or a right-click.
 
 A sleeping tab reloads when you come back to it, and anything you typed and had not saved is lost. That is why it is off until you choose it.
+
+SORT THE WINDOW YOU ARE IN
+
+One button in the popup sorts the tabs of the current window, by site, by title or in your own site order. It touches no other window. Undo puts the old order back for 30 seconds. Pinned tabs stay where they are unless you ask, tab groups keep their place, and sleeping tabs stay asleep. Closing duplicates while sorting is off until you turn it on, and it never closes the tab you are looking at, a pinned tab or a tab playing sound.
 
 ⏳ SEE WHICH TABS DIED MONTHS AGO
 

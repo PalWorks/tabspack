@@ -73,6 +73,12 @@
     },
     "keep-awake": {
       "description": "__MSG_cmdKeepAwake__"
+    },
+    "sort-window": {
+      "description": "__MSG_cmdSortWindow__"
+    },
+    "undo-sort": {
+      "description": "__MSG_cmdUndoSort__"
     }
   },
   "options_ui": {

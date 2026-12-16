@@ -924,6 +924,69 @@ const stored = (key) => rig.worker(async (name) => (await chrome.storage.local.g
   }, made.windowId);
 }
 
+/* Rows: sort this window, ADR-070 ------------------------------------------- */
+
+/*
+ * A window with tabs out of site order, a group, an asleep tab and a duplicate,
+ * sorted from the popup's own button as a person would, with duplicates on.
+ * Nothing may wake, nothing may leave its group, the duplicate closes, and
+ * Undo puts the order and the closed tab back.
+ */
+{
+  const made = await rig.worker(async (popup) => {
+    const current = (await chrome.storage.local.get("settings")).settings ?? {};
+    await chrome.storage.local.set({ settings: { ...current, sortMode: "site", sortDupes: true } });
+    const win = await chrome.windows.create({ url: "https://example.org/z", focused: true });
+    const ids = {};
+    for (const url of ["https://example.org/y", "https://example.com/b", "https://example.com/a", "https://example.net/q", "https://example.org/y"]) {
+      const tab = await chrome.tabs.create({ windowId: win.id, url, active: false });
+      ids[url] = (ids[url] ?? []).concat(tab.id);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const grouped = chrome.tabs.group ? await chrome.tabs.group({ tabIds: [ids["https://example.com/b"][0], ids["https://example.com/a"][0]], createProperties: { windowId: win.id } }).catch(() => -1) : -1;
+    await chrome.tabs.discard(ids["https://example.net/q"][0]).catch(() => undefined);
+    await chrome.tabs.create({ windowId: win.id, url: popup, active: true });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return { windowId: win.id, grouped };
+  }, `chrome-extension://${rig.id}/popup.html`);
+  const popupPage = rig.context.pages().find((page) => page.url().includes("/popup.html"));
+  const read = () =>
+    rig.worker(async (windowId) => {
+      const tabs = (await chrome.tabs.query({ windowId })).sort((a, b) => a.index - b.index);
+      return tabs.filter((tab) => !(tab.url ?? "").includes("popup.html")).map((tab) => ({ url: tab.url, group: tab.groupId, asleep: tab.discarded }));
+    }, made.windowId);
+  const before = await read();
+  if (!popupPage) {
+    row("sort: the popup's Sort tabs puts the window in site order", false, "the popup page did not open");
+  } else {
+    await popupPage.click("#sort-tabs");
+    await popupPage.waitForSelector("#sort-result:not([hidden])", { timeout: 10_000 }).catch(() => undefined);
+    const after = await read();
+    const order = after.map((tab) => tab.url).join(" ");
+    row(
+      "sort: the popup's Sort tabs puts the window in site order, groups kept in place",
+      order === "https://example.org/y https://example.org/z https://example.com/a https://example.com/b https://example.net/q",
+      order,
+    );
+    row("sort: the asleep tab is still asleep after moving", after.find((tab) => tab.url === "https://example.net/q")?.asleep === true);
+    row(
+      "sort: both grouped tabs are still in their group",
+      made.grouped < 0 ? "skip" : after.filter((tab) => tab.group === made.grouped).length === 2,
+      made.grouped < 0 ? "this browser could not group without the permission" : "",
+    );
+    row("sort: the duplicate is closed", after.filter((tab) => tab.url === "https://example.org/y").length === 1, `${before.length} tabs before, ${after.length} after`);
+    await popupPage.click("#sort-undo");
+    await popupPage.waitForTimeout(3000);
+    const undone = (await read()).map((tab) => tab.url).join(" ");
+    row("sort: Undo puts the order and the closed duplicate back", undone === before.map((tab) => tab.url).join(" "), undone);
+  }
+  await rig.worker(async (windowId) => {
+    const current = (await chrome.storage.local.get("settings")).settings ?? {};
+    await chrome.storage.local.set({ settings: { ...current, sortDupes: false } });
+    await chrome.windows.remove(windowId);
+  }, made.windowId);
+}
+
 {
   await rig.worker(async () => {
     const current = (await chrome.storage.local.get("settings")).settings ?? {};

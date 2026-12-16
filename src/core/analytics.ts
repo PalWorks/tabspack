@@ -80,7 +80,7 @@ const SETTING_KEYS = [
   "autosave_keep",
   "theme",
   "reset",
-  "sleep_enabled", "sleep_after", "sleep_keep_awake", "sleep_groups", "sleep_pinned", "sleep_sites",
+  "sleep_enabled", "sleep_after", "sleep_keep_awake", "sleep_groups", "sleep_pinned", "sleep_sites", "sort_mode", "sort_inside", "sort_pinned", "sort_groups_by_name", "sort_dupes",
 ] as const;
 /**
  * Every error the interface can report as an event. A sync failure is its
@@ -144,6 +144,7 @@ export const EVENTS = {
   sleep_used: { via: ["popup", "command", "menu", "sessions"] },
   sleep_auto: { tabs: BUCKETS },
   sleep_toggled: { on: ["yes", "no"] },
+  sort_used: { via: ["popup", "command", "menu"] },
   error_shown: { code: ERROR_CODES },
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 

@@ -3502,5 +3502,109 @@
   },
   "sleepWindowTip": {
     "message": "Sleep this window's tabs. Pinned, playing and never-sleep tabs stay awake."
+  },
+  "sortTabs": {
+    "message": "Sort tabs"
+  },
+  "sortBy": {
+    "message": "Sort by"
+  },
+  "sortModeSite": {
+    "message": "By site"
+  },
+  "sortModeTitle": {
+    "message": "By title"
+  },
+  "sortModeCustom": {
+    "message": "Keep my site order"
+  },
+  "sortDone": {
+    "message": "Sorted $tabs$.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      }
+    }
+  },
+  "sortDoneClosed": {
+    "message": "Sorted $tabs$ and closed $count$ duplicates.",
+    "placeholders": {
+      "tabs": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "sortMissed": {
+    "message": "$count$ could not be put in place.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "sortUndo": {
+    "message": "Undo"
+  },
+  "sortUndone": {
+    "message": "Put the tabs back as they were."
+  },
+  "sortBusy": {
+    "message": "This window is already being sorted."
+  },
+  "sortExpired": {
+    "message": "Undo is no longer available."
+  },
+  "sortFailed": {
+    "message": "Couldn't sort: $reason$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "sortingTitle": {
+    "message": "Sorting"
+  },
+  "sortModeLabel": {
+    "message": "Sort tabs"
+  },
+  "sortModeHint": {
+    "message": "What Sort tabs in the popup does. Only the window in front is sorted, and Undo lasts 30 seconds."
+  },
+  "sortInsideLabel": {
+    "message": "Also sort inside each site"
+  },
+  "sortInsideHint": {
+    "message": "For Keep my site order: sites stay in your order, their tabs are sorted."
+  },
+  "sortPinnedLabel": {
+    "message": "Sort pinned tabs too"
+  },
+  "sortGroupsLabel": {
+    "message": "Order tab groups by name"
+  },
+  "sortGroupsHint": {
+    "message": "Groups first, by title; a number in front, like 1. Work, sorts first. Otherwise groups stay where they are."
+  },
+  "sortGroupsDeclined": {
+    "message": "Ordering groups needs permission to read tab groups. Nothing was changed."
+  },
+  "sortDupesLabel": {
+    "message": "Close duplicates while sorting"
+  },
+  "sortDupesHint": {
+    "message": "Keeps the first copy. Undo reopens a closed tab with its address but not its history, scroll or typed text."
+  },
+  "cmdSortWindow": {
+    "message": "Sort the tabs of this window"
+  },
+  "cmdUndoSort": {
+    "message": "Undo the last sort"
+  },
+  "menuSortWindow": {
+    "message": "Sort this window"
   }
 }

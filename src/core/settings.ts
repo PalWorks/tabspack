@@ -109,6 +109,18 @@ export interface Settings {
   sleepCollapsedGroups: boolean;
   /** One site or address pattern per line that never sleeps automatically. */
   sleepNeverSites: string;
+
+  /* Sort this window, ADR-070. */
+  /** By site, by title, or keep my site order. */
+  sortMode: "site" | "title" | "custom";
+  /** Keep my site order only: also sort the tabs inside each site. */
+  sortInside: boolean;
+  /** Pinned tabs sort among themselves; otherwise they are not moved. */
+  sortPinned: boolean;
+  /** Groups first, ordered by title. Needs `tabGroups`. */
+  sortGroupsByName: boolean;
+  /** Close duplicates while sorting, with Undo. */
+  sortDupes: boolean;
 }
 
 /**
@@ -170,6 +182,12 @@ export const DEFAULT_SETTINGS: Settings = {
   sleepSkipPinned: true,
   sleepCollapsedGroups: false,
   sleepNeverSites: "",
+
+  sortMode: "site",
+  sortInside: false,
+  sortPinned: false,
+  sortGroupsByName: false,
+  sortDupes: false,
 };
 
 /**
@@ -306,6 +324,9 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
   }
   if (!["new_windows", "current_window"].includes(merged.restoreTarget)) {
     merged.restoreTarget = DEFAULT_SETTINGS.restoreTarget;
+  }
+  if (!["site", "title", "custom"].includes(merged.sortMode)) {
+    merged.sortMode = DEFAULT_SETTINGS.sortMode;
   }
   if (!["system", "light", "dark"].includes(merged.theme)) {
     merged.theme = DEFAULT_SETTINGS.theme;

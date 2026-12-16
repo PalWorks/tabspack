@@ -54,7 +54,7 @@ test("Sleep all other windows leaves this window awake", async () => {
 test("the menu installs four items and its ticks follow the tab", async () => {
   const adapter = browser();
   await installMenu(adapter);
-  assert.deepEqual(adapter.menus.map((m) => m.id), ["sleep-tab", "sleep-others", "keep-awake", "never-site"]);
+  assert.deepEqual(adapter.menus.map((m) => m.id), ["sleep-tab", "sleep-others", "keep-awake", "never-site", "sort-window"]);
   await onMenuClicked(adapter, "never-site", true, { tabId: 3, url: "https://c.test/", windowId: 1 });
   assert.equal((await loadSettings(adapter)).sleepNeverSites, "c.test");
   await refreshMenu(adapter, { tabId: 3, url: "https://c.test/", windowId: 1 });
@@ -68,4 +68,19 @@ test("on the Firefox tab strip, the clicked tab is the one acted on, not the tab
   await onMenuClicked(adapter, "keep-awake", true, { tabId: 4, url: "https://d.test/", windowId: 1 });
   assert.equal(adapter.state.windows[0]!.tabs![3]!.autoDiscardable, false);
   assert.equal(adapter.state.windows[0]!.tabs![0]!.autoDiscardable, undefined);
+});
+
+test("the sort command sorts the window in front, and Undo puts it back", async () => {
+  const adapter = browser();
+  const tabs = adapter.state.windows[0]!.tabs!;
+  // Unpinned tabs in reverse site order after the pinned one: b (pinned), d, c, a.
+  const order = [tabs[1]!, tabs[3]!, tabs[2]!, tabs[0]!];
+  order.forEach((t, i) => (t.index = i));
+  adapter.state.windows[0]!.tabs = order;
+  const before = order.map((t) => t.url);
+  const sorted = await runCommand(adapter, "sort-window");
+  assert.equal(sorted.ok, true);
+  const undone = await runCommand(adapter, "undo-sort");
+  assert.equal(undone.ok, true);
+  assert.deepEqual(adapter.state.windows[0]!.tabs!.map((t) => t.url), before);
 });
